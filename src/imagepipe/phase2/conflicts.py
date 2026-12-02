@@ -305,7 +305,8 @@ def listing_where(db, status: str = "pending", field: str = "", batch: str = "",
         where.append("f.batch=?")
         params.append(batch)
     if undecided and status == "pending" and has_choice(db):
-        where.append("c.choice IS NULL")
+        cols = {r[1] for r in db.execute("PRAGMA table_info(conflicts)")}
+        where.append("c.choice IS NULL" + (" AND c.notsame_ids IS NULL" if "notsame_ids" in cols else ""))
     return " AND ".join(where), params
 
 
@@ -331,7 +332,9 @@ def listing(db, status: str = "pending", field: str = "", limit: int = 50, offse
         d["recommended"] = json.loads(d["recommended"]) if d["recommended"] else None
         d["chosen"] = json.loads(d["chosen"]) if d["chosen"] else None
         d.setdefault("choice", None)
-        d["notsame"] = bool(merged_similar(db, r)) if d["status"] == "pending" else False
+        d["notsame_copies"] = merged_similar(db, r) if d["status"] == "pending" else []  # can be ticked (#135)
+        d["notsame"] = bool(d["notsame_copies"])
+        d["notsame_ids"] = json.loads(d["notsame_ids"]) if d.get("notsame_ids") else []
         d["similar"] = sigs.get(d["signature"], 1) - (1 if d["status"] == "pending" else 0)
         out.append(d)
     counts = {r[0]: r[1] for r in db.execute("SELECT field, COUNT(*) FROM conflicts WHERE status='pending' "
@@ -352,6 +355,18 @@ def merged_similar(db, conflict) -> list[int]:
             if r and r[0] == "excluded" and (r[1] or "").startswith("08-size-dup"):
                 out.append(fid)
     return out
+
+
+def notsame_ok(db, conflict, ids: list[int], choice: str | None) -> str | None:
+    """Why ticking these copies Not the same photo (#135) isn't possible with this choice, or None when it is."""
+    can = set(merged_similar(db, conflict))
+    if not set(ids) <= can:
+        return "only copies merged as similar photos can be marked Not the same photo"
+    if choice and choice != "notsame":
+        value = _pick(conflict, choice)
+        if value is not None and value.get("file_id") in set(ids) and value.get("file_id") != conflict["file_id"]:
+            return "the value chosen comes from a copy marked Not the same photo - choose another value"
+    return None
 
 
 def choice_ok(conflict, choice: str, db=None) -> bool:

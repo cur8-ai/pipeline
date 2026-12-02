@@ -93,7 +93,13 @@ def save(cfg, scope: str, items: list[dict]) -> dict:
                 continue
             if choice and not cf.choice_ok(c, choice, m.db):
                 raise ValueError(f"'{choice}' isn't one of conflict {rid}'s options")
-            m.db.execute("UPDATE conflicts SET choice=?, choice_at=? WHERE id=?", (choice or None, now, rid))
+            ns = sorted({int(x) for x in it.get("notsame") or []})  # copies ticked Not the same photo (#135)
+            if ns:
+                why = cf.notsame_ok(m.db, c, ns, choice)
+                if why:
+                    raise ValueError(f"card {rid}: {why}")
+            m.db.execute("UPDATE conflicts SET choice=?, choice_at=?, notsame_ids=? WHERE id=?",
+                         (choice or None, now, json.dumps(ns) if ns else None, rid))
             saved += 1
             if it.get("similar") and choice:
                 for o in m.db.execute("SELECT * FROM conflicts WHERE status='pending' AND signature=? AND id != ?",
@@ -164,12 +170,13 @@ def status(cfg, scope: str, batch: str = "", field: str = "", page_size: int = 2
             found = clashes(m.db, rows, page_of)
         else:
             rows = _rows(m.db, scope, batch, field)
-            done = [bool(r["choice"]) for r in rows]
+            decided = lambda r: bool(r["choice"] or (r["notsame_ids"] if "notsame_ids" in r.keys() else None))  # noqa: E731
+            done = [decided(r) for r in rows]
             per = {}
             for r in _rows(m.db, scope, "", field):
                 b = per.setdefault(r["batch"] or "", [0, 0])
                 b[0] += 1
-                b[1] += 1 if r["choice"] else 0
+                b[1] += 1 if decided(r) else 0
             found = []
         undecided_pages = sorted({i // page_size + 1 for i, d in enumerate(done) if not d})
         return {"total": len(done), "decided": sum(done), "undecided": len(done) - sum(done),
@@ -413,8 +420,11 @@ def _process_conflicts(cfg, batch: str, field: str, rows_out: list) -> None:
                                      "settled by an earlier choice in this run"])
                     continue
                 try:
+                    ns = json.loads(c["notsame_ids"]) if "notsame_ids" in c.keys() and c["notsame_ids"] else []
                     if c["choice"] == "notsame":  # not the same photo: the merged copy comes back (#116)
                         res = p.not_same_conflict(c["id"])
+                    elif ns:  # only the copies ticked come back; the card then closes or keeps its choice (#135)
+                        res = p.not_same_copies(c["id"], ns, c["choice"])
                     elif c["field"] == "write":
                         res = p.resolve_write(c["id"], c["choice"], False)
                     else:

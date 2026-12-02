@@ -885,6 +885,63 @@ class Phase2:
         self.m.db.commit()
         return {"resolved": 1, "failed": [], "message": "; ".join(msgs)}
 
+    def not_same_copies(self, conflict_id: int, copies: list[int], choice: str | None) -> dict:
+        """The Conflicts tab's per-copy 'Not the same photo' (#135): only the copies ticked come back from
+        08-size-dup as photos of their own (what each added is taken off, the pair never matched again). Their values
+        leave this photo's waiting cards. Then the card's own choice is written; with no choice it closes when only
+        one value is left (the kept photo's own), else it waits for a choice from what is left, with a note."""
+        c = self.m.db.execute("SELECT * FROM conflicts WHERE id=?", (conflict_id,)).fetchone()
+        if c is None or c["status"] != "pending":
+            raise ValueError("That conflict isn't waiting any more")
+        why = cf.notsame_ok(self.m.db, c, copies, choice)
+        if why:
+            raise ValueError(why)
+        msgs = [self.split_merge(c["file_id"], o) for o in copies]
+        back = set(copies)
+        now = self.m.now()
+        for cc in self.m.db.execute("SELECT * FROM conflicts WHERE file_id=? AND status='pending'",
+                                    (c["file_id"],)).fetchall():
+            cands = json.loads(cc["candidates"])
+            left = [x for x in cands if x.get("file_id") not in back or x.get("file_id") == cc["file_id"]]
+            if len(left) == len(cands) or cc["field"] not in ("date", "gps"):
+                continue
+            values: list[dict] = []
+            for x in left:
+                if not any(cf._exact(cc["field"], x, v) for v in values):
+                    values.append(x)
+            if len(values) <= 1:  # only one value left: nothing to choose (it is the kept photo's own)
+                self.m.db.execute("UPDATE conflicts SET status='resolved', candidates=?, chosen=?, resolved_at=?, "
+                                  "note=? WHERE id=?", (json.dumps(left), json.dumps(values[0] if values else {"key": "kept"}),
+                                                        now, "copies brought back; one value left", cc["id"]))
+                continue
+            sig, rec = cf._rank(self.m.db, cc["field"], left)
+            keep_choice = cc["choice"] if cc["id"] != c["id"] else choice
+            if keep_choice and keep_choice != "notsame":
+                old = cf._pick(cc, keep_choice)
+                keep_choice = cf._remap(cc, keep_choice, left, rec) if old is not None and \
+                    (old.get("file_id") not in back or old.get("file_id") == cc["file_id"]) else None
+            self.m.db.execute("UPDATE conflicts SET candidates=?, recommended=?, signature=?, choice=?, notsame_ids=NULL, "
+                              "note=? WHERE id=?",
+                              (json.dumps(left), json.dumps(rec) if rec else None, sig, keep_choice or None,
+                               f"{len(set(copies))} copy(ies) brought back as photos of their own", cc["id"]))
+        self.m.db.commit()
+        c = self.m.db.execute("SELECT * FROM conflicts WHERE id=?", (conflict_id,)).fetchone()
+        if c["status"] == "pending" and c["choice"]:
+            res = cf.resolve(self.m, self.tools, c["id"], c["choice"], False)
+            res["message"] = "; ".join(msgs + [res.get("message") or ""]).strip("; ")
+        elif c["status"] == "pending":
+            res = {"resolved": 1, "failed": [], "message": "; ".join(msgs) + " - the card waits for a choice from "
+                                                                              "what is left"}
+        else:
+            res = {"resolved": 1, "failed": [], "message": "; ".join(msgs) + " - card closed (one value left)"}
+        f = self.row(c["file_id"])
+        left = self.m.db.execute("SELECT COUNT(*) FROM conflicts WHERE file_id=? AND status='pending'",
+                                 (f["id"],)).fetchone()[0]
+        if left == 0 and f["status"] == "pending-conflict":
+            self.update(f["id"], status="processed")
+        self.m.db.commit()
+        return res
+
     def resolve_write(self, conflict_id: int, choice: str, apply_similar: bool = False) -> dict:
         """Act on a 'write' conflict: exclude, corrupt, png, sidecar or retry (and the similar ones too)."""
         first = self.m.db.execute("SELECT * FROM conflicts WHERE id=?", (conflict_id,)).fetchone()

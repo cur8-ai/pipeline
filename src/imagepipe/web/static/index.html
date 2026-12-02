@@ -110,6 +110,9 @@
   .conf .thumbs figure.moves .tag { background:rgba(180,71,26,.12); color:var(--warn); }
   .conf .thumbs figure .rec { color:var(--accent); font-weight:600; }
   .conf .thumbs figure button.b { padding:2px 8px; font-size:12px; margin-top:4px; }
+  .conf .thumbs figure.ns img { outline:4px solid var(--accent); outline-offset:-1px; }
+  .conf .thumbs figure .nsbox { margin:4px 0 0; font-size:12px; color:var(--ink); }
+  .conf tr.nsrow td { background:rgba(47,91,211,.14); text-decoration:line-through; }
 </style>
 </head>
 <body>
@@ -798,7 +801,8 @@ const DIRTY = {reviews: {}, conflicts: {}};   // card id -> {choice, similar}; s
 const dirtyCount = scope => Object.keys(DIRTY[scope]).length;
 async function saveChoices(scope) {
   const items = Object.entries(DIRTY[scope]).map(([id, v]) => v.group ? {group: v.group, keep: v.keep, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to} :
-    ({id: Number(id), choice: v.choice, similar: !!v.similar, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to}));
+    ({id: Number(id), choice: v.choice, similar: !!v.similar, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to,
+      notsame: v.notsame}));
   if (!items.length) return true;
   try { await api("/api/decisions/save", {scope, items}); DIRTY[scope] = {}; return true; }
   catch (e) { showMsg($(scope === "reviews" ? "#rv-msg" : "#cf-msg"), "Choices not saved: " + e.message, false); return false; }
@@ -923,11 +927,13 @@ async function loadConflicts(off) {
   $("#cf-bar").hidden = !pendingView; showOutdated("cf", pendingView ? r.outdated : 0);
   Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]);
   $("#cf-list").innerHTML = r.rows.map(c => {
-    CF_SAVED[c.id] = c.choice;
+    CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
     const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
     const ids = [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])];
-    const thumbs = ids.map(id => `<figure>${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
-      ${id === c.file_id ? "kept copy" : "other copy"}</figure>`).join("");
+    const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+    const canNs = pending ? (c.notsame_copies || []) : [];
+    const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
+      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}</figure>`).join("");
     const rec = c.recommended;
     const pending = c.status === "pending";
     const write = c.field === "write";
@@ -938,17 +944,20 @@ async function loadConflicts(off) {
     const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
       <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
       <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When the batch is processed: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This conflict closes, and the two are never matched again.")}</td></tr>` : "";
-    const rows = c.candidates.map(x => `<tr><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
+    const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
       (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
       rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
         <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
         <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
-    const cls = !pending ? "" : chosen !== c.choice ? " unsaved" : chosen ? " decided" : "";
+    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined;
+    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length) ? " decided" : "";
     return `<div class="conf${cls}"><div class="row" style="justify-content:space-between">
         <b>${CF_TITLE[c.field] || c.field} - ${esc(c.pipeline_id || "")}</b>
         <span class="muted">card ${c.id} - batch ${esc(c.batch || "")}</span></div>
       <div class="path muted">${esc(c.current_path || "")}</div>
+      ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
       <div class="thumbs">${thumbs}</div>
+      ${canNs.length > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
       <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
       ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
         give all ${c.similar.toLocaleString()} similar conflict(s) the same choice</label>${HELP("When this page is saved, every similar waiting conflict (same kind, same cause) gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
@@ -956,11 +965,31 @@ async function loadConflicts(off) {
         : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
     </div>`;
   }).join("") || `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
+  $$("[data-ns]").forEach(x => x.onchange = () => {   // per-copy Not the same photo (#135)
+    const id = Number(x.dataset.ns), c = CF_ROWS[id], d = DIRTY.conflicts[id] || {};
+    const ticked = $$(`[data-ns="${id}"]`).filter(b => b.checked).map(b => Number(b.dataset.nsfile));
+    let choice = d.choice ?? CF_SAVED[id] ?? "";
+    const val = choice && choice !== "notsame" ? (choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice)) : null;
+    if (choice === "notsame" || (val && ticked.includes(val.file_id) && val.file_id !== c.file_id)) choice = "";  // that value leaves with its copy
+    DIRTY.conflicts[id] = {...d, choice, notsame: ticked};
+    $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
+    $$(`[data-nsrow^="${id}:"]`).forEach(r => { const fid = Number(r.dataset.nsrow.split(":")[1]);
+      r.classList.toggle("nsrow", !!fid && fid !== c.file_id && ticked.includes(fid)); });
+    chooseButtons("conflicts", id, choice); markCard(x, "", "x");
+    loadBar("conflicts", "cf", $("#cf-field").value);
+  });
   $$("[data-pick]").forEach(b => b.onclick = () => {
     const id = Number(b.dataset.pick), cur = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
     const choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
-    DIRTY.conflicts[id] = {choice, similar};
-    if (choice === (CF_SAVED[id] || "") && !similar) delete DIRTY.conflicts[id];
+    const prev = DIRTY.conflicts[id] || {};
+    DIRTY.conflicts[id] = {...prev, choice, similar};
+    if (choice === "notsame") { DIRTY.conflicts[id].notsame = []; $$(`[data-ns="${id}"]`).forEach(x => { x.checked = false; });
+      $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.remove("ns")); $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
+    else { const c = CF_ROWS[id], ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
+      const val = choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice);
+      if (val && ns.includes(val.file_id) && val.file_id !== c.file_id) {
+        delete DIRTY.conflicts[id].choice; return showMsg($("#cf-msg"), "That value comes from a copy ticked Not the same photo - untick it first, or choose another value.", false); } }
+    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined) delete DIRTY.conflicts[id];
     chooseButtons("conflicts", id, choice); markCard(b, CF_SAVED[id] || "", choice);
     loadBar("conflicts", "cf", $("#cf-field").value);
   });

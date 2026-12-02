@@ -941,6 +941,55 @@ def test_dates_differ_confirm_first_and_not_the_same_photo(tmp_path, monkeypatch
         fake.close()
 
 
+@needs_exiftool
+def test_not_the_same_photo_per_copy(tmp_path, monkeypatch):
+    """#135: on a card with several merged copies, only the copies ticked Not the same photo come back; the others
+    stay merged and the card waits for a choice from what is left, then is done as usual."""
+    from imagepipe.phase2 import meta
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3.run import review_actor
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "d"
+        save(picture(102), img / "c.jpg", date="2008:08:30 20:00:00")
+        save(picture(103), img / "d.jpg", date="2008:08:30 20:30:00")
+        save(picture(104), img / "e.jpg", date="2008:08:30 21:00:00")
+        run_phase2(cfg)
+        m = Manifest(cfg.manifest, cfg.tz)
+        ids = {Path(r[1]).name: r[0] for r in m.db.execute("SELECT id, original_path FROM copies WHERE role='original'")}
+        m.close()
+        p = review_actor(cfg)
+        d_row = p.row(ids["d.jpg"])
+        for n in ("c.jpg", "e.jpg"):
+            lo = p.row(ids[n])
+            p.apply_duplicate(p.row(d_row["id"]), meta.read_meta(p.tools.r, p.row(d_row["id"])["current_path"]), lo,
+                              meta.read_meta(p.tools.r, lo["current_path"]), 95.0)
+        p.m.db.commit()
+        p.close()
+        conf = next(r for r in decisions_listing(cfg) if r["field"] == "date")
+        assert sorted(conf["notsame_copies"]) == sorted([ids["c.jpg"], ids["e.jpg"]])
+        c_val = next(x for x in conf["candidates"] if x.get("file_id") == ids["c.jpg"])
+        with pytest.raises(ValueError, match="Not the same photo"):   # a value from a ticked copy can't be chosen
+            decisions.save(cfg, "conflicts", [{"id": conf["id"], "choice": c_val["key"], "notsame": [ids["c.jpg"]]}])
+        decisions.save(cfg, "conflicts", [{"id": conf["id"], "choice": "", "notsame": [ids["c.jpg"]]}])
+        assert decisions.status(cfg, "conflicts")["undecided"] == 0           # ticks alone are a decision
+        assert decisions.process(cfg, "conflicts")["done"] == 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        st = {n: m.db.execute("SELECT status FROM files WHERE id=?", (i,)).fetchone()[0] for n, i in ids.items()}
+        m.close()
+        assert st["c.jpg"] == "processed" and st["e.jpg"] == "excluded"
+        card = next(r for r in decisions_listing(cfg) if r["id"] == conf["id"])  # d's and e's dates left: still waits
+        assert {x.get("file_id") for x in card["candidates"]} == {ids["d.jpg"], ids["e.jpg"]}
+        assert "brought back" in card["note"] and card["notsame_ids"] == [] and card["choice"] is None
+        kept = next(x for x in card["candidates"] if x.get("file_id") == ids["d.jpg"])
+        decisions.save(cfg, "conflicts", [{"id": card["id"], "choice": kept["key"]}])
+        assert decisions.process(cfg, "conflicts")["done"] == 1
+        assert not decisions_listing(cfg)
+    finally:
+        fake.close()
+
+
 def decisions_listing(cfg):
     from imagepipe.phase2 import conflicts as cf
 

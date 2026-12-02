@@ -162,8 +162,8 @@ def ensure_choice_columns(db) -> None:
         if t not in tables:
             continue
         have = {r[1] for r in db.execute(f"PRAGMA table_info({t})")}
-        for col in ("choice", "choice_at"):
-            if col not in have:
+        for col in ("choice", "choice_at") + (("notsame_ids", "note") if t == "conflicts" else ()):
+            if col not in have:  # conflicts: copies ticked Not the same photo (#135), and a note for the card
                 db.execute(f"ALTER TABLE {t} ADD COLUMN {col} TEXT")
 
 
