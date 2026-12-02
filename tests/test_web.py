@@ -217,7 +217,7 @@ def test_reports_show_render_images(web):
 def test_settings_filestack_and_categories(web):
     base, cfg, vault, app = web
     meta = get(base, "/api/meta")
-    assert meta["env"]["IMAGEPIPE_FILESTACK"] == str(vault / "filestack")
+    assert meta["env"]["CUR8_FILESTACK"] == str(vault / "filestack")   # IMAGEPIPE_FILESTACK still read
     triage = next(s for s in get(base, "/api/schema") if s["section"] == "triage")
     keys = {f["key"]: f for f in triage["fields"]}
     assert keys["filestack"]["type"] == "readonly" and "destinations" not in keys and "work_dir" not in keys
@@ -503,3 +503,35 @@ def test_ready_counts_and_pipeline_file_search(tmp_path, monkeypatch):
     assert res["total"] == 1 and res["rows"][0]["pipeline_id"] == pid and "phase 2" in res["rows"][0]["stage"]
     assert app.pipeline_files("p1.jpg")["total"] == 1                       # by its first name / path
     assert app.pipeline_files("")["total"] == 0
+
+
+def test_version_numbers_match():
+    """#147: pyproject.toml and the package carry the same version."""
+    import re
+    from pathlib import Path
+
+    from imagepipe import __version__
+
+    py = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    assert re.search(r'^version\s*=\s*"([^"]+)"', py.read_text(), re.M).group(1) == __version__
+
+
+def test_relocate_data_rewrites_stored_paths(tmp_path):
+    """#143: after the data folder moves, every stored path under the old folder points at the new one."""
+    import json
+    import sqlite3
+
+    from imagepipe.relocate_data import relocate
+
+    db = tmp_path / "m.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE f (id INTEGER, p TEXT, j TEXT, n INTEGER)")
+    c.execute("INSERT INTO f VALUES (1, '/mnt/x/imagepipe/reports/a.csv', ?, 3)",
+              (json.dumps(["/mnt/x/imagepipe/t/1.jpg", "/other/imagepipe-ml/2.jpg"]),))
+    c.commit()
+    c.close()
+    assert relocate([db], "/mnt/x/imagepipe", "/mnt/x/cur8", dry_run=True)["changed"] == 2
+    assert relocate([db], "/mnt/x/imagepipe/", "/mnt/x/cur8")["changed"] == 2
+    c = sqlite3.connect(db)
+    p, j = c.execute("SELECT p, j FROM f").fetchone()
+    assert p == "/mnt/x/cur8/reports/a.csv" and json.loads(j) == ["/mnt/x/cur8/t/1.jpg", "/other/imagepipe-ml/2.jpg"]

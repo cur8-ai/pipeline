@@ -7,8 +7,8 @@ one category folder under `<filestack>/sorted/`:
 
 | Folder | What goes there |
 |---|---|
-| `sorted/images/` | Photos, with their sidecars (XMP, AAE, Google Takeout JSON) and Live Photo clips. Picked up by ImagePipe. Exact duplicates all go - ImagePipe dedupes them |
-| `sorted/raw/` | RAW files, with their sidecars. Picked up by ImagePipe |
+| `sorted/images/` | Photos, with their sidecars (XMP, AAE, Google Takeout JSON) and Live Photo clips. Picked up by Cur8. Exact duplicates all go - Cur8 dedupes them |
+| `sorted/raw/` | RAW files, with their sidecars. Picked up by Cur8 |
 | `sorted/documents/` | Documents and PDFs, waiting for review before Paperless. Duplicates all go |
 | `sorted/<type>/` | `video`, `audio`, `software`, `disk-images`, `email`, `ebooks`, `code`, `fonts`, `other-known`, `web-pages`, `specials`. Duplicates all go |
 | `sorted/quarantine/<reason>/` | `unknown-type`, `corrupt`, `encrypted`, `archive-failed`, `zero-byte`, `system-junk` |
@@ -19,18 +19,18 @@ or none: then the folder is the files' final place.
 
 ### The filestack
 
-Everything triage and ImagePipe work on lives under one folder, the
-**filestack**, set by `IMAGEPIPE_FILESTACK` in the compose file (it is shown
+Everything triage and Cur8 work on lives under one folder, the
+**filestack**, set by `CUR8_FILESTACK` in the compose file (it is shown
 read-only in the web UI and can only be changed there):
 
 ```
 <filestack>/
 ├── triage/work/          archives are extracted here
-├── imagepipe/            ImagePipe's working folders (processing, a-eye, digikam, ready)
+├── imagepipe/            Cur8's working folders (processing, a-eye, digikam, ready)
 └── sorted/
     ├── images/ raw/ documents/ video/ audio/ ... specials/ raw-processed/
     ├── quarantine/<reason>/
-    └── excluded/<reason>/   photos ImagePipe takes out of the flow
+    └── excluded/<reason>/   photos Cur8 takes out of the flow
 ```
 
 **Same-mount rule.** The triage sources and the filestack must be inside the
@@ -38,7 +38,7 @@ read-only in the web UI and can only be changed there):
 mounts, even when both are on the same ZFS dataset or disk, so with separate
 mounts every move silently becomes a copy, a checksum and a delete. Mount the
 parent folder once (e.g. `/wolf-pool/vault` at the same path) and point
-`IMAGEPIPE_FILESTACK` at a folder inside it.
+`CUR8_FILESTACK` at a folder inside it.
 
 Archives are extracted, every file inside is checked, the contents are sorted
 like any other file, and only then is the archive deleted.
@@ -57,19 +57,19 @@ folder named after the source:
 
 | Command | What it does | Changes files? |
 |---|---|---|
-| `imagepipe triage scan [--source NAME] [--reread-problems \| --reread-ext TYPES \| --reread-all]` | Inventory: real type, SHA-256, dates, GPS, titles | No |
-| `imagepipe triage plan` | Decides every destination and name; writes a dry-run report | No |
-| `imagepipe triage apply [--limit N]` | Carries out the plan | **Yes - moves files** |
-| `imagepipe triage status` | Counts by status and bucket, recent runs | No |
-| `imagepipe triage export-csv` | Every file in the triage database, one CSV | No |
-| `imagepipe triage dedupe --dry-run` | Finds identical files and writes the report of what would happen | No |
-| `imagepipe triage dedupe` | Keeps one copy of each set of identical files - see [Remove duplicates](#remove-duplicates) | **Yes - moves files** |
-| `imagepipe triage pdf-projects` | The ScanSplitter projects Check PDFs made, with PDF/page counts | No |
-| `imagepipe triage reprocess-pdfs --project ID [--dry-run]` | Re-exports pages approved again since they were exported - see [Reprocess](#reprocess-a-pdf-project) | **Yes - moves and writes photos** |
-| `imagepipe triage check-pdfs [--limit N]` | Sorts the PDFs in `sorted/documents` - see [Check PDFs](#check-pdfs) | **Yes - moves PDFs, writes photos** |
-| `imagepipe triage relocate [--dry-run]` | Moves files sorted before 0.4 from the old folders into the filestack | **Yes - moves files** |
+| `cur8 triage scan [--source NAME] [--reread-problems \| --reread-ext TYPES \| --reread-all]` | Inventory: real type, SHA-256, dates, GPS, titles | No |
+| `cur8 triage plan` | Decides every destination and name; writes a dry-run report | No |
+| `cur8 triage apply [--limit N]` | Carries out the plan | **Yes - moves files** |
+| `cur8 triage status` | Counts by status and bucket, recent runs | No |
+| `cur8 triage export-csv` | Every file in the triage database, one CSV | No |
+| `cur8 triage dedupe --dry-run` | Finds identical files and writes the report of what would happen | No |
+| `cur8 triage dedupe` | Keeps one copy of each set of identical files - see [Remove duplicates](#remove-duplicates) | **Yes - moves files** |
+| `cur8 triage pdf-projects` | The ScanSplitter projects Check PDFs made, with PDF/page counts | No |
+| `cur8 triage reprocess-pdfs --project ID [--dry-run]` | Re-exports pages approved again since they were exported - see [Reprocess](#reprocess-a-pdf-project) | **Yes - moves and writes photos** |
+| `cur8 triage check-pdfs [--limit N]` | Sorts the PDFs in `sorted/documents` - see [Check PDFs](#check-pdfs) | **Yes - moves PDFs, writes photos** |
+| `cur8 triage relocate [--dry-run]` | Moves files sorted before 0.4 from the old folders into the filestack | **Yes - moves files** |
 
-Run them in the foreground (`docker compose run --rm imagepipe triage ...`) so
+Run them in the foreground (`docker compose run --rm cur8 triage ...`) so
 the live progress shows. Every phase shows a running count, rate and elapsed
 time; once the total is known, a percentage and ETA. A scan or apply that is
 stopped (Ctrl+C) loses nothing and carries on from where it stopped next time.
@@ -198,7 +198,7 @@ Triage does not change file contents. Each file's pipeline ID is at the front
 of its new name and in the triage database, with its original location. So
 exact duplicates stay byte-identical, and nothing is rewritten twice:
 
-- photos: ImagePipe stage 2 reads the ID from the file name and writes it into
+- photos: Cur8 stage 2 reads the ID from the file name and writes it into
   the file (`XMP-dc:Identifier`) together with its other tags
 - documents: reviewed in `docupipe`, then Paperless takes over
 
@@ -342,7 +342,7 @@ The bucket (category, or `quarantine/<reason>`) for each file, in order:
 
 ## Configuration
 
-The `triage:` section of the config file, plus `IMAGEPIPE_FILESTACK` in the
+The `triage:` section of the config file, plus `CUR8_FILESTACK` in the
 compose file (see [The filestack](#the-filestack)). Paths are as the container
 sees them; mount `/wolf-pool/vault` at the same path so they match the host.
 
@@ -368,7 +368,7 @@ The filestack and the sources must not sit inside each other.
 Without `categories` in the config, triage uses the built-in list: `images`,
 `raw`, `documents`, `video`, `audio`, `ebooks`, `email`, `code`, `fonts`,
 `software`, `disk-images`, `web-pages`, `other-known`, `specials`,
-`raw-processed`. `images` and `raw` go to ImagePipe; the rest to no pipeline.
+`raw-processed`. `images` and `raw` go to Cur8; the rest to no pipeline.
 Edit them in the web UI (Settings -> Triage -> Categories) or in the file:
 
 ```yaml
@@ -391,7 +391,7 @@ triage:
 
 Before 0.4 the config had `work_dir` and `destinations` (`imagepipe`,
 `docupipe`, `sorted`, `quarantine`). Those keys still load (the web UI keeps
-them when it saves) so that `imagepipe triage relocate` knows where files are:
+them when it saves) so that `cur8 triage relocate` knows where files are:
 
 | Old place | New place |
 |---|---|
@@ -414,7 +414,7 @@ All are in the Docker image:
 - Python 3.11+, Pillow, PyYAML (required)
 - exiftool - dates/GPS from RAW, video, audio and PDF (and writing tags, if turned on)
 - 7-Zip (`7zz` or `7z`) - `.7z`, `.rar`, `.cab`
-- `reverse_geocoder` (`pip install imagepipe[triage]`) - offline GPS to place name
+- `reverse_geocoder` (`pip install cur8[triage]`) - offline GPS to place name
 - `pillow-heif` - HEIC photos
 
 Each optional one that is missing is reported once, and triage carries on
@@ -422,7 +422,7 @@ without it.
 
 ## Check PDFs
 
-`imagepipe triage check-pdfs` (Run tab: **Check PDFs**) is a job of its own,
+`cur8 triage check-pdfs` (Run tab: **Check PDFs**) is a job of its own,
 separate from scan, plan and apply, with its own progress, Pause and Stop. Each
 run checks every PDF in `<filestack>/sorted/documents/` it hasn't checked yet
 (the first run covers everything already sorted; later runs only new or changed
@@ -444,17 +444,17 @@ don't count.
 | can't be read (the PDF reader fails, or it has no pages) | `sorted/quarantine/pdf-uncertain/` (listed as unreadable) |
 
 **Splitting.** Each run makes its own ScanSplitter project
-("ImagePipe PDF check <date> <time>") and uploads the photo PDFs into it. A
+("Cur8 PDF check <date> <time>") and uploads the photo PDFs into it. A
 project holds at most **Most PDFs per project** photo PDFs (default 200); the
 run then starts the next one ("... (2)"). Every project gets the ScanSplitter
 settings from Settings > External tools > ScanSplitter (detection mode, album
 layout, smallest/largest photo, auto-rotate, edge cleanup, auto-deskew, restore
 colour, 2x upscale, format, JPEG quality, GPS); projects made earlier get them
-before ImagePipe exports from them. Defaults: scansplitterv7, auto, 2 % / 100 %,
+before Cur8 exports from them. Defaults: scansplitterv7, auto, 2 % / 100 %,
 auto-rotate on, tight, deskew/restore/upscale on, JPEG 100, no GPS. No archive
 bundle, processed master, album folders or manifest is ever asked for.
 With **Approval** set to `auto` (Settings > External tools > ScanSplitter, the
-default), pages ScanSplitter raised no CHECK flag for are approved by ImagePipe
+default), pages ScanSplitter raised no CHECK flag for are approved by Cur8
 and their photos exported straight away to `sorted/images/` (same folders as the PDF,
 named `<PDF name>_p<page>_<n>.jpg`). With `review`, every page waits for you. With `project`, every page waits for
 you **and nothing from a project is exported until every page in it is
@@ -477,11 +477,11 @@ the end if nothing in it is waiting for review.
 
 **Finished projects (0.9.10, #125).** With **Delete finished ImagePipe projects**
 ticked (Settings → External tools → ScanSplitter, on by default), a project
-ImagePipe made is deleted from ScanSplitter after Check PDFs or Fetch split photos
+Cur8 made is deleted from ScanSplitter after Check PDFs or Fetch split photos
 once every page is approved, every page has been fetched back, no page is in error,
 and **Wait after the last fetch** (30 days) has passed - so Reprocess still works
 until then. Only the ScanSplitter project goes; photos and records stay. Run tab →
-**ScanSplitter clean-up (dry run)** / **ScanSplitter clean-up**, or `imagepipe
+**ScanSplitter clean-up (dry run)** / **ScanSplitter clean-up**, or `cur8
 scansplitter-cleanup [--dry-run]`; report in `reports/scansplitter/`. A project
 deleted in ScanSplitter after everything was fetched is fine. One deleted *before*
 it finished: its PDFs not fully fetched become **PDF cards on the Review tab** (send
@@ -492,7 +492,7 @@ no photos.
 
 Pages of PDFs that turn out not to be photo PDFs are taken out of the project
 again, so the review list only holds real photo pages. Every move and every
-exported photo is in `actions.csv` and the Actions tab. `imagepipe triage
+exported photo is in `actions.csv` and the Actions tab. `cur8 triage
 status` shows the counts by verdict.
 
 Needs ScanSplitter's address (Settings > External tools); the Docker image
@@ -501,7 +501,7 @@ without changing anything for the PDF it was on.
 
 ## Remove duplicates
 
-`imagepipe triage dedupe` (Run tab: **Find duplicates (dry run)** and **Remove
+`cur8 triage dedupe` (Run tab: **Find duplicates (dry run)** and **Remove
 duplicates**) finds byte-identical files among everything triage has sorted,
 using the SHA-256 the scan recorded, keeps one copy of each set and moves the
 others to `sorted/excluded/triage-duplicate/`. Nothing is deleted. Run it after
@@ -533,7 +533,7 @@ program).
 Companion files (sidecars, Live Photo clips) aren't compared on their own; they
 belong to their main file. A duplicate's companions move beside the kept file
 (renamed to match it) when it has none of that kind. **Images:** when both
-copies have sidecars, both copies stay so ImagePipe stage 4 can merge their
+copies have sidecars, both copies stay so Cur8 stage 4 can merge their
 metadata.
 
 PDFs: a duplicate waiting for review has its pages taken out of its ScanSplitter
@@ -543,20 +543,20 @@ recorded.
 Every duplicate is recorded against the kept copy (the `duplicates` table in the
 triage database, `actions.csv`, and `dedupe-<time>/duplicates.csv` with each
 copy's score, date, original place and outcome). Only identical files are found:
-the same document saved or scanned twice is not, and ImagePipe's own duplicate
+the same document saved or scanned twice is not, and Cur8's own duplicate
 checks still run later.
 
 ## Reprocess a PDF project
 
-Pages you change and approve again in ScanSplitter after ImagePipe exported them
+Pages you change and approve again in ScanSplitter after Cur8 exported them
 are not picked up by Check PDFs (an exported page is finished for it).
 **Reprocess** does that, one project at a time: Run tab > Triage card > PDFs >
 **Load projects**, pick the project, then **Reprocess (dry run)** to see which
-pages would be done, and **Reprocess** to do it (`imagepipe triage
-reprocess-pdfs --project ID [--dry-run]`; `imagepipe triage pdf-projects` lists
+pages would be done, and **Reprocess** to do it (`cur8 triage
+reprocess-pdfs --project ID [--dry-run]`; `cur8 triage pdf-projects` lists
 the ids).
 
-A page is reprocessed when ScanSplitter shows it approved later than ImagePipe
+A page is reprocessed when ScanSplitter shows it approved later than Cur8
 exported it - every page approved again, whether or not its boxes changed. Its
 earlier photos move to `sorted/excluded/pdf-reprocessed/` (nothing is
 overwritten or deleted) and the page is exported again to the same folder in
@@ -565,7 +565,7 @@ earlier ones only move once that has worked. A page approved with no boxes has
 its earlier photos moved out and nothing new written ("no photos on this page
 now"). A page ScanSplitter can't export is listed as an error and left as it
 was; the run carries on. A page whose earlier photos have already moved on (into
-ImagePipe) is skipped and listed. A split PDF whose photos are now all removed
+Cur8) is skipped and listed. A split PDF whose photos are now all removed
 moves from `pdf-source` to `sorted/quarantine/pdf-uncertain/`. Every move is in `actions.csv`; each run writes
 `pdf-reprocess-<time>/pages.csv`.
 

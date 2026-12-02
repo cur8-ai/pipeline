@@ -15,11 +15,11 @@ class Phase3Config:
     classify_review: float = 60.0     # % - below this the image model is unsure: Ollama is asked
     ocr_words: int = 20               # words read on an image that support a 'document' call
     min_free_gpu_mb: int = 3000       # phase 3 won't start with less free GPU memory than this
-    ml_batch: int = 32                # images per call to imagepipe-ml
+    ml_batch: int = 32                # images per call to cur8-ml
     workers: int = 6                  # threads preparing images
     use_ollama: bool = True           # ask Ollama about unsure images (if it is set up)
     album_score: float = 0.05         # camera photos with this album/collage score (0-100) or more get the album question
-    service_wait_minutes: int = 60    # Ollama / imagepipe-ml down: wait and retry this long before stopping (#115)
+    service_wait_minutes: int = 60    # Ollama / cur8-ml down: wait and retry this long before stopping (#115)
     ollama_box_shrink_mm: float = 3.0  # Ollama's photo boxes made this much smaller on every side (#127)
 
 

@@ -6,8 +6,8 @@
 Review or Conflicts tab) shows *Failed to fetch* in red, or the buttons stay greyed
 out.
 
-**Why**: the browser lost its connection to ImagePipe while waiting for the answer.
-This happens when the `imagepipe` container restarts under an open page - most
+**Why**: the browser lost its connection to Cur8 while waiting for the answer.
+This happens when the `cur8` container restarts under an open page - most
 often right after an update (`docker compose pull && docker compose up -d`).
 
 **What to do**: refresh the page (**F5**, or the browser's reload button). Check the
@@ -21,7 +21,7 @@ If *Failed to fetch* keeps coming back without a restart, look at the end of the
 container's log for an error:
 
 ```
-docker logs --tail 60 imagepipe 2>&1
+docker logs --tail 60 cur8 2>&1
 ```
 
 ## Process batch says cards have no choice
@@ -53,7 +53,7 @@ the second half showed).
 
 **Why**: part of the photo's EXIF is damaged, so exiftool can't rewrite the EXIF.
 
-**What happens now (0.10.1)**: ImagePipe rebuilds the EXIF on its temporary copy
+**What happens now (0.10.1)**: Cur8 rebuilds the EXIF on its temporary copy
 from every tag exiftool can still read (only the damaged block is dropped), writes
 the chosen value and checks the copy before it replaces the photo. The report then
 says *EXIF rebuilt (damaged block dropped)*. If the rebuild fails too, the photo is

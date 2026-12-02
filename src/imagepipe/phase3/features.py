@@ -1,5 +1,5 @@
 """What phase 3 measures about an image: a small copy for the image model, perceptual hashes in all 8
-orientations, the image model's fingerprint and class scores (imagepipe-ml), OCR words, crop matching, and
+orientations, the image model's fingerprint and class scores (cur8-ml), OCR words, crop matching, and
 Ollama for the images the model is unsure about."""
 
 from __future__ import annotations
@@ -378,7 +378,7 @@ def ask_ollama_boxes(url: str, model: str, im: Image.Image) -> list[list[float]]
     return parse_boxes(res.get("response") or "", im.size)
 
 
-# -- imagepipe-ml -------------------------------------------------------------------------------
+# -- cur8-ml -------------------------------------------------------------------------------
 class MLError(Exception):
     pass
 
@@ -411,7 +411,7 @@ def ollama_up(url: str) -> bool:
 class ML:
     def __init__(self, url: str):
         if not url:
-            raise MLError("imagepipe-ml isn't set up (Settings > External tools > imagepipe-ml)")
+            raise MLError("cur8-ml isn't set up (Settings > External tools > cur8-ml)")
         self.url = url.rstrip("/")
 
     def health(self) -> dict:
@@ -419,7 +419,7 @@ class ML:
             with urllib.request.urlopen(f"{self.url}/health", timeout=30) as r:
                 return json.loads(r.read())
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            raise MLDown(f"can't reach imagepipe-ml at {self.url}: {exc}") from exc
+            raise MLDown(f"can't reach cur8-ml at {self.url}: {exc}") from exc
 
     def embed(self, images_b64: list[str]) -> tuple[list, list]:
         """(fingerprints, logits) - logits for LABELS followed by ALBUM_LABELS."""

@@ -44,9 +44,9 @@ flowchart LR
 
 ## Folder layout
 
-Decided 27 Nov 2026 (the ImagePipe folders are built in phase 2). Everything
+Decided 27 Nov 2026 (the Cur8 folders are built in phase 2). Everything
 still being worked on, and everything that isn't a finished photo, lives in the
-**filestack** on bulk storage (`IMAGEPIPE_FILESTACK`, one mount with the
+**filestack** on bulk storage (`CUR8_FILESTACK`, one mount with the
 triage sources, so every move is an instant rename). Only finished photos go to
 the library on fast storage.
 
@@ -59,11 +59,11 @@ the library on fast storage.
 │   ├── digikam/<batch>/          the only folder digiKam sees
 │   └── ready/<batch>/            checked, waiting to be copied to the library
 └── sorted/
-    ├── images/ raw/              triage output that ImagePipe picks up
+    ├── images/ raw/              triage output that Cur8 picks up
     ├── documents/ video/ ...     other categories (final, or another pipeline's)
     ├── raw-processed/            RAW originals after their working copy was made
     ├── quarantine/<reason>/
-    └── excluded/<reason>/        photos ImagePipe took out of the flow
+    └── excluded/<reason>/        photos Cur8 took out of the flow
 
 <library dataset>/                e.g. /mnt/appdata/imagelibrary (NVMe)
 ├── library/YYYY/YYYY-MM/         finished photos only (+ undated/) - PhotoPrism and Immich read this
@@ -76,7 +76,7 @@ remove.
 
 ## Components
 
-ImagePipe is one Python application in one container. It talks to the services
+Cur8 is one Python application in one container. It talks to the services
 you already run through their APIs rather than bundling them:
 
 | Service | Used by | How |
@@ -84,11 +84,11 @@ you already run through their APIs rather than bundling them:
 | ScanSplitter | stage 3 | HTTP API |
 | Vision model server (vLLM, Ollama or other OpenAI-compatible) | stages 5, 8 | OpenAI-compatible API |
 | A-Eye | stage 9 | its API |
-| digiKam | stage 10 | you work in its UI; ImagePipe waits for release |
+| digiKam | stage 10 | you work in its UI; Cur8 waits for release |
 | PhotoPrism, Immich | stage 12 | their APIs (index/rescan, albums) |
 | Apprise API | all | HTTP, see [Notifications](notifications.md) |
 
-Every stage can be switched off in the config, so ImagePipe works for someone
+Every stage can be switched off in the config, so Cur8 works for someone
 who doesn't run A-Eye or digiKam.
 
 ## State

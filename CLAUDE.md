@@ -1,8 +1,9 @@
-# ImagePipe - notes for Claude
+# Cur8 - notes for Claude
 
-ImagePipe is a repeatable, never-delete pipeline (GPL-3.0) that sorts a very large vault of files and feeds
+Cur8 (named ImagePipe before 0.11.0) is a repeatable, never-delete pipeline (GPL-3.0) that sorts a very large vault of files and feeds
 photos into PhotoPrism/Immich and documents into Paperless. It runs on the owner's home-lab host **amd9** as the
-`imagepipe` container. Read `docs/design.md` (rules and decisions) and `docs/roadmap.md` before changing
+`cur8` container. Repo: https://github.com/cur8-ai/pipeline (the old jjames4017/imagepipe points here). The
+Python package is still `imagepipe` (internal); the command is `cur8` (`imagepipe` still works). Read `docs/design.md` (rules and decisions) and `docs/roadmap.md` before changing
 behaviour; when code and `docs/design.md` disagree, the doc is the intent. Design every feature for the whole
 file pipeline (documents, email, code ...), not just images.
 
@@ -20,7 +21,7 @@ file pipeline (documents, email, code ...), not just images.
 - `src/imagepipe/phase4/` - stage 7 dates, stage 8 location (time neighbours, GeoCLIP, vision guess)
 - `src/imagepipe/web/` - `imagepipe serve` web UI (stdlib only); `schema.py` describes every config key for the
   settings form - **add new config keys there too**
-- `ml/` - the `imagepipe-ml` GPU helper image
+- `ml/` - the `cur8-ml` GPU helper image
 - `tests/` - generated fixtures only (never personal files); `pytest -q`
 
 ## Rules the code must keep
@@ -48,15 +49,21 @@ file pipeline (documents, email, code ...), not just images.
 - Before every build, list the open issues/improvements and ask which to include.
 - Before pushing: `pytest -q`, `python -m pyflakes src tests`, `mkdocs build --strict`.
 - Bump the version in both `pyproject.toml` and `src/imagepipe/__init__.py`, and update the docs page for any
-  behaviour change.
-- Merging to main runs CI and pushes `ghcr.io/jjames4017/imagepipe:latest` and `ghcr.io/jjames4017/imagepipe-ml:latest`.
+  behaviour change. **Just before bumping, take the latest main and bump from its version** (other sessions may
+  have merged since you started); CI fails a pull request whose version isn't higher than main's (#147).
+- Merging to main runs CI and pushes `ghcr.io/cur8-ai/cur8:latest` and `ghcr.io/cur8-ai/cur8-ml:latest`.
 - Feature requests and fixes for "the next version" are GitHub issues on this repo.
 
 ## Deployment (amd9)
 
-- Compose `/etc/wolfstack/compose/imagepipe/docker-compose.yml`; config `/appdata/imagepipe/imagepipe.yml`
+From the 0.11.0 move (before it, the same with `imagepipe` in place of `cur8`):
+
+- Compose `/etc/wolfstack/compose/cur8/docker-compose.yml`; config `/appdata/cur8/cur8.yml`
 - Runs as 1000:1000, `network_mode: host`, `command: ["serve"]` -> web UI http://10.10.1.30:8020/
-- Mounts: `/appdata/imagepipe` -> `/config` (rw); `/mnt/appdata/imagelibrary/imagepipe` -> `/data` and at its
+- Mounts: `/appdata/cur8` -> `/config` (rw); `/mnt/appdata/imagelibrary/cur8` -> `/data` and at its
   host path; `/wolf-pool/vault` at the same path (rw, single ZFS dataset; filestack at
-  `/wolf-pool/vault/filestack`); `/mnt/appdata/imagelibrary` read-only for the PhotoPrism export
-- Update: `cd /etc/wolfstack/compose/imagepipe && docker compose pull && docker compose up -d`
+  `/wolf-pool/vault/filestack` - photos in the flow stay in `filestack/imagepipe`); `/mnt/appdata/imagelibrary`
+  read-only for the PhotoPrism export. Environment `CUR8_FILESTACK` (`IMAGEPIPE_FILESTACK` still read).
+- After moving the data folder: `cur8 relocate-data --from /mnt/appdata/imagelibrary/imagepipe --to
+  /mnt/appdata/imagelibrary/cur8` (dry run first) rewrites the stored paths.
+- Update: `cd /etc/wolfstack/compose/cur8 && docker compose pull && docker compose up -d`

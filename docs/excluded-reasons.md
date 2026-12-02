@@ -1,6 +1,6 @@
 # Excluded reasons
 
-Every photo ImagePipe takes out of the flow goes into one of these folders
+Every photo Cur8 takes out of the flow goes into one of these folders
 under `<filestack>/sorted/excluded/`. Folders are flat; files are renamed
 `<pipelineID>_<original name>`. The CSV log records the original path and the
 reason.
@@ -33,9 +33,8 @@ Not excluded (decided 27 Nov 2026):
 | `15-raw` | `<filestack>/sorted/raw-processed/` (a category no pipeline picks up) |
 
 File names: `<ID>_<original name>`, or just `<ID>.<ext>` when the file was already
-named by its ID (0.9.7, #110). Files excluded before 0.9.7 as `<ID>_<ID>.<ext>` can be
-renamed with Run tab → Step 4 → *Tidy excluded names* (dry run first), or
-`imagepipe phase2 tidy-excluded-names`; the manifest and excluded.csv follow.
+named by its ID (0.9.7, #110). Files excluded before 0.9.7 as `<ID>_<ID>.<ext>` were renamed
+by the one-off *Tidy excluded names* job, removed in 0.11.0 (#146) once it had nothing left to do.
 
 ## The CSV log
 

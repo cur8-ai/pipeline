@@ -15,7 +15,19 @@ if TYPE_CHECKING:  # pragma: no cover
     from imagepipe.tools import ToolsConfig
     from imagepipe.triage.config import TriageConfig
 
-DEFAULT_CONFIG_PATH = "/config/imagepipe.yml"
+DEFAULT_CONFIG_PATH = "/config/cur8.yml"
+OLD_CONFIG_PATH = "/config/imagepipe.yml"  # before 0.11.0 (#143)
+
+
+def default_config_path() -> str:
+    """$CUR8_CONFIG, else $IMAGEPIPE_CONFIG (before 0.11.0), else /config/cur8.yml - or /config/imagepipe.yml
+    when only that one exists."""
+    env = os.environ.get("CUR8_CONFIG") or os.environ.get("IMAGEPIPE_CONFIG")
+    if env:
+        return env
+    if not Path(DEFAULT_CONFIG_PATH).exists() and Path(OLD_CONFIG_PATH).exists():
+        return OLD_CONFIG_PATH
+    return DEFAULT_CONFIG_PATH
 
 
 class ConfigError(Exception):
@@ -121,7 +133,7 @@ def _move_list(data) -> list[str] | None:
 
 
 def load_config(path: str | os.PathLike | None = None) -> Config:
-    path = Path(path or os.environ.get("IMAGEPIPE_CONFIG") or DEFAULT_CONFIG_PATH)
+    path = Path(path or default_config_path())
     if not path.is_file():
         raise ConfigError(f"Config file not found: {path}")
     try:

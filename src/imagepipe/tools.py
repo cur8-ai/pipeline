@@ -142,7 +142,7 @@ class DigikamTool:
 
 @dataclass
 class MLTool:
-    url: str = ""            # imagepipe-ml (SigLIP 2 on the GPU), e.g. http://10.10.1.30:8030
+    url: str = ""            # cur8-ml (SigLIP 2 on the GPU), e.g. http://10.10.1.30:8030
 
 
 @dataclass
@@ -297,7 +297,7 @@ def check(tool: str, values: dict) -> dict:
             gpu = h.get("gpu")
             where = (f"{gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free" if gpu
                      else "no GPU - running on the CPU (slow)")
-            return {"ok": True, "message": f"imagepipe-ml answered: {h.get('model')} on {where}"}
+            return {"ok": True, "message": f"cur8-ml answered: {h.get('model')} on {where}"}
         if tool == "ollama":
             status, raw = _request(f"{url}/api/tags")
             names = [m.get("name", "") for m in (_json(raw) or {}).get("models", [])]

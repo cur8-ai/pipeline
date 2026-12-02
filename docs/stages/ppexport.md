@@ -23,7 +23,7 @@ External tools > PhotoPrism) is the source of truth for what you did there.
 | Private | the tag `Private` | Always |
 
 Values PhotoPrism took from the file itself are already in the file and are left
-as they are. Everything PhotoPrism estimated is left for ImagePipe's own checks.
+as they are. Everything PhotoPrism estimated is left for Cur8's own checks.
 
 !!! note "Rotated photos"
     PhotoPrism places face areas on the photo as it is shown. For a photo with an
@@ -51,8 +51,8 @@ Slightly malformed XMP from some phones doesn't stop the writing.
 
 | Command | What it does | Changes files? |
 |---|---|---|
-| `imagepipe photoprism-export --dry-run` | Report of what would be copied and written, and the writes really tested on a sample (`dry_run_sample`, default 200 files, in a temporary folder deleted afterwards; `sample.csv`) | No |
-| `imagepipe photoprism-export [--limit N]` | Copies and writes (`--limit`: the first N photos, for a trial) | **Copies files** (originals untouched) |
+| `cur8 photoprism-export --dry-run` | Report of what would be copied and written, and the writes really tested on a sample (`dry_run_sample`, default 200 files, in a temporary folder deleted afterwards; `sample.csv`) | No |
+| `cur8 photoprism-export [--limit N]` | Copies and writes (`--limit`: the first N photos, for a trial) | **Copies files** (originals untouched) |
 
 Run tab: **PhotoPrism export** - *Export (dry run)* and *Export - copies files*
 (asks first), with an optional limit. Live progress; **Pause** and **Stop** work
@@ -62,5 +62,5 @@ recorded in the manifest). The report is on the Reports tab under
 
 ## Setting up
 
-PhotoPrism's originals must be visible inside the ImagePipe container,
+PhotoPrism's originals must be visible inside the Cur8 container,
 **read-only**, at the path in Settings > PhotoPrism export > originals.

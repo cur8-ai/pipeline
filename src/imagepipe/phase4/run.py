@@ -89,9 +89,9 @@ class Phase4(Phase2):
                 h = self.ml.health()
                 self.geo_ok = bool(h.get("geo"))
                 if not self.geo_ok:
-                    say("imagepipe-ml has no GeoCLIP (update the imagepipe-ml image) - no place guesses this run.")
+                    say("cur8-ml has no GeoCLIP (update the cur8-ml image) - no place guesses this run.")
             except ft.MLError as exc:
-                say(f"imagepipe-ml isn't answering ({exc}) - no place guesses this run.")
+                say(f"cur8-ml isn't answering ({exc}) - no place guesses this run.")
                 self.ml = None
         if self.p4.use_ollama:
             self.ollama = ollama_of(self.cfg)
@@ -508,7 +508,7 @@ def run_geotest(cfg, count: int = 200) -> dict:
         p.ml = ft.ML(t.ml.url if t and t.ml else "")
         p.geo_ok = bool(p.ml.health().get("geo"))
         if not p.geo_ok:
-            say("imagepipe-ml has no GeoCLIP - only your-own-photos is tested.")
+            say("cur8-ml has no GeoCLIP - only your-own-photos is tested.")
         p.p4.own_photos = True
         p.build_own()
         say("Loading place names (offline) ...")

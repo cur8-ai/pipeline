@@ -8,7 +8,7 @@ through:
   cropped copies of photos already seen.
 - **RAW working copies:** the JPEG a RAW file is processed as.
 
-It needs **imagepipe-ml**, a small GPU helper (SigLIP 2) - see [Setting up](#setting-up).
+It needs **cur8-ml**, a small GPU helper (SigLIP 2) - see [Setting up](#setting-up).
 **Ollama** (a vision model) is optional and decides the images the image model is
 unsure about.
 
@@ -160,14 +160,14 @@ to the top of the page (#120).
 
 - **Not a photo? cards (0.9.9, #119)** - screenshots, memes, documents and other
   non-photos - have a **Move to** list of endpoints (sorted categories, excluded and
-  quarantine folders), preselected to what ImagePipe proposed. **Move** sends the
+  quarantine folders), preselected to what Cur8 proposed. **Move** sends the
   file there (to its own category it simply stays); **Ignore** keeps it where it is.
   `excluded/18-junk` is for files you just want removed. The list is set in
   **Settings → Endpoints** (see the [web UI](../web-ui.md)); the proposed endpoint is
   always offered.
 
 - **Duplicates and crops (0.9.7, #107)** show **Image 1** and **Image 2**; the one
-  ImagePipe recommends keeping is marked *recommended*, with the reason. Buttons:
+  Cur8 recommends keeping is marked *recommended*, with the reason. Buttons:
   **Keep image 1**, **Keep image 2** (the other one's metadata is merged into the
   kept one and it moves to `08-size-dup`), **Keep both** (not a duplicate - since
   0.9.10 the two are recorded as different photos and never matched again). Once
@@ -241,7 +241,7 @@ come back, choices cleared, with a note.
 version that made it (cards from before 0.9.10 count as version 1). When an update
 changes a rule that affects cards, the Review or Conflicts tab shows *N waiting
 card(s) without a choice were made under older rules* with **Re-check (dry run)** and
-**Re-check** (`imagepipe phase3 recheck --scope reviews|conflicts [--dry-run]`). It
+**Re-check** (`cur8 phase3 recheck --scope reviews|conflicts [--dry-run]`). It
 looks again at each such card with today's rules: a card today's rules wouldn't make
 is closed with a note (the photo stays where it is), a changed proposal is updated,
 the rest stay. Cards you have chosen for are never touched; it never runs by itself
@@ -251,7 +251,7 @@ Ollama agrees (#114).
 
 ## Split photos from album pages
 
-**Fetch split photos** (Run tab → Phase 3, `imagepipe phase3 fetch-albums`, and at
+**Fetch split photos** (Run tab → Phase 3, `cur8 phase3 fetch-albums`, and at
 the start of every phase 2 run) exports every album page approved in ScanSplitter:
 
 - Its photos go to `sorted/images/album-pages/<page ID>/album-<page ID>-<n>.jpg`,
@@ -272,13 +272,16 @@ the start of every phase 2 run) exports every album page approved in ScanSplitte
   photos by half their size. Boxes are now placed by the centre and made smaller on
   every side by **Settings → Phase 3 → Shrink Ollama's photo boxes** (`ollama_box_shrink_mm`,
   3 mm; from the scan's DPI, else an A4-wide page; never below half size).
-  One-off fixes on the Run tab (dry run first):
-  **Fix boxes in ScanSplitter** (`imagepipe scansplitter-fix-boxes [--dry-run]`) moves
-  the old boxes onto their photos (and shrinks them) on pages **not approved yet** -
-  approved pages are left, so fetch those first; it never moves a box twice.
-  **Place faces again on album photos** (`imagepipe phase3 replace-album-faces
-  [--dry-run]`) works the named faces out again for every split page and writes them
-  into its photos wherever they are now (only faces ImagePipe placed are replaced).
+  **Resize boxes to the current setting** (Tools tab → Cleanup tools, dry run first;
+  `cur8 scansplitter-fix-boxes [--dry-run]`, 0.11.0, #142) resizes every box Cur8 made, on
+  pages **not approved yet**, to the setting - always from Ollama's original box, so the
+  setting can go up or down and be applied again without boxes creeping (0.9.7-0.9.10
+  boxes are moved onto their photos first). From 0.11.0 each box's id keeps the shrink
+  applied and the box as sent (`ipc<n>.m<mm>.<x>.<y>.<w>.<h>`), so boxes **moved or resized
+  by hand** in ScanSplitter are left alone and listed; boxes made before 0.11.0 count as
+  3 mm, and whether they were adjusted by hand can't be told. Approved pages and
+  ScanSplitter's own boxes are never touched. (The one-off *Place faces again on album
+  photos* was removed in 0.11.0, #146: it had done its work.)
 - A page whose ScanSplitter project was deleted before it was fetched goes back to
   the Review tab as an *Album page?* card with a note, to send again into a new
   project (0.9.10, #125).
@@ -290,16 +293,14 @@ the start of every phase 2 run) exports every album page approved in ScanSplitte
 
 | Command | What it does | Changes files? |
 |---|---|---|
-| `imagepipe phase3 run --dry-run [--count N \| --all \| --batch NAME]` | Decide and report | No |
-| `imagepipe phase3 run [--count N \| --all \| --batch NAME]` | Decide and apply the automatic decisions | **Yes** |
-| `imagepipe phase3 process --scope reviews\|conflicts [--batch NAME] [--field date\|gps\|write]` | Do the saved choices (refused while any card has none) | **Yes** |
-| `imagepipe phase3 fetch-albums` | Export album pages approved in ScanSplitter | **Yes** |
-| `imagepipe phase3 recheck --scope reviews\|conflicts [--dry-run]` | Re-check waiting cards made under older rules (#124) | Closes / updates cards |
-| `imagepipe scansplitter-fix-boxes [--dry-run]` | Move 0.9.7-0.9.10 boxes onto their photos on pages not approved yet (#127) | Changes ScanSplitter boxes |
-| `imagepipe phase3 replace-album-faces [--dry-run]` | Place named faces again on split album photos (#127) | **Yes - writes face regions** |
-| `imagepipe scansplitter-cleanup [--dry-run]` | Delete finished ImagePipe projects from ScanSplitter (#125) | Deletes ScanSplitter projects only |
-| `imagepipe phase2 tidy-excluded-names [--dry-run]` | Rename excluded `<ID>_<ID>.<ext>` files to `<ID>.<ext>` (#110) | **Yes** |
-| `imagepipe phase3 status` | Batches done, reviews waiting | No |
+| `cur8 phase3 run --dry-run [--count N \| --all \| --batch NAME]` | Decide and report | No |
+| `cur8 phase3 run [--count N \| --all \| --batch NAME]` | Decide and apply the automatic decisions | **Yes** |
+| `cur8 phase3 process --scope reviews\|conflicts [--batch NAME] [--field date\|gps\|write]` | Do the saved choices (refused while any card has none) | **Yes** |
+| `cur8 phase3 fetch-albums` | Export album pages approved in ScanSplitter | **Yes** |
+| `cur8 phase3 recheck --scope reviews\|conflicts [--dry-run]` | Re-check waiting cards made under older rules (#124) | Closes / updates cards |
+| `cur8 scansplitter-fix-boxes [--dry-run]` | Resize Cur8's boxes to the shrink setting on pages not approved yet (#142) | Changes ScanSplitter boxes |
+| `cur8 scansplitter-cleanup [--dry-run]` | Delete finished ImagePipe projects from ScanSplitter (#125) | Deletes ScanSplitter projects only |
+| `cur8 phase3 status` | Batches done, reviews waiting | No |
 
 Run tab: **Phase 3** - *Phase 3 (dry run)* and *Phase 3 - moves files* (asks first),
 with Batch and Number of batches. Live progress, Pause and Stop as for any job;
@@ -316,24 +317,24 @@ damaged EXIF that can't be used to turn it upright - it is then used as stored) 
 recorded as `error` in the report and the run carries on. A batch run again after a
 stop doesn't make a second card for a photo that already has one waiting (#117).
 
-**Ollama or imagepipe-ml stops answering (0.9.8, #115)** - for example while a backup
-restarts it: phase 3 waits, trying every minute, for up to **Ollama / imagepipe-ml
+**Ollama or cur8-ml stops answering (0.9.8, #115)** - for example while a backup
+restarts it: phase 3 waits, trying every minute, for up to **Ollama / cur8-ml
 down: wait up to** (`service_wait_minutes`, 60) minutes, with a phone message when it
 starts waiting and when it carries on. It checks both before every batch too. Still
 down after that: the run stops cleanly (status *stopped*), everything done is kept,
 and the next run carries on with the same batch.
 
-**GPU check:** each run first asks imagepipe-ml how much GPU memory is free and
+**GPU check:** each run first asks cur8-ml how much GPU memory is free and
 won't start below **Free GPU memory needed** (`min_free_gpu_mb`). Check with
 `nvidia-smi` on the host what else is using the GPU.
 
 ## Setting up
 
-1. **imagepipe-ml** - the image `ghcr.io/<owner>/imagepipe-ml:latest` (built from
+1. **cur8-ml** - the image `ghcr.io/cur8-ai/cur8-ml:latest` (built from
    `ml/` in the repository), on a host with an NVIDIA GPU and the NVIDIA container
    toolkit. The model (SigLIP 2, about 2 GB) is downloaded on first start into
    `/models` - keep that as a volume. Port 8030. See `compose.example.yml`.
 2. **Ollama** (optional) - the official `ollama/ollama` image, on any host, with a
    vision model pulled (for example `qwen2.5vl:7b`).
-3. Settings → External tools → **imagepipe-ml** and **Ollama**: the addresses (and
+3. Settings → External tools → **cur8-ml** and **Ollama**: the addresses (and
    Ollama's model), each with **Test**.

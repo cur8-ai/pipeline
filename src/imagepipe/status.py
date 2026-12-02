@@ -296,7 +296,7 @@ def _services(cfg, health: dict) -> list[dict]:
                                     "('accepted', 'rejected') GROUP BY status").fetchall())
                 tot = sum(a.values())
                 agreed = (int(a.get("accepted") or 0), tot) if tot else None
-            out.append(_svc("imagepipe-ml classifier", "photo / screenshot / meme / document (Cleanup)",
+            out.append(_svc("cur8-ml classifier", "photo / screenshot / meme / document (Cleanup)",
                             health.get("ml", ""), len(ml), None, "", ml, agreed))
             sims = []
             agreed2 = None
@@ -312,7 +312,7 @@ def _services(cfg, health: dict) -> list[dict]:
                                     "AND status IN ('accepted', 'rejected') GROUP BY status").fetchall())
                 tot = sum(a.values())
                 agreed2 = (int(a.get("accepted") or 0), tot) if tot else None
-            out.append(_svc("imagepipe-ml look-alikes", "near-copies and crops (Cleanup)", health.get("ml", ""),
+            out.append(_svc("cur8-ml look-alikes", "near-copies and crops (Cleanup)", health.get("ml", ""),
                             len(sims), None, "", sims, agreed2, note="confidence = similarity %"))
         place = {"own": [], "geoclip": [], "both": [], "ollama": []}
         agreed_p = {k: [0, 0] for k in place}
@@ -450,7 +450,7 @@ def _n(v) -> str:
 
 
 def to_markdown(st: dict) -> str:
-    L = [f"# ImagePipe status - {st['at']}", "", f"Version {st['version']}. Last report: {st['last_report'] or 'none'}.",
+    L = [f"# Cur8 status - {st['at']}", "", f"Version {st['version']}. Last report: {st['last_report'] or 'none'}.",
          "", "## The whole journey", "", "| | Files | |", "|---|---:|---|"]
     L += [f"| {a} | {_n(b)} | {c} |" for a, b, c in st["journey"]]
     L += ["", "## Steps", "", "| Step | Processed | Ready | In progress | Waiting on you | Errors | Last run | Time left |",

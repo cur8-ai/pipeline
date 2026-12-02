@@ -1,6 +1,6 @@
-# ImagePipe
+# Cur8
 
-ImagePipe is a repeatable photo ingest pipeline. You drop photos, RAW files and
+Cur8 is a repeatable photo ingest pipeline. You drop photos, RAW files and
 PDF scans of photo pages into a funnel. Each file moves through a fixed series
 of stages, and every new drop is checked against everything that came before.
 

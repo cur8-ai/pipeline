@@ -21,7 +21,7 @@ TOP = [
      "help": "Kept automatically: when the ID prefix changes, the old one is added here"},
     {"key": "timezone", "type": "str", "label": "Time zone", "default": "Australia/Brisbane",
      "help": "Used for timestamps in the databases, logs and reports"},
-    {"key": "manifest", "type": "path", "label": "Manifest database", "help": "ImagePipe's manifest (SQLite file)"},
+    {"key": "manifest", "type": "path", "label": "Manifest database", "help": "Cur8's manifest (SQLite file)"},
     {"key": "log_dir", "type": "path", "label": "Log folder"},
     {"key": "reports_dir", "type": "path", "label": "Reports folder"},
 ]
@@ -75,7 +75,7 @@ TRIAGE = [
     {"key": "verify", "type": "choice", "label": "Verify moves", "choices": ["auto", "hash"], "default": "auto",
      "help": "auto: inode check for same-disk moves, SHA-256 for copies. hash: SHA-256 always"},
     {"key": "embed_metadata", "type": "multi", "label": "Write ID into files", "choices": list(EMBED_KINDS),
-     "default": [], "help": "Off by default - ImagePipe stage 2 writes the ID"},
+     "default": [], "help": "Off by default - Cur8 stage 2 writes the ID"},
     {"key": "reverse_geocode", "type": "bool", "label": "GPS to place names", "default": True},
     {"key": "day_first", "type": "bool", "label": "Day first in dates (03-04 = 3 April)", "default": True},
     {"key": "live_photo_max_bytes", "type": "size", "label": "Largest Live Photo clip", "default": "20MB"},
@@ -102,7 +102,7 @@ TRIAGE = [
 TOOLS = [
     {"key": "scansplitter", "type": "group", "label": "ScanSplitter", "test": True,
      "help": "Splits PDF photo pages (triage: Check PDFs) and album pages chosen for ScanSplitter on the Review tab "
-             "into photos. Test calls /api/health. Every project ImagePipe makes gets the settings below; projects it "
+             "into photos. Test calls /api/health. Every project Cur8 makes gets the settings below; projects it "
              "already made get them before it exports from them",
      "fields": [{"key": "url", "type": "str", "label": "Address", "placeholder": "http://<host>:8010"},
                 {"key": "detection_mode", "type": "choice", "label": "Detection mode", "default": "scansplitterv7",
@@ -129,8 +129,8 @@ TOOLS = [
                          "review: every page waits for you to approve it in ScanSplitter; project: every page waits "
                          "for you, and nothing from a project is exported until every page in it is approved"},
                 {"key": "delete_finished", "type": "bool", "label": "Delete finished ImagePipe projects", "default": True,
-                 "help": "Deletes a project ImagePipe made (album pages, Check PDFs) once every page in it is approved, "
-                         "every page has been fetched back into ImagePipe, no page is in error, and the wait below has "
+                 "help": "Deletes a project Cur8 made (album pages, Check PDFs) once every page in it is approved, "
+                         "every page has been fetched back into Cur8, no page is in error, and the wait below has "
                          "passed since the last fetch. Checked after Fetch split photos and Check PDFs, or with "
                          "Run tab > ScanSplitter clean-up. Only the ScanSplitter project goes; photos and records stay"},
                 {"key": "delete_after_days", "type": "int", "label": "Wait after the last fetch (days)", "default": 30,
@@ -156,7 +156,7 @@ TOOLS = [
      "fields": [{"key": "url", "type": "str", "label": "Address", "placeholder": "https://<host>:3011"},
                 {"key": "username", "type": "str", "label": "Username"},
                 {"key": "password", "type": "secret", "label": "Password"}]},
-    {"key": "ml", "type": "group", "label": "imagepipe-ml (phase 3 GPU helper)", "test": True,
+    {"key": "ml", "type": "group", "label": "cur8-ml (phase 3 GPU helper)", "test": True,
      "help": "SigLIP 2 image fingerprints and classification. Test shows the model, the GPU and its free memory",
      "fields": [{"key": "url", "type": "str", "label": "Address", "placeholder": "http://<host>:8030"}]},
     {"key": "ollama", "type": "group", "label": "Ollama (vision model)", "test": True,
@@ -222,11 +222,11 @@ PHASE3 = [
     {"key": "ocr_words", "type": "int", "label": "Words that make a document", "default": 20,
      "help": "Words read on an image (OCR) that support a 'document' call"},
     {"key": "min_free_gpu_mb", "type": "int", "label": "Free GPU memory needed (MB)", "default": 3000,
-     "help": "Phase 3 won't start with less free memory on imagepipe-ml's GPU"},
+     "help": "Phase 3 won't start with less free memory on cur8-ml's GPU"},
     {"key": "use_ollama", "type": "bool", "label": "Ask Ollama about unsure images", "default": True},
-    {"key": "service_wait_minutes", "type": "int", "label": "Ollama / imagepipe-ml down: wait up to (minutes)",
+    {"key": "service_wait_minutes", "type": "int", "label": "Ollama / cur8-ml down: wait up to (minutes)",
      "default": 60,
-     "help": "If Ollama or imagepipe-ml stops answering during a run (for example while a backup restarts it), phase 3 "
+     "help": "If Ollama or cur8-ml stops answering during a run (for example while a backup restarts it), phase 3 "
              "waits and tries again every minute for up to this long, with a message to your phone, then carries on. "
              "Still down after that: the run stops cleanly and the next run carries on with the same batch"},
     {"key": "ollama_box_shrink_mm", "type": "float", "label": "Shrink Ollama's photo boxes by (mm, every side)",
@@ -239,14 +239,14 @@ PHASE3 = [
      "help": "Ollama is asked whether a photo is a page holding several photos when it has no camera in its EXIF "
              "(scans) or the image model's album/collage score (0-100) reaches this. Lower catches more camera "
              "photos of album pages but asks Ollama more often. Ollama's answer decides"},
-    {"key": "ml_batch", "type": "int", "label": "Images per call to imagepipe-ml", "default": 32},
+    {"key": "ml_batch", "type": "int", "label": "Images per call to cur8-ml", "default": 32},
     {"key": "workers", "type": "int", "label": "Threads preparing images", "default": 6},
 ]
 
 PPEXPORT = [
-    {"key": "originals", "type": "path", "label": "PhotoPrism's originals folder (as ImagePipe sees it)",
+    {"key": "originals", "type": "path", "label": "PhotoPrism's originals folder (as Cur8 sees it)",
      "default": "/mnt/appdata/imagelibrary",
-     "help": "Mount it read-only in the ImagePipe container. Uses the PhotoPrism address and login in External tools"},
+     "help": "Mount it read-only in the Cur8 container. Uses the PhotoPrism address and login in External tools"},
     {"key": "exclude", "type": "list", "label": "Leave out (folders or file names)",
      "default": ["imagepipe", "library", ".ppignore", "*.yml", "*.xmp"],
      "help": "Top-level folders or file-name patterns in the originals that aren't copied at all, photo files "
@@ -269,7 +269,7 @@ SCHEMA = [
     {"section": "catalogue", "label": "Catalogue", "fields": CATALOGUE},
     {"section": "notify", "label": "Notifications", "fields": NOTIFY},
     {"section": "tools", "label": "External tools", "optional": True, "fields": TOOLS,
-     "help": "Where each outside tool is. Saved in imagepipe.yml (passwords and keys too). Test checks a tool "
+     "help": "Where each outside tool is. Saved in cur8.yml (passwords and keys too). Test checks a tool "
              "from this container, using what is typed in the form, saved or not."},
     {"section": "triage", "label": "Triage", "optional": True, "fields": TRIAGE},
     {"section": "endpoints", "label": "Endpoints", "optional": True, "fields": [
@@ -284,7 +284,7 @@ SCHEMA = [
              "file name > folder/album (a guess); never the file's modified time. Location: time neighbours, then "
              "GeoCLIP / Ollama guesses written as place keywords after review."},
     {"section": "phase3", "label": "Phase 3", "optional": True, "fields": PHASE3,
-     "help": "Classify, similar duplicates and RAW working copies. Uses imagepipe-ml and Ollama (External tools)."},
+     "help": "Classify, similar duplicates and RAW working copies. Uses cur8-ml and Ollama (External tools)."},
     {"section": "photoprism_export", "label": "PhotoPrism export", "optional": True, "fields": PPEXPORT,
      "help": "Copies PhotoPrism's originals into <filestack>/imagepipe/intake/photoprism with your PhotoPrism work "
              "written into the copies; anything else goes to <filestack>/triage/intake/photoprism."},

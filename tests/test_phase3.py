@@ -1,4 +1,4 @@
-"""Phase 3: classify, similar duplicates, review, with fake imagepipe-ml and Ollama servers."""
+"""Phase 3: classify, similar duplicates, review, with fake cur8-ml and Ollama servers."""
 
 from __future__ import annotations
 
@@ -234,7 +234,7 @@ def test_gpu_check_refuses_when_full(tmp_path, monkeypatch):
 
 
 def test_ml_server_handler():
-    """The imagepipe-ml HTTP handler with a stub model."""
+    """The cur8-ml HTTP handler with a stub model."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("mlserver", Path(__file__).parents[1] / "ml" / "server.py")

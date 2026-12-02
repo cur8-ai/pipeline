@@ -1,4 +1,4 @@
-"""imagepipe-ml: the GPU helper for ImagePipe phase 3.
+"""cur8-ml: the GPU helper for Cur8 phase 3.
 
 A small HTTP service (no web framework) that ImagePipe calls with batches of small JPEG images:
 
@@ -30,7 +30,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-log = logging.getLogger("imagepipe-ml")
+log = logging.getLogger("cur8-ml")
 MAX_BODY = 512 * 1024 * 1024
 MAX_IMAGES = 256
 
@@ -220,7 +220,7 @@ def make_handler(backend, geo=None):
                 req = json.loads(self.rfile.read(n))
                 if self.path == "/geo/gallery":
                     if geo is None or not geo.available:
-                        return self.send({"error": "GeoCLIP isn't installed in this imagepipe-ml"}, 501)
+                        return self.send({"error": "GeoCLIP isn't installed in this cur8-ml"}, 501)
                     return self.send({"ok": True, "points": geo.set_gallery(str(req.get("name") or "own"),
                                                                             req.get("points") or [])})
                 imgs = req.get("images") or []
@@ -228,7 +228,7 @@ def make_handler(backend, geo=None):
                     return self.send({"error": f"send 1 to {MAX_IMAGES} images"}, 400)
                 if self.path.startswith("/geo"):
                     if geo is None or not geo.available:
-                        return self.send({"error": "GeoCLIP isn't installed in this imagepipe-ml"}, 501)
+                        return self.send({"error": "GeoCLIP isn't installed in this cur8-ml"}, 501)
                     return self.send({"guesses": geo.guess(decode(imgs), req.get("gallery") or None)})
                 labels = req.get("labels") or None
                 emb, logits = backend.embed(decode(imgs), labels)
@@ -249,7 +249,7 @@ def main() -> None:
     backend = SiglipBackend(os.environ.get("MODEL", "google/siglip2-so400m-patch16-384"))
     port = int(os.environ.get("PORT", "8030"))
     srv = ThreadingHTTPServer(("0.0.0.0", port), make_handler(backend, GeoBackend(backend.device)))
-    log.info("imagepipe-ml listening on :%d (%s, %s)", port, backend.name, backend.device)
+    log.info("cur8-ml listening on :%d (%s, %s)", port, backend.name, backend.device)
     srv.serve_forever()
 
 

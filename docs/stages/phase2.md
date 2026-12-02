@@ -17,16 +17,17 @@ to the **Conflicts** tab. Stage 3 (PDFs) is triage's
 
 | Command | What it does | Changes files? |
 |---|---|---|
-| `imagepipe phase2 run --find-only` | Finds new photos, reads their dates, makes batches | No |
-| `imagepipe phase2 run [--batch NAME]` | The above, then one batch through stages 1, 2 and 4 | **Yes - moves and writes files** |
-| `imagepipe phase2 run --count N` / `--all` | The same for N batches, or every waiting batch, one after another; one notification at the end | **Yes - moves and writes files** |
-| `imagepipe phase2 status` | Batches, photos by status, conflicts waiting | No |
-| `imagepipe phase2 ready-check [--batch NAME]` | What each photo still needs before the library (a CSV report) | No |
-| `imagepipe phase2 recheck-pixel-dups [--dry-run]` | Re-checks pixel duplicates of animated / multi-page files on every frame (see below) | **Yes - moves files** (not with `--dry-run`) |
+| `cur8 phase2 run --find-only` | Finds new photos, reads their dates, makes batches | No |
+| `cur8 phase2 run [--batch NAME]` | The above, then one batch through stages 1, 2 and 4 | **Yes - moves and writes files** |
+| `cur8 phase2 run --count N` / `--all` | The same for N batches, or every waiting batch, one after another; one notification at the end | **Yes - moves and writes files** |
+| `cur8 phase2 status` | Batches, photos by status, conflicts waiting | No |
+| `cur8 phase2 ready-check [--batch NAME]` | What each photo still needs before the library (a CSV report) | No |
+| `cur8 phase2 run --dry-run [--batch NAME \| --count N \| --all]` | What a run would do to the batch(es): each photo kept (ID written, renamed `<ID>.<ext>`), set aside as an exact or pixel copy (and of which photo), corrupt, or held - read where it is now. A CSV under `reports/phase2/phase2-dry-run-*.csv` (#145) | No - nothing moves, nothing is written; the batch stays waiting |
 
-Run tab: **Phase 2** - *Find photos, make batches*, *Run batch - moves files*
-(asks first), *Ready check* and *Recheck pixel duplicates* (dry run, and one that moves files), with an optional batch name and **Number of
-batches** (a number, or `all`; empty = 1). Every step shows
+Run tab: **Step 2 Fingerprinting** - *Find photos, make batches*, then the **Dry run** tick box and one Run
+button (*Dry run*, or *Moves files* when unticked, which asks first), with an optional batch name and **Batches**
+(a number, or `all`; empty = 1). *Ready check* is on the Tools tab. Each batch in a dry run is checked against the
+photos already processed; copies between two batches that haven't run yet are only found when the earlier one runs. Every step shows
 live progress; **Pause** and **Stop** work as for any job. A stopped run keeps
 everything done and the next run carries on with the same batch.
 
@@ -54,7 +55,7 @@ walked once, before the first batch.
     - ID: the `<ID>_` at the front of the name, else `XMP-dc:Identifier`. An ID
       the manifest doesn't know is kept and added. An ID that already belongs to
       another photo is a **re-entry**: identical to that photo (as first seen or
-      as ImagePipe last wrote it) -> `excluded/01-exact-dup` ("re-entry"); changed
+      as Cur8 last wrote it) -> `excluded/01-exact-dup` ("re-entry"); changed
       -> held for the similar-duplicates check (stage 6), flagged
       `reentry-changed`. No ID: a new one.
     - SHA-256 of the file and of its decoded pixels. Decoding the whole image is
@@ -123,19 +124,11 @@ so one choice can be applied to all of them. The options:
 Photos left in `error` by a failed write in an earlier version are put on the
 tab once, the first time the web UI or a phase 2 run starts.
 
-## Recheck pixel duplicates (#91)
+## Recheck pixel duplicates and tidy names (removed in 0.11.0)
 
-Before 0.9.1 the pixel check compared only the first frame, so two different
-animated GIFs (for example Google Photos `MOTION.gif` files) that start with the
-same frame were treated as duplicates. **Recheck pixel duplicates** re-hashes
-every `02-pixel-dup` copy, and its keeper, where either can hold more than one
-frame (GIF, PNG, WebP, TIFF). A copy that differs on any frame goes back to the
-folder it came from (with its sidecar), its duplicate entry is removed from the
-keeper, and the next **Run batch** finds it again and gives it a batch of its
-own. Metadata merged into the keeper earlier stays there. The recheck also
-refreshes the stored fingerprint of every kept multi-frame file. The dry run
-lists what would move back; both write
-`<reports_dir>/phase2/recheck-pixel-dups-*.csv`.
+The one-off jobs *Recheck pixel duplicates* (#91) and *Tidy excluded names* (#110) put right what older
+versions did; both were run on amd9 and found nothing left, so they were removed (#146). New files are compared
+frame by frame, and set-aside files are named `<ID>.<ext>`. Their earlier reports stay on the Logs tab.
 
 ## The extra checks, and what waits for later stages
 

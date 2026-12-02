@@ -4,8 +4,8 @@
 
 | Need | Why |
 |---|---|
-| Docker and Docker Compose | ImagePipe ships as a container |
-| A folder for ImagePipe's data | Holds the manifest database, logs and reports. Put it on fast storage that is backed up or snapshotted. |
+| Docker and Docker Compose | Cur8 ships as a container |
+| A folder for Cur8's data | Holds the manifest database, logs and reports. Put it on fast storage that is backed up or snapshotted. |
 | Read access to your photo folders | Sources are always mounted read-only |
 
 No GPU is needed for Catalogue.
@@ -16,7 +16,7 @@ Clone the repository, then work from its folder.
 
 ## 2. Create the config
 
-Copy `config.example.yml` to `config/imagepipe.yml` and edit it. At minimum, set
+Copy `config.example.yml` to `config/cur8.yml` and edit it. At minimum, set
 one entry under `sources`. See [Configuration](configuration.md) for every key.
 
 ## 3. Create the compose file
@@ -33,7 +33,7 @@ docker compose build
 ```
 
 ```bash
-docker compose run --rm imagepipe status
+docker compose run --rm cur8 status
 ```
 
 `status` prints the config it loaded, the manifest location and each source.
@@ -41,7 +41,7 @@ docker compose run --rm imagepipe status
 ## 5. Run a catalogue
 
 ```bash
-docker compose run --rm imagepipe catalogue --source photos
+docker compose run --rm cur8 catalogue --source photos
 ```
 
 Run it in the foreground (with `run`, not `up -d`) so the live progress shows on
@@ -56,5 +56,5 @@ the next run carries on where it stopped.
 - For every single file in one CSV:
 
 ```bash
-docker compose run --rm imagepipe export-csv --source photos
+docker compose run --rm cur8 export-csv --source photos
 ```

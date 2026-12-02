@@ -1,7 +1,11 @@
 # Configuration
 
-ImagePipe reads one YAML file. By default it looks for `/config/imagepipe.yml`;
-override with `-c <file>` or the `IMAGEPIPE_CONFIG` environment variable.
+Cur8 reads one YAML file. By default it looks for `/config/cur8.yml`;
+override with `-c <file>` or the `CUR8_CONFIG` environment variable. The names from before 0.11.0 are still read:
+`IMAGEPIPE_CONFIG`, `/config/imagepipe.yml` (when there is no `cur8.yml`) and `IMAGEPIPE_FILESTACK`.
+
+After moving Cur8's own data folder (manifest, triage database, logs, reports), point the stored paths at the new
+place once with `cur8 relocate-data --from <old folder> --to <new folder> [--dry-run]` (#143); files aren't touched.
 
 All paths are paths **inside the container**. Map host folders to them in your
 compose file. Unknown keys are rejected, so a typo is reported rather than
@@ -17,7 +21,7 @@ silently ignored.
 | `manifest` | yes | | Path of the manifest database file |
 | `log_dir` | yes | | Folder for daily log files |
 | `reports_dir` | yes | | Folder for reports and CSV exports |
-| `sources` | yes | | List of folders ImagePipe reads from |
+| `sources` | yes | | List of folders Cur8 reads from |
 | `catalogue` | no | see below | Catalogue settings |
 | `notify` | no | see below | Notification settings |
 | `triage` | no | | Triage settings - see [Triage](stages/triage.md#configuration) |
@@ -27,7 +31,7 @@ silently ignored.
 | Key | Required | Meaning |
 |---|---|---|
 | `name` | yes | Short unique name, used with `--source` |
-| `path` | yes | Where ImagePipe sees the folder (container path). Mount it read-only. |
+| `path` | yes | Where Cur8 sees the folder (container path). Mount it read-only. |
 | `host_path` | no | How the folder appears on the host. Used in reports and CSVs so paths make sense outside the container. |
 | `exclude` | no | Glob patterns. A file or folder is skipped if its path relative to the source, or its name, matches. Example: `["@eaDir", "#recycle", "*/.Trash-*"]` |
 
@@ -94,7 +98,7 @@ The PDF check's setting is in the `triage` section: `pdf_text_words` (default
 
 ## `phase3`
 
-Optional. See [Phase 3](stages/phase3.md). Uses `tools.ml` (imagepipe-ml) and,
+Optional. See [Phase 3](stages/phase3.md). Uses `tools.ml` (cur8-ml) and,
 if set, `tools.ollama`.
 
 | Key | Default | Meaning |
@@ -104,10 +108,10 @@ if set, `tools.ollama`.
 | `classify_auto` | `90` | % sure - a screenshot/meme/document call is applied automatically at or above this (never for photos with your work) |
 | `classify_review` | `60` | % sure - below this Ollama is asked (if set up), else it goes to review as uncertain |
 | `ocr_words` | `20` | Words read on an image that support a document call |
-| `min_free_gpu_mb` | `3000` | Phase 3 won't start with less free GPU memory on imagepipe-ml |
+| `min_free_gpu_mb` | `3000` | Phase 3 won't start with less free GPU memory on cur8-ml |
 | `use_ollama` | `true` | Ask Ollama about unsure images |
-| `ml_batch` | `32` | Images per call to imagepipe-ml |
+| `ml_batch` | `32` | Images per call to cur8-ml |
 | `workers` | `6` | Threads preparing images |
 
-`tools.ml.url` - imagepipe-ml, e.g. `http://10.10.1.30:8030`.
+`tools.ml.url` - cur8-ml, e.g. `http://10.10.1.30:8030`.
 `tools.ollama.url`, `tools.ollama.model` - e.g. `http://10.10.1.30:11434`, `qwen2.5vl:7b`.

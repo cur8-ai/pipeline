@@ -1,4 +1,4 @@
-# ImagePipe configuration
+# Cur8 configuration
 #
 # Every path here is a path INSIDE the container. Map host folders to these
 # paths in your compose file. See docs/configuration.md for every key.
@@ -11,10 +11,10 @@ manifest: /data/manifest/imagepipe.db
 log_dir: /data/logs
 reports_dir: /data/reports
 
-# Folders ImagePipe reads from. Mount them read-only.
+# Folders Cur8 reads from. Mount them read-only.
 sources:
   - name: photos                      # short name used on the command line
-    path: /sources/photos             # where ImagePipe sees it (container path)
+    path: /sources/photos             # where Cur8 sees it (container path)
     host_path: /srv/photos            # how it appears in reports (host path) - optional
     exclude: []                       # glob patterns, matched against the relative path or name
                                       # e.g. ["@eaDir", "*/.Trash-*", "#recycle"]
@@ -36,7 +36,7 @@ notify:
 # Triage (optional): sort mixed folder trees before they enter the pipeline.
 # Mount /wolf-pool/vault into the container at the SAME path (one mount), so
 # these paths match the host and moves within it are instant hard-link moves.
-# Triage also needs IMAGEPIPE_FILESTACK in the compose file (e.g.
+# Triage also needs CUR8_FILESTACK in the compose file (e.g.
 # /wolf-pool/vault/filestack, inside that same mount): everything it sorts goes
 # to <filestack>/sorted/<category>/. See docs/stages/triage.md.
 triage:
@@ -52,7 +52,7 @@ triage:
   workers: 8                                  # parallel readers during scan
   verify: auto                                # auto: inode check for same-disk moves, SHA-256 for copies | hash: always SHA-256
   embed_metadata: []                          # off: files are not rewritten; the ID is in the name and the database.
-                                              # ImagePipe stage 2 writes it into each photo. Can list image, pdf, video
+                                              # Cur8 stage 2 writes it into each photo. Can list image, pdf, video
   reverse_geocode: true                       # turn GPS into a place name for the smartname (offline)
   day_first: true                             # 03-04-2015 in a name means 3 April
   live_photo_max_bytes: 20MB                  # a video this size or smaller beside a same-named photo travels with it
@@ -86,7 +86,7 @@ triage:
 #     quality: 100
 #     include_gps: false
 #     max_pdfs_per_project: 200
-#     approval: auto                    # auto: no-CHECK pages approved by ImagePipe; review: you approve every page;
+#     approval: auto                    # auto: no-CHECK pages approved by Cur8; review: you approve every page;
 #                                       # project: you approve every page, a project is exported only when all are
 #   photoprism:   {url: http://<host>:2342, username: admin, password: ""}
 #   immich:       {url: http://<host>:2283, api_key: ""}

@@ -2,7 +2,7 @@
 for batches phase 2 has finished. PhotoPrism batches (pp-) first, as in phase 2.
 
 Stage 5 - is it a photo? File clues (screenshot names, exact screen sizes, no camera), the image model's
-scores (SigLIP 2 on imagepipe-ml), OCR words for documents, and Ollama for the images the model is unsure
+scores (SigLIP 2 on cur8-ml), OCR words for documents, and Ollama for the images the model is unsure
 about. Screenshots -> excluded/06-screenshot, memes and graphics -> excluded/07-meme-graphic, documents ->
 sorted/documents, can't tell -> sorted/quarantine/uncertain. A sure call (>= classify_auto) is applied
 automatically; anything else goes to the Review tab. Photos carrying your work (named faces, albums,
@@ -132,7 +132,7 @@ def move_to_valid(cfg, db, rv_rows, key: str | None) -> bool:
 
 
 class ServiceGone(Exception):
-    """Ollama or imagepipe-ml stayed down longer than phase3.service_wait_minutes (#115): the run stops cleanly."""
+    """Ollama or cur8-ml stayed down longer than phase3.service_wait_minutes (#115): the run stops cleanly."""
 
 
 class Stale(ValueError):
@@ -198,15 +198,15 @@ class Phase3(Phase2):
         h = self.ml.health()
         gpu = h.get("gpu")
         if gpu is None:
-            say("imagepipe-ml has no GPU - it runs on the CPU, which is slow.")
+            say("cur8-ml has no GPU - it runs on the CPU, which is slow.")
             return
-        say(f"imagepipe-ml: {h.get('model')} on {gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free")
+        say(f"cur8-ml: {h.get('model')} on {gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free")
         if gpu["free_mb"] < self.p3.min_free_gpu_mb:
             raise Phase2Error(f"Only {gpu['free_mb']:,} MB of GPU memory is free; phase 3 needs at least "
                               f"{self.p3.min_free_gpu_mb:,} MB (Settings > Phase 3). Check what else is using the "
                               "GPU (nvidia-smi on the host) and try again.")
 
-    # -- Ollama / imagepipe-ml going away mid-run (#115) ----------------------------------------
+    # -- Ollama / cur8-ml going away mid-run (#115) ----------------------------------------
     WAIT_STEP = 60  # seconds between tries while waiting
 
     def service_up(self, what: str) -> bool:
@@ -281,7 +281,7 @@ class Phase3(Phase2):
                         self.m.event(self.run_id, r["id"], STAGE, "unreadable", err)
                         self.stats["unreadable"] += 1
                 if ok:
-                    embs, logits = self.with_service("imagepipe-ml", lambda: self.ml.embed([c[1] for c in ok]))
+                    embs, logits = self.with_service("cur8-ml", lambda: self.ml.embed([c[1] for c in ok]))
                     for (r, _b, hs, _e), emb, lg in zip(ok, embs, logits):
                         self.m.db.execute(
                             "INSERT INTO p3_files (file_id, emb, hashes, scores, album, updated_at) "
@@ -831,7 +831,7 @@ class Phase3(Phase2):
             for n, b in enumerate(waiting, 1):
                 say(f"=== Phase 3 batch {n} of {len(waiting)}{' (dry run - nothing moves)' if self.dry else ''} ===")
                 self.batch = b
-                self.wait_for("imagepipe-ml")  # both answering before each batch (#115)
+                self.wait_for("cur8-ml")  # both answering before each batch (#115)
                 if self.ollama:
                     self.wait_for("Ollama")
                 self.batch_run(b, done, rows_out)

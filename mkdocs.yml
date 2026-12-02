@@ -1,6 +1,7 @@
-site_name: ImagePipe
-site_description: A repeatable, never-delete photo ingest pipeline
-repo_name: imagepipe
+site_name: Cur8
+site_description: A repeatable, never-delete curator for a whole file vault - photos first
+repo_name: cur8-ai/pipeline
+repo_url: https://github.com/cur8-ai/pipeline
 copyright: GPL-3.0-or-later
 theme:
   name: material

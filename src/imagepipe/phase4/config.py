@@ -12,7 +12,7 @@ class Phase4Config:
     neighbour_hours: float = 2.0      # time neighbours: same-camera GPS photos this close in time
     neighbour_km: float = 5.0         # ... and the before/after ones this close to each other (else review)
     guess_confidence: float = 60.0    # % - GeoCLIP / Ollama place guesses from here up go to review; below: ignored
-    geoclip: bool = True              # guess places from the picture (imagepipe-ml GeoCLIP) when nothing else works
+    geoclip: bool = True              # guess places from the picture (cur8-ml GeoCLIP) when nothing else works
     geoclip_scans: bool = False       # also for scans and album-split photos (decided after the GeoCLIP test)
     digital_since: int = 1990         # a digital-camera date before this year is wrong
     scan_dates_from: int = 1995       # a scanner date from this year on is the scan date; earlier: set on purpose

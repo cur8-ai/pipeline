@@ -5,7 +5,7 @@ into the pipeline, to find out what is there and decide what to do with each
 kind of file.
 
 ```bash
-imagepipe catalogue --source <name>
+cur8 catalogue --source <name>
 ```
 
 ## What it does
@@ -72,13 +72,13 @@ In `reports_dir/<source>/catalogue-<timestamp>/`:
 Every catalogued file in one CSV:
 
 ```bash
-imagepipe export-csv --source <name>
+cur8 export-csv --source <name>
 ```
 
 Regenerate the reports without re-reading anything:
 
 ```bash
-imagepipe report --source <name>
+cur8 report --source <name>
 ```
 
 ## Dependencies

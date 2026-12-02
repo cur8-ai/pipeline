@@ -1,7 +1,8 @@
 FROM python:3.12-slim
 
-LABEL org.opencontainers.image.title="ImagePipe" \
-      org.opencontainers.image.description="Repeatable, never-delete photo ingest pipeline" \
+LABEL org.opencontainers.image.title="Cur8" \
+      org.opencontainers.image.description="Repeatable, never-delete file curator - photos first" \
+      org.opencontainers.image.source="https://github.com/cur8-ai/pipeline" \
       org.opencontainers.image.licenses="GPL-3.0-or-later"
 
 RUN apt-get update \
@@ -14,11 +15,11 @@ COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
 RUN pip install --no-cache-dir ".[heif,triage,layered,phase3]"
 
-ENV IMAGEPIPE_CONFIG=/config/imagepipe.yml \
+ENV CUR8_CONFIG=/config/cur8.yml \
     PYTHONUNBUFFERED=1 \
     SQLITE_TMPDIR=/data/tmp
 
 EXPOSE 8020
 
-ENTRYPOINT ["tini", "--", "imagepipe"]
+ENTRYPOINT ["tini", "--", "cur8"]
 CMD ["status"]

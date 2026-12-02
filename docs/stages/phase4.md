@@ -2,7 +2,7 @@
 
 Added in 0.10.0 (#130). Runs batch by batch once phase 3 has finished a batch: stage 7 over the whole batch first,
 then stage 8. Run tab → **Step 6 - Phase 4**: **Phase 4 (dry run)** (writes nothing; report on the Reports tab),
-then **Phase 4 - writes into the photos**. CLI: `imagepipe phase4 run [--batch B | --count N | --all] [--dry-run]`.
+then **Phase 4 - writes into the photos**. CLI: `cur8 phase4 run [--batch B | --count N | --all] [--dry-run]`.
 Settings → **Phase 4**.
 
 ## Stage 7 - dates
@@ -60,11 +60,11 @@ Existing GPS is never overwritten.
   for scans and album photos** is ticked - about scans and album-split photos.
 
 GeoCLIP's confidence is the share of its top 50 guesses lying within 200 km of its best one: how sure it is of
-the area, not of the exact spot. It needs the imagepipe-ml image from 0.10.0 or later.
+the area, not of the exact spot. It needs the cur8-ml image from 0.10.0 or later.
 
 ## The place guess test
 
-Run tab → Step 6 → **GeoCLIP test** (`imagepipe phase4 geotest [--count 200]`) changes nothing. It finds up to 200
+Run tab → Step 6 → **GeoCLIP test** (`cur8 phase4 geotest [--count 200]`) changes nothing. It finds up to 200
 scans whose place is known - from a `Places/` keyword, an album name or a folder name, matched to NZ/AU towns
 (elsewhere only from a `Places/` keyword), with ordinary words that are also town names ("ball", "research" ...)
 never counting - and up to 200 camera photos with real GPS. It asks each guesser - plain GeoCLIP, GeoCLIP limited

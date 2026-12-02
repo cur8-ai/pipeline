@@ -94,6 +94,18 @@ def cmd_status(cfg, args) -> int:
     print(stx.to_markdown(stx.build(cfg)))
     return 0
 
+def cmd_relocate_data(cfg, args) -> int:
+    from imagepipe.relocate_data import relocate
+
+    paths = [Path(cfg.manifest)] + ([Path(cfg.triage.database)] if cfg.triage is not None else [])
+    try:
+        relocate(paths, args.old, args.new, args.dry_run)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_notify_test(cfg, args) -> int:
     if not cfg.notify.enabled:
         print("Notifications are not configured (notify.apprise_url and notify.apprise_key).", file=sys.stderr)
@@ -432,7 +444,7 @@ def cmd_phase3_run(cfg, args) -> int:
     if res["status"] == "finished":
         notify.send(cfg.notify, "finished", f"{name} finished{after}", body, "success")
         return 0
-    word = "stopped - Ollama or imagepipe-ml not answering" if res["status"] == "stopped" else "interrupted"
+    word = "stopped - Ollama or cur8-ml not answering" if res["status"] == "stopped" else "interrupted"
     notify.send(cfg.notify, "error", f"{name} {word}{after}", body, "warning")
     return 130
 
@@ -600,19 +612,18 @@ def cmd_layered_move(cfg, args) -> int:
 
 
 def cmd_serve(args) -> int:
-    import os
-
-    from imagepipe.config import DEFAULT_CONFIG_PATH
+    from imagepipe.config import default_config_path
     from imagepipe.web.server import serve
 
-    path = Path(args.config or os.environ.get("IMAGEPIPE_CONFIG") or DEFAULT_CONFIG_PATH)
+    path = Path(args.config or default_config_path())
     return serve(path, args.host, args.port)
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="imagepipe", description="ImagePipe photo pipeline")
+    p = argparse.ArgumentParser(prog="cur8", description="Cur8 - the file curator (sorts the vault; photos first)")
     p.add_argument("--version", action="version", version=f"imagepipe {__version__}")
-    p.add_argument("-c", "--config", help="config file (default: $IMAGEPIPE_CONFIG or /config/imagepipe.yml)")
+    p.add_argument("-c", "--config", help="config file (default: $CUR8_CONFIG, else /config/cur8.yml; "
+                   "/config/imagepipe.yml and $IMAGEPIPE_CONFIG are still read)")
     sub = p.add_subparsers(dest="command", required=True)
 
     c = sub.add_parser("catalogue", help="read-only inventory of a source folder")
@@ -632,6 +643,13 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("status", help="every step, the services and free space - the same as the Status tab (#141)")
     s.add_argument("--save", action="store_true", help="also save it as a report (Markdown + CSV) under reports/status")
     s.set_defaults(func=cmd_status)
+
+    rd = sub.add_parser("relocate-data", help="after Cur8's data folder moved: rewrite the paths stored in the "
+                        "manifest and triage database from the old folder to the new one (#143)")
+    rd.add_argument("--from", dest="old", required=True, help="the old folder, e.g. /mnt/appdata/imagelibrary/imagepipe")
+    rd.add_argument("--to", dest="new", required=True, help="the new folder, e.g. /mnt/appdata/imagelibrary/cur8")
+    rd.add_argument("--dry-run", action="store_true", help="count what would change; change nothing")
+    rd.set_defaults(func=cmd_relocate_data)
 
     n = sub.add_parser("notify-test", help="send a test notification through Apprise")
     n.set_defaults(func=cmd_notify_test)

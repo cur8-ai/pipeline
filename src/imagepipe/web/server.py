@@ -32,7 +32,7 @@ import yaml
 from imagepipe import __version__
 from imagepipe.config import ConfigError, load_config
 from imagepipe.progress import FINAL_MARK, parse_line
-from imagepipe.triage.config import FILESTACK_ENV
+from imagepipe.triage.config import FILESTACK_ENV, filestack_env
 from imagepipe.web.schema import SCHEMA
 
 log = logging.getLogger("imagepipe.web")
@@ -435,7 +435,7 @@ class App:
         out = {"version": __version__, "config_path": str(self.config_path),
                "config_writable": os.access(self.config_path.parent, os.W_OK), "jobs": JOBS,
                "sources": [], "triage_sources": [], "config_error": None, "planned": None,
-               "env": {FILESTACK_ENV: os.environ.get(FILESTACK_ENV, "")}}
+               "env": {FILESTACK_ENV: filestack_env()}}
         try:
             cfg = self.cfg()
             out["sources"] = [s.name for s in cfg.sources]
@@ -1081,7 +1081,7 @@ def serve(config_path: Path, host: str = "0.0.0.0", port: int = 8020) -> int:
     app = App(config_path)
     httpd = ThreadingHTTPServer((host, port), make_handler(app))
     httpd.daemon_threads = True
-    print(f"ImagePipe web UI {__version__} on http://{host}:{port}/ (config: {config_path})", file=sys.stderr,
+    print(f"Cur8 web UI {__version__} on http://{host}:{port}/ (config: {config_path})", file=sys.stderr,
           flush=True)
 
     def _term(*_):

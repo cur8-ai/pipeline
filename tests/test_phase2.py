@@ -587,7 +587,7 @@ def test_status_report(tmp_path, monkeypatch):
     assert [s["name"] for s in st["steps"] if not s["built"]] == ["Phase 5", "Phase 6"]
     assert any(v["name"] == "exiftool" for v in st["services"]) and st["space"]
     r = stx.save(cfg)
-    assert Path(r["markdown"]).read_text().startswith("# ImagePipe status") and Path(r["csv"]).is_file()
+    assert Path(r["markdown"]).read_text().startswith("# Cur8 status") and Path(r["csv"]).is_file()
     (images / "b.jpg").write_bytes(jpeg(color=(1, 99, 1), date="2020:02:02 03:04:05"))
     run_phase2(cfg)
     fp = next(s for s in stx.build(cfg, health=False)["steps"] if s["name"] == "Step 2 Fingerprinting")

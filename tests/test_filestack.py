@@ -28,7 +28,7 @@ def test_filestack_comes_from_the_environment(monkeypatch):
     assert tc.work_dir == Path("/fs/triage/work") and tc.bucket_dir("quarantine/corrupt") == Path(
         "/fs/sorted/quarantine/corrupt")
     monkeypatch.delenv("IMAGEPIPE_FILESTACK")
-    with pytest.raises(ConfigError, match="IMAGEPIPE_FILESTACK"):
+    with pytest.raises(ConfigError, match="CUR8_FILESTACK"):
         parse_triage(dict(BASE))
 
 

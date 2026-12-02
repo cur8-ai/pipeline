@@ -195,7 +195,7 @@ def run_catalogue(cfg: Config, source_name: str, retry_errors: bool = False) -> 
     summary: dict = {"source": source.name, "run_id": run_id}
     status = "failed"
     try:
-        say(f"ImagePipe catalogue: source '{source.name}' ({source.display_path('')})")
+        say(f"Cur8 catalogue: source '{source.name}' ({source.display_path('')})")
         say(f"Manifest: {cfg.manifest}")
 
         # Phase 1 - scan

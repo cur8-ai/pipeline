@@ -128,7 +128,7 @@ The better copy replaces the library photo:
   untouched in the source; the manifest records each photo's source as
   `<zip path> → <file inside>`.
 - Google Takeout often keeps a photo's real date and GPS only in the `.json`
-  file beside it. ImagePipe reads those files and merges the date and location
+  file beside it. Cur8 reads those files and merges the date and location
   into the photo at stages 7 and 8.
 - Database dumps (for example Immich `.sql.gz` backups) are catalogued like any
   other file and never enter the photo flow.
@@ -144,7 +144,7 @@ The better copy replaces the library photo:
   [Architecture](architecture.md)).
 - The manifest lives on the same fast, snapshotted storage as the working
   folders.
-- During a major run the GPU is dedicated to ImagePipe.
+- During a major run the GPU is dedicated to Cur8.
 - Models: SigLIP/CLIP for classification, GeoCLIP for location, a 7-8B vision
   model served by vLLM (OpenAI-compatible, so Ollama or another server can be
   swapped in). FreeToken was reviewed: it does not advertise vision support and

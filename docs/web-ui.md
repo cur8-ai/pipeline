@@ -1,6 +1,6 @@
 # Web UI
 
-`imagepipe serve` runs a small web page for settings, running jobs and reading
+`cur8 serve` runs a small web page for settings, running jobs and reading
 reports. It is built into the image - no extra container.
 
 ```
@@ -13,16 +13,17 @@ There is **no login**: keep it on your LAN.
 
 | Page | What it does |
 |---|---|
-| Run | Buttons for catalogue, catalogue reports/CSV, **Check PDFs** (see [Triage](stages/triage.md#check-pdfs)), **PhotoPrism export** (dry run and export, with an optional limit - see [PhotoPrism export](stages/ppexport.md)), **Phase 2** (find photos and make batches; run a batch; ready check - see [Phase 2](stages/phase2.md)), **Phase 3** (dry run and real run - see [Phase 3](stages/phase3.md)), triage scan (with a choice to re-read problem files, chosen file types, or everything), plan, apply (with an optional trial-run limit) and the notification test. Shows the running job's live progress as labelled columns - Phase, Done / total, %, Rate, Data, Elapsed, ETA, and Detail (what it is doing now: the folder being planned, the file being moved, problems found) - and its output, with **Pause**/**Resume** and **Stop** buttons. One job at a time |
-| Status | The same as `imagepipe status`, `imagepipe triage status` and `imagepipe phase2 status` |
+| Run | The running job at the top - a whole-job progress bar, done / total, rate, elapsed, ETA and what it is doing now, with **Pause** and **Stop** - and a 150 px log (whole-job lines hidden; the big log is on the Logs tab). Below, the four steps in process order: **Step 1 Triage**, **Step 2 Fingerprinting** (phase 2), **Step 3 Cleanup** (phase 3), **Step 4 Enrich** (phase 4). Each shows how many are ready (big number), its fields, and one Run button with a **Dry run** tick box, on by default: the button says **Dry run**, or **Moves files** (Enrich: **Writes into photos**) in orange when unticked. While a job runs every Run button waits (one job at a time). (#144) |
+| Tools | (New.) One-off and fix-up jobs, each with what it does in plain words, a **When:** line and its own **Dry run** tick box where it has one: **Catalogue (inventory)** and **PhotoPrism export**; Triage tools (Duplicates, Check PDFs, Redo a ScanSplitter project, Export list of files); Fingerprinting tools (Ready check); Cleanup tools (Fetch split photos, Resize boxes to the current setting, ScanSplitter clean-up); Enrich tools (Location guessing test). The running job shows at the top here too. (#144) |
+| Status | Every step - processed, ready, in progress, waiting on you, errors, last run, time left; click a step for where its files ended up (total and since the last saved report) and its top error reasons - the services (up or down, files done, errors, confidence spread, how often you agreed), file types and free space. **Save report** writes `status-<time>.md` and `.csv` under `reports/status/` (Logs tab). The same as `cur8 status` (`--save` saves it). (#141) |
 | Plan review | Every file the last triage plan placed - from, to, bucket, rule, date and smartname and where each came from - filterable by bucket and rule, and searchable. Nothing here has moved yet |
 | Files | Search the files triage has placed and move them to another triage destination - see [Moving files by hand](stages/triage.md#moving-files-by-hand-files-tab) |
 | Review | Phase 3's calls that need you - choose, then **Process batch** - and the last dry run's list (read-only, each marked automatic or review) - see [Phase 3](stages/phase3.md#dry-run-and-review) |
 | Conflicts | Dates/times (time zone included) and locations that disagree, and photos whose ID couldn't be written, from phase 2 - see [Conflicts](#conflicts). The tab shows how many are waiting |
 | Actions | Everything triage has done, newest first, filterable and searchable (the same as `actions.csv`) |
-| Reports | Every report and log, to read in the page or download, and the JPEG/PNG working copies from `imagepipe layered render` (click to view the picture). **Delete** next to each removes that file; **Delete all logs** removes every log and report listed. Both ask first and are refused while a job is running. The audit trail (`actions.csv`) and the triage database are always kept, and folders left empty are removed |
-| Settings | Every setting in the config file, as a form or as raw YAML. Triage shows the filestack folder read-only (it comes from `IMAGEPIPE_FILESTACK` in the compose file) and the **Categories** list: each category's extensions and the pipeline that picks it up, or none. **External tools**: the address (and login or API key) of ScanSplitter, PhotoPrism, Immich, A-Eye, digiKam, imagepipe-ml and Ollama, each with a **Test** button. The Run tab shows under each step's title what's ready for it (0.10.1, #139), and the
-Files tab also finds files inside ImagePipe's flow - processing, excluded, later the library - with where each is,
+| Logs | (Was Reports.) The live log of the running job, 480 px, with **Hide whole-job lines**; **Recent jobs** (the last 25); then every report and log, to read in the page or download, and the JPEG/PNG working copies from `cur8 layered render`. **Delete** next to each removes that file; **Delete all logs** removes every log and report listed (asks first; refused while a job runs). |
+| Settings | **Sources** with **Inventory this source** (opens the Tools tab with that source chosen) and **Notifications** with **Send test notification**, then every setting in the config file, as a form or as raw YAML. Triage shows the filestack folder read-only (it comes from `CUR8_FILESTACK` in the compose file) and the **Categories** list: each category's extensions and the pipeline that picks it up, or none. **External tools**: the address (and login or API key) of ScanSplitter, PhotoPrism, Immich, A-Eye, digiKam, cur8-ml and Ollama, each with a **Test** button. The Run tab shows under each step's title what's ready for it (0.10.1, #139), and the
+Files tab also finds files inside Cur8's flow - processing, excluded, later the library - with where each is,
 its stage and what it waits on (shown, not moved; #136). (ScanSplitter also has **Delete finished ImagePipe projects** and **Wait after the last fetch (days)** - see [Triage](stages/triage.md#check-pdfs)). **Endpoints**: tick **Show in the Review tab's Move to list** for each endpoint (sorted category, excluded or quarantine folder) the Review tab's *Not a photo?* cards should offer; until you tick *use this section* the default list is used |
 
 **Apply asks first.** It is the one job that moves files, so the page shows how
@@ -33,13 +34,13 @@ everything it has done; running it again carries on.
 
 **Saving settings** checks every value with the same checks the command line
 uses, and only saves if they pass. The previous file is kept beside it as
-`imagepipe.yml.bak-<date>-<time>`. The form writes a clean file, so comments are
+`cur8.yml.bak-<date>-<time>`. The form writes a clean file, so comments are
 not kept; the Raw YAML view saves exactly what you type. Changes apply to the
 next job you run.
 
 ## How jobs run
 
-Each job is a separate `imagepipe ...` process, exactly as if you typed the
+Each job is a separate `cur8 ...` process, exactly as if you typed the
 command - the page only starts it and shows its output. Each finished job's
 output is also saved as `ui-job-<time>.log` in the log folder.
 
@@ -55,7 +56,7 @@ In the compose file:
 - a port, e.g. `8020:8020` (change the left-hand number to use another host port)
 - the config folder mounted **read-write**, so Settings can save
 
-`imagepipe serve --port N` changes the port inside the container;
+`cur8 serve --port N` changes the port inside the container;
 `--host` the address it listens on (default: all).
 
 ## Pausing a job
@@ -75,12 +76,12 @@ where they were next time, and plan starts over (keeping every ID it gave).
 
 Settings -> **External tools** holds where each outside tool is: ScanSplitter,
 PhotoPrism (address, username, password), Immich (address, API key), A-Eye
-(address, username, password), digiKam (address, username, password), imagepipe-ml
+(address, username, password), digiKam (address, username, password), cur8-ml
 (address) and Ollama (address, model). Nothing is hard-coded, so the same image works on any system.
 Apprise stays under **Notifications** and is tested with the Run tab's
 "Send a test notification".
 
-**Test** checks the tool from inside the ImagePipe container with what is in the
+**Test** checks the tool from inside the Cur8 container with what is in the
 form (saved or not) and changes nothing in the tool:
 
 | Tool | Test |
@@ -89,12 +90,12 @@ form (saved or not) and changes nothing in the tool:
 | PhotoPrism | `GET /api/v1/status` answers `operational`; with a username and password, signs in and out again |
 | Immich | `GET /api/server/ping` answers `pong`; with an API key, `GET /api/users/me` accepts it |
 | A-Eye | `GET /api/health` answers; with a username and password, signs in to `GET /api/watch/status` (HTTP Basic, read-only) |
-| imagepipe-ml | `GET /health` answers; shows the model, the GPU and its free memory |
+| cur8-ml | `GET /health` answers; shows the model, the GPU and its free memory |
 | Ollama | `GET /api/tags` answers; with a model set, checks it is pulled there |
 | digiKam | the web page answers; with a username and password, signs in (HTTP Basic). Without them a page that asks for a login fails the Test |
 
 HTTPS addresses with self-signed certificates are accepted. Passwords and keys
-are saved in `imagepipe.yml` in plain text.
+are saved in `cur8.yml` in plain text.
 
 A container on Docker's host network can't reach containers on a macvlan
 network of the same host (and the reverse) - a Test that times out may mean
@@ -139,6 +140,15 @@ processed, that photo comes back into its batch as a photo of its own; the keywo
 captions, faces and rating it added to this photo are taken off again (merges made
 before 0.9.8 weren't recorded, so for those they stay - the report says so); the
 conflict closes, and the two are never matched again.
+
+**Not the same photo, per copy (0.11.0, #135):** when a card shows the kept photo and several
+merged copies, each copy merged as a similar photo has its own **Not the same photo** tick box
+under its picture. Tick any number: only those copies come back as photos of their own (what each
+added is taken off; each pair is never matched again), and their values leave the card. Copies not
+ticked stay merged. Ticked copies, and their rows, are highlighted. A value from a ticked copy can't
+be chosen. Ticks alone count as a decision: when processed, the card closes if only one value is
+left (the kept photo's own), otherwise it waits, with a note, for a choice from what is left. The
+Process batch report lists each copy brought back. **Keep both** still brings back every copy.
 
 **Every conflict on the page at once (0.9.7, #105):** the bar's list gives every
 conflict on the page that has no choice yet the **recommended value**, or one source

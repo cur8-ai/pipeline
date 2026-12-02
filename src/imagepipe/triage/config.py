@@ -17,7 +17,12 @@ from imagepipe.triage.kinds import (
 # Where everything triage and ImagePipe work on lives. Set in the compose file only, so it
 # can't be changed from the web UI: the sources and the filestack must be inside the same
 # container mount, or every move becomes a copy (Linux refuses hard links between mounts).
-FILESTACK_ENV = "IMAGEPIPE_FILESTACK"
+FILESTACK_ENV = "CUR8_FILESTACK"
+OLD_FILESTACK_ENV = "IMAGEPIPE_FILESTACK"  # before 0.11.0 (#143); still read
+
+
+def filestack_env() -> str:
+    return os.environ.get(FILESTACK_ENV, "").strip() or os.environ.get(OLD_FILESTACK_ENV, "").strip()
 LEGACY_DESTINATIONS = ("imagepipe", "docupipe", "sorted", "quarantine")  # before 0.4; read by `triage relocate`
 QUARANTINE_REASONS = (
     "unknown-type", "corrupt", "encrypted", "archive-failed", "zero-byte", "system-junk",
@@ -133,7 +138,7 @@ def parse_triage(data: dict | None) -> TriageConfig | None:
     for key in ("database", "log_dir", "reports_dir", "sources"):
         if not data.get(key):
             raise ConfigError(f"'triage.{key}' is required")
-    filestack = os.environ.get(FILESTACK_ENV, "").strip()
+    filestack = filestack_env()
     if not filestack:
         raise ConfigError(f"Triage needs the filestack folder: set {FILESTACK_ENV} in the compose file "
                           "(e.g. /wolf-pool/vault/filestack), inside the same mount as the triage sources")

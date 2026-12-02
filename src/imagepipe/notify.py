@@ -19,6 +19,8 @@ def send(cfg: NotifyConfig, event: str, title: str, body: str, kind: str = "info
     if not cfg.enabled or event not in cfg.events:
         return False
     url = f"{cfg.apprise_url.rstrip('/')}/notify/{cfg.apprise_key}"
+    if title.startswith("ImagePipe"):  # the product is Cur8 from 0.11.0 (#143)
+        title = "Cur8" + title[len("ImagePipe"):]
     payload = {"title": title, "body": body, "type": kind if kind in TYPES else "info"}
     if cfg.tags:
         payload["tag"] = cfg.tags
