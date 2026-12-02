@@ -108,14 +108,6 @@ def excluded_name(pid: str, name: str) -> str:
     return f"{pid}_{rest}"
 
 
-def double_id_name(pid: str, name: str) -> str | None:
-    """The tidy name for an excluded file named <ID>_<ID>.<ext> before 0.9.7 (#110), or None."""
-    stem, ext = Path(name).stem, Path(name).suffix
-    if pid and stem.upper() == f"{pid}_{pid}".upper():
-        return f"{pid}{ext}"
-    return None
-
-
 def strip_id(name: str) -> str:
     found = ids.id_from_name(name)
     if found and name.startswith(found + "_"):
@@ -893,58 +885,6 @@ class Phase2:
         self.m.db.commit()
         return {"resolved": 1, "failed": [], "message": "; ".join(msgs)}
 
-    def tidy_excluded_names(self, dry_run: bool = False) -> dict:
-        """Rename excluded files named <ID>_<ID>.<ext> (before 0.9.7) to <ID>.<ext> (#110): the file, its .xmp
-        sidecar, the manifest and excluded.csv. In place, in the same folder."""
-        rows = [r for r in self.m.db.execute("SELECT id, pipeline_id, current_path FROM files WHERE status='excluded' "
-                                             "AND current_path IS NOT NULL").fetchall()
-                if double_id_name(r["pipeline_id"] or "", Path(r["current_path"]).name)]
-        say(f"Excluded files with the ID twice in the name: {len(rows):,}" + (" (dry run - nothing renamed)"
-                                                                               if dry_run else ""))
-        out_dir = self.cfg.reports_dir / "phase2"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        report = out_dir / f"tidy-excluded-names{'-dry' if dry_run else ''}-{datetime.now(self.cfg.tz):%Y%m%d-%H%M%S}.csv"
-        renamed: dict[str, str] = {}
-        missing = 0
-        with open(report, "w", newline="", encoding="utf-8") as fh, \
-                Progress("Tidy excluded names", total=len(rows)) as prog:
-            w = csv.writer(fh)
-            w.writerow(["pipeline_id", "from", "to", "result"])
-            for r in rows:
-                src = Path(r["current_path"])
-                prog.update(extra=src.name)
-                if not src.is_file():
-                    w.writerow([r["pipeline_id"], src, "", "missing - left alone"])
-                    missing += 1
-                    continue
-                dest = free_name(src.with_name(double_id_name(r["pipeline_id"], src.name)))
-                if dry_run:
-                    w.writerow([r["pipeline_id"], src, dest, "would rename"])
-                    continue
-                os.rename(src, dest)
-                side = meta.sidecar_for(src)
-                if side.is_file():
-                    os.rename(side, meta.sidecar_for(dest))
-                self.update(r["id"], current_path=to_db(str(dest)))
-                self.m.event(None, r["id"], STAGE, "excluded-renamed", f"{src.name} -> {dest.name}")
-                self.m.db.commit()
-                renamed[str(src)] = str(dest)
-                w.writerow([r["pipeline_id"], src, dest, "renamed"])
-        if renamed and self.excluded_csv.is_file():
-            with open(self.excluded_csv, newline="", encoding="utf-8") as fh:
-                old = list(csv.DictReader(fh))
-            for row in old:
-                row["excluded_path"] = renamed.get(row.get("excluded_path") or "", row.get("excluded_path"))
-            tmp = self.excluded_csv.with_name(self.excluded_csv.name + ".tmp")
-            with open(tmp, "w", newline="", encoding="utf-8") as fh:
-                w = csv.DictWriter(fh, fieldnames=EXCLUDED_COLUMNS, extrasaction="ignore")
-                w.writeheader()
-                w.writerows(old)
-            os.replace(tmp, self.excluded_csv)
-        say(f"{'Would rename' if dry_run else 'Renamed'}: {len(rows) - missing:,}; missing on disk: {missing:,}")
-        say(f"Report: {report}")
-        return {"found": len(rows), "renamed": len(renamed), "missing": missing, "report": str(report)}
-
     def resolve_write(self, conflict_id: int, choice: str, apply_similar: bool = False) -> dict:
         """Act on a 'write' conflict: exclude, corrupt, png, sidecar or retry (and the similar ones too)."""
         first = self.m.db.execute("SELECT * FROM conflicts WHERE id=?", (conflict_id,)).fetchone()
@@ -1078,90 +1018,6 @@ class Phase2:
         return left == 0
 
     # -- recheck pixel duplicates of multi-frame files (#91) ------------------------------------
-    def recheck_pixel_dups(self, dry_run: bool = False) -> dict:
-        """Pixel duplicates used to be matched on the first frame only. Re-hash every 02-pixel-dup copy (and its
-        keeper) where either is an animated or multi-page file; copies that no longer match go back to where they
-        came from, to be found again by the next phase 2 run. Kept multi-frame files get their fingerprint
-        refreshed so later matches use every frame."""
-        roots = {source: folder for _cat, source, folder in self.roots()}
-        multi = MULTI_FRAME_EXT
-        rows = self.m.db.execute(
-            "SELECT l.*, k.id AS kid, k.current_path AS kpath, k.ext AS kext FROM files l "
-            "LEFT JOIN files k ON k.pipeline_id = l.keeper_pipeline_id "
-            "WHERE l.status='excluded' AND l.excluded_reason LIKE '02-pixel-dup%'").fetchall()
-        rows = [r for r in rows if (r["ext"] or "") in multi or (r["kext"] or "") in multi]
-        kept = self.m.db.execute(
-            "SELECT id, current_path, pixel_hash FROM files WHERE pixel_hash IS NOT NULL AND "
-            "status NOT IN ('excluded', 'missing', 'waiting') AND ext IN (%s)" % ",".join("?" * len(multi)),
-            tuple(sorted(multi))).fetchall()
-        out_dir = self.cfg.reports_dir / "phase2"
-        out_dir.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(self.cfg.tz).strftime("%Y%m%d-%H%M%S")
-        csv_path = out_dir / f"recheck-pixel-dups{'-dry-run' if dry_run else ''}-{stamp}.csv"
-        stats = defaultdict(int)
-        hashes: dict[int, str | None] = {}
-
-        def new_hash(file_id, path):
-            if file_id not in hashes:
-                hashes[file_id] = meta.pixel_hash(path)[0] if path and Path(path).is_file() else None
-            return hashes[file_id]
-
-        say(f"{'Dry run - nothing moves. ' if dry_run else ''}Pixel duplicates to recheck (animated or multi-page): "
-            f"{len(rows):,}; kept multi-frame files to refresh: {len(kept):,}")
-        with open(csv_path, "w", newline="", encoding="utf-8") as fh:
-            w = csv.writer(fh)
-            w.writerow(["pipeline_id", "result", "excluded_path", "back_to", "keeper_pipeline_id", "keeper_path"])
-            with Progress("Recheck pixel duplicates", total=len(rows)) as prog:
-                for r in rows:
-                    prog.set_extra(os.path.basename(r["current_path"] or ""))
-                    lh, kh = new_hash(r["id"], r["current_path"]), new_hash(r["kid"], r["kpath"])
-                    if lh is None or kh is None:
-                        stats["could-not-read"] += 1
-                        w.writerow([r["pipeline_id"], "could not read", r["current_path"], "",
-                                    r["keeper_pipeline_id"], r["kpath"]])
-                    elif lh == kh:
-                        stats["still-duplicate"] += 1
-                        if not dry_run:
-                            self.update(r["id"], pixel_hash=lh)
-                    else:
-                        root = roots.get(r["source"])
-                        dest = free_name(Path(root) / r["rel_path"]) if root else None
-                        stats["moved-back"] += 1
-                        w.writerow([r["pipeline_id"], "moved back" if not dry_run else "would move back",
-                                    r["current_path"], str(dest or ""), r["keeper_pipeline_id"], r["kpath"]])
-                        if not dry_run and dest is not None:
-                            self._move_back(r, dest, lh)
-                    prog.update()
-            with Progress("Refresh fingerprints", total=len(kept)) as prog:
-                for r in kept:
-                    prog.set_extra(os.path.basename(r["current_path"] or ""))
-                    h = new_hash(r["id"], r["current_path"])
-                    if h and h != r["pixel_hash"]:
-                        stats["fingerprints-refreshed"] += 1
-                        if not dry_run:
-                            self.update(r["id"], pixel_hash=h)
-                    prog.update()
-        self.m.db.commit()
-        say("Result: " + (", ".join(f"{v:,} {k}" for k, v in sorted(stats.items())) or "nothing to do"))
-        if stats["moved-back"] and not dry_run:
-            say("The photos moved back are found again by the next phase 2 run (Run batch) and get a new batch. "
-                "Metadata merged into the keeper earlier stays there.")
-        say(f"Report: {csv_path}")
-        return {"status": "finished", "stats": dict(stats), "report": str(csv_path)}
-
-    def _move_back(self, r, dest: Path, new_hash: str) -> None:
-        src = Path(r["current_path"])
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        transfer(str(src), dest, None, self.tc.verify)
-        side = meta.sidecar_for(src)
-        if side.is_file():
-            transfer(str(side), meta.sidecar_for(dest), None, self.tc.verify)
-        rel = to_db(str(dest.relative_to(Path({s: f for _c, s, f in self.roots()}[r["source"]]))))
-        self.update(r["id"], status="missing", stage=None, batch=None, excluded_reason=None,
-                    keeper_pipeline_id=None, current_path=to_db(str(dest)), rel_path=rel, pixel_hash=new_hash)
-        self.m.db.execute("DELETE FROM copies WHERE dup_file_id=? AND role='duplicate'", (r["id"],))
-        self.m.event(self.run_id, r["id"], STAGE, "moved-back-pixel-dup", "frames differ from the keeper (#91)")
-
     def report(self, batch: str | None, status: str) -> Path:
         out = self.cfg.reports_dir / "phase2"
         out.mkdir(parents=True, exist_ok=True)
@@ -1234,22 +1090,6 @@ def resolve_write(cfg, conflict_id: int, choice: str, apply_similar: bool = Fals
     p = Phase2(cfg)
     try:
         return p.resolve_write(conflict_id, choice, apply_similar)
-    finally:
-        p.close()
-
-
-def tidy_excluded_names(cfg, dry_run: bool = False) -> dict:
-    p = Phase2(cfg)
-    try:
-        return p.tidy_excluded_names(dry_run)
-    finally:
-        p.close()
-
-
-def recheck_pixel_dups(cfg, dry_run: bool = False) -> dict:
-    p = Phase2(cfg)
-    try:
-        return p.recheck_pixel_dups(dry_run)
     finally:
         p.close()
 

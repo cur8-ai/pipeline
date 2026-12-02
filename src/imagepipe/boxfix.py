@@ -1,18 +1,15 @@
-"""Put right what 0.9.7-0.9.10 got wrong about ScanSplitter boxes (#127).
+"""Resize ImagePipe's photo boxes in ScanSplitter to the current setting (#142; was "fix boxes", #127).
 
-ScanSplitter places a box by its centre (x, y = centre_x, centre_y). ImagePipe sent Ollama's boxes with x/y as
-the top-left corner, so every box sat up and to the left of its photo by half its own size; and it read boxes as
-top-left when moving named faces from an album page onto its split photos.
+`imagepipe scansplitter-fix-boxes [--dry-run]` - on pages of ImagePipe's projects that are NOT approved yet:
 
-Fix boxes (`imagepipe scansplitter-fix-boxes [--dry-run]`): on pages of ImagePipe's projects that are NOT approved
-yet, every box ImagePipe sent (id 'ip<n>') is moved by half its size onto its photo and made smaller on every side
-by Settings > Phase 3 > Shrink Ollama's photo boxes (mm). The box then gets an 'ipc' id, so running it again never
-moves it twice. Approved pages are left as they are (you checked them).
+- boxes ImagePipe 0.9.7-0.9.10 sent (id 'ip<n>', placed by the corner) are moved onto their photos first;
+- every box ImagePipe made is resized so it is Settings > Phase 3 > Shrink Ollama's photo boxes (mm) smaller
+  than Ollama's original box on every side. The original size is worked out from the shrink kept in the box's id
+  (boxes from before 0.11.0: 3 mm), so the setting can go up or down and be applied again without boxes creeping.
+- boxes moved or resized by hand in ScanSplitter are left alone (from 0.11.0 the id also holds the box as sent;
+  for older boxes that can't be told, which the report says), as are boxes ScanSplitter made itself.
 
-Re-place faces (`imagepipe phase3 replace-album-faces [--dry-run]`): for every album page already split, the named
-faces are worked out again from the page and its boxes in ScanSplitter, read the right way, and written into its
-split photos wherever they are now. Only the faces ImagePipe placed before are replaced; any other face regions in
-a photo stay. The boxes in ScanSplitter aren't changed.
+Approved pages are never touched. The dry run changes nothing and writes the same report.
 """
 
 from __future__ import annotations
@@ -23,7 +20,7 @@ from datetime import datetime
 from pathlib import Path
 
 from imagepipe.progress import Progress
-from imagepipe.scansplitter import ScanSplitter, ScanSplitterDown, ScanSplitterError, fix_old_box, px_per_mm
+from imagepipe.scansplitter import ScanSplitterDown, ScanSplitterError, fix_old_box, px_per_mm, resize_box
 
 APPROVED = ("approved", "auto_approved")
 
@@ -75,8 +72,8 @@ def run_fix_boxes(cfg, dry_run: bool = False) -> dict:
                 if s.get("sid"):
                     pdf_src[s["sid"]] = (r["final_path"] or r["path"], int(s.get("page") or 0))
         widths: dict[str, dict[int, float]] = {}
-        say(f"{'Dry run: ' if dry_run else ''}moving ImagePipe's boxes onto their photos (and {mm:g} mm smaller) on "
-            f"pages not approved yet, in {len(projects):,} project(s)" + (" (nothing will change)" if dry_run else ""))
+        say(f"{'Dry run: ' if dry_run else ''}resizing ImagePipe's boxes to {mm:g} mm smaller than Ollama's on pages "
+            f"not approved yet, in {len(projects):,} project(s)" + (" (nothing will change)" if dry_run else ""))
         with Progress("ScanSplitter projects", total=len(projects), unit="projects") as prog:
             for proj in projects.values():
                 prog.set_extra(proj["id"])
@@ -92,13 +89,11 @@ def run_fix_boxes(cfg, dry_run: bool = False) -> dict:
                 name = live.get("name") or proj["id"]
                 for scan in live.get("scans") or []:
                     boxes = scan.get("boxes") or []
-                    fixed = [fix_old_box(b) for b in boxes]
-                    if not any(fixed):
+                    if not any(str(b.get("id", "")).startswith("ip") for b in boxes):
                         continue
                     sid = scan["id"]
                     if scan.get("status") in APPROVED:
-                        rows.append([proj["id"], name, sid, sum(1 for f in fixed if f), "left", "approved - left as "
-                                     "it is"])
+                        rows.append([proj["id"], name, sid, "", "left", "approved - left as it is"])
                         bump("approved-pages-left")
                         continue
                     if sid in album_src:
@@ -112,14 +107,32 @@ def run_fix_boxes(cfg, dry_run: bool = False) -> dict:
                         ppm = px_per_mm(scan, page_width_mm=widths[pdf].get(page))
                     else:
                         ppm = px_per_mm(scan)
-                    new = [fix_old_box(b, mm * ppm) or b for b in boxes]
-                    n = sum(1 for f in fixed if f)
+                    new, changed = [], 0
+                    for b in boxes:
+                        moved = fix_old_box(b, mm * ppm, mm)
+                        if moved is not None:
+                            new.append(moved)
+                            changed += 1
+                            rows.append([proj["id"], name, sid, b.get("id"), "would be fixed" if dry_run else "fixed",
+                                         f"moved onto its photo, {mm:g} mm smaller"])
+                            continue
+                        resized, why = resize_box(b, ppm, mm)
+                        if resized is None:
+                            new.append(b)
+                            if why == "moved or resized by hand in ScanSplitter":
+                                rows.append([proj["id"], name, sid, b.get("id"), "left", why])
+                                bump("boxes-left-hand-adjusted")
+                            continue
+                        new.append(resized)
+                        changed += 1
+                        rows.append([proj["id"], name, sid, b.get("id"),
+                                     "would be resized" if dry_run else "resized", why])
+                    if not changed:
+                        continue
                     if not dry_run:
                         c.ss.set_boxes(proj["id"], sid, new, scan.get("revision"))
-                    rows.append([proj["id"], name, sid, n, "would be fixed" if dry_run else "fixed",
-                                 f"{n} box(es) moved onto their photos, {mm:g} mm smaller"])
-                    bump("pages-would-be-fixed" if dry_run else "pages-fixed")
-                    bump("boxes", n)
+                    bump("pages-would-change" if dry_run else "pages-changed")
+                    bump("boxes-would-change" if dry_run else "boxes-changed", changed)
                 prog.update()
     except ScanSplitterDown as exc:
         say(f"ScanSplitter stopped answering: {exc} - run it again later (pages done so far stay done)")
@@ -130,136 +143,6 @@ def run_fix_boxes(cfg, dry_run: bool = False) -> dict:
     finally:
         c.close()
         if rows:
-            say(f"Report: {_report(cfg, 'fix-boxes' + ('-dry' if dry_run else ''), ['project', 'name', 'scan', 'boxes', 'result', 'why'], rows)}")
-    say("Fix boxes: " + (", ".join(f"{v:,} {k}" for k, v in sorted(stats.items())) or "nothing to fix"))
-    return {"status": status, "stats": stats}
-
-
-# -- re-place faces --------------------------------------------------------------------------------------
-def _key(r: dict) -> tuple:
-    a = r.get("Area") or {}
-    return (r.get("Name"), tuple(round(float(a.get(k) or 0), 4) for k in ("X", "Y", "W", "H")))
-
-
-def _legacy(boxes: list) -> list:
-    """Boxes as 0.9.6-0.9.10 read them (x/y the top-left), for finding the faces placed then."""
-    return [{**b, "x": float(b.get("x") or 0) + float(b.get("width") or 0) / 2,
-             "y": float(b.get("y") or 0) + float(b.get("height") or 0) / 2, "angle": 0, "rotation": 0}
-            if not any(float(b.get(k) or 0) for k in ("angle", "rotation", "rotate")) else b for b in boxes]
-
-
-def run_replace_faces(cfg, dry_run: bool = False) -> dict:
-    from imagepipe.phase2 import meta
-    from imagepipe.phase2.run import Phase2
-    from imagepipe.phase3.albums import ensure, face_plan_for
-
-    t = cfg.tools.scansplitter if cfg.tools else None
-    ss = ScanSplitter(t.url if t else "")
-    p = Phase2(cfg)
-    ensure(p.m.db)
-    stats: dict[str, int] = {}
-    rows: list = []
-    status = "finished"
-
-    def bump(k: str, n: int = 1) -> None:
-        stats[k] = stats.get(k, 0) + n
-
-    def where_now(path: str) -> str | None:
-        if Path(path).is_file():
-            return path
-        r = p.m.db.execute("SELECT f.current_path FROM copies c JOIN files f ON f.id=c.file_id WHERE "
-                           "c.original_path=? AND c.role='original' LIMIT 1", (path,)).fetchone()
-        return r[0] if r and r[0] and Path(r[0]).is_file() else None
-
-    try:
-        pages = p.m.db.execute("SELECT * FROM album_splits WHERE status='split' AND photos IS NOT NULL AND "
-                               "photos != '[]' ORDER BY id").fetchall()
-        if not pages:
-            say("No split album pages yet - nothing to do.")
-            return {"status": "finished", "stats": {}}
-        say(f"{'Dry run: ' if dry_run else ''}placing named faces again on the photos of {len(pages):,} split album "
-            "page(s)" + (" (nothing will change)" if dry_run else ""))
-        projects: dict[str, dict] = {}
-        with Progress("Album pages", total=len(pages), unit="pages") as prog:
-            for row in pages:
-                page = p.row(row["file_id"])
-                prog.set_extra(Path(page["current_path"]).name if page else str(row["file_id"]))
-                prog.update()
-                if page is None or not page["current_path"] or not Path(page["current_path"]).is_file():
-                    rows.append([row["file_id"], "", "", "skipped", "the page file isn't where the manifest says"])
-                    bump("pages-skipped")
-                    continue
-                md = meta.read_meta(p.tools.r, page["current_path"])
-                named = [r for r in ((md.get("regions") or {}).get("RegionList") or [])
-                         if isinstance(r, dict) and r.get("Name")]
-                if not named:
-                    bump("pages-without-named-faces")
-                    continue
-                try:
-                    if row["project"] not in projects:
-                        projects[row["project"]] = {s["id"]: s for s in ss.project(row["project"]).get("scans", [])}
-                except ScanSplitterDown:
-                    raise
-                except ScanSplitterError as exc:
-                    projects[row["project"]] = {}
-                    rows.append([row["file_id"], page["pipeline_id"], "", "skipped",
-                                 f"ScanSplitter project not readable: {str(exc)[:120]}"])
-                scan = projects[row["project"]].get(row["scan_id"])
-                if scan is None:
-                    rows.append([row["file_id"], page["pipeline_id"], "", "skipped",
-                                 "its ScanSplitter page is gone - faces can't be worked out"])
-                    bump("pages-skipped")
-                    continue
-                files = [where_now(x) for x in json.loads(row["photos"] or "[]")]
-                if not all(files):
-                    rows.append([row["file_id"], page["pipeline_id"], "", "skipped",
-                                 "a split photo can't be found any more"])
-                    bump("pages-skipped")
-                    continue
-                photos = [(f"{n:04d}", Path(f).read_bytes()) for n, f in enumerate(files)]
-                W, H = float(scan.get("width") or 0), float(scan.get("height") or 0)
-                boxes = scan.get("boxes") or []
-                new, notes = face_plan_for(md, boxes, W, H, photos)
-                old, _ = face_plan_for(md, _legacy(boxes), W, H, photos)
-                for n, f in enumerate(files):
-                    want = (new[n] if new else None) or {}
-                    was = (old[n] if old else None) or {}
-                    cur = meta.read_meta(p.tools.r, f).get("regions") or {}
-                    placed = {_key(r) for r in was.get("RegionList") or []}
-                    keep = [r for r in cur.get("RegionList") or [] if _key(r) not in placed]
-                    add = [r for r in want.get("RegionList") or [] if _key(r) not in {_key(k) for k in keep}]
-                    result = keep + add
-                    if [_key(r) for r in result] == [_key(r) for r in cur.get("RegionList") or []]:
-                        bump("photos-unchanged")
-                        continue
-                    why = f"{len(add)} face(s) placed, {len(cur.get('RegionList') or []) - len(keep)} old one(s) " \
-                          "taken off" + (f" ({'; '.join(notes)})" if notes else "")
-                    if not dry_run:
-                        if result:
-                            dims = want.get("AppliedToDimensions") or cur.get("AppliedToDimensions") or \
-                                was.get("AppliedToDimensions")
-                            ok, msg = meta._write_regions(p.tools.w, Path(f), {"AppliedToDimensions": dims,
-                                                                               "RegionList": result})
-                        else:
-                            out = meta._run(p.tools.w, ["-m", "-overwrite_original", "-P", "-XMP-mwg-rs:RegionInfo=",
-                                                        str(f)])
-                            ok, msg = ("1 image files updated" in out or "1 files updated" in out), out[:200]
-                        if not ok:
-                            rows.append([row["file_id"], page["pipeline_id"], f, "failed", msg])
-                            bump("photos-failed")
-                            continue
-                    rows.append([row["file_id"], page["pipeline_id"], f, "would change" if dry_run else "changed",
-                                 why])
-                    bump("photos-would-change" if dry_run else "photos-changed")
-    except ScanSplitterDown as exc:
-        say(f"ScanSplitter stopped answering: {exc} - run it again later")
-        status = "stopped"
-    except KeyboardInterrupt:
-        status = "interrupted"
-        say("Stopped. Photos done so far stay done; running it again carries on.")
-    finally:
-        p.close()
-        if rows:
-            say(f"Report: {_report(cfg, 'replace-faces' + ('-dry' if dry_run else ''), ['page_file_id', 'page_id', 'photo', 'result', 'why'], rows)}")
-    say("Faces: " + (", ".join(f"{v:,} {k}" for k, v in sorted(stats.items())) or "nothing to do"))
+            say(f"Report: {_report(cfg, 'resize-boxes' + ('-dry' if dry_run else ''), ['project', 'name', 'scan', 'box', 'result', 'why'], rows)}")
+    say("Resize boxes: " + (", ".join(f"{v:,} {k}" for k, v in sorted(stats.items())) or "nothing to change"))
     return {"status": status, "stats": stats}

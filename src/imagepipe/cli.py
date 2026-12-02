@@ -347,6 +347,21 @@ def cmd_phase2_run(cfg, args) -> int:
 
     if cfg.triage is not None:
         _triage_cfg(cfg)
+    if args.dry_run:
+        if args.find_only:
+            print("ERROR: --dry-run can't be combined with --find-only", file=sys.stderr)
+            return 2
+        from imagepipe.phase2.dryrun import dry_run
+        try:
+            res = dry_run(cfg, batch=args.batch, count=None if args.all else (args.count or 1))
+        except Phase2Error as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        body = f"{len(res['batches'])} batch(es): " + (", ".join(f"{v:,} {k}" for k, v in sorted(res["stats"].items()))
+                                                       or "nothing to do")
+        print("Dry run - nothing moved: " + body)
+        notify.send(cfg.notify, "finished", "ImagePipe phase 2 finished - dry run, nothing moved", body, "success")
+        return 0
     if args.count is not None or args.all:
         if args.batch or args.find_only:
             print("ERROR: --count/--all can't be combined with --batch or --find-only", file=sys.stderr)
@@ -491,10 +506,6 @@ def cmd_ss_fix_boxes(cfg, args) -> int:
     return 0 if run_fix_boxes(cfg, args.dry_run)["status"] == "finished" else 130
 
 
-def cmd_phase3_replace_faces(cfg, args) -> int:
-    from imagepipe.boxfix import run_replace_faces
-
-    return 0 if run_replace_faces(cfg, args.dry_run)["status"] == "finished" else 130
 
 
 def cmd_ss_cleanup(cfg, args) -> int:
@@ -532,21 +543,6 @@ def cmd_phase2_ready(cfg, args) -> int:
     return 0
 
 
-def cmd_phase2_recheck(cfg, args) -> int:
-    from imagepipe.phase2.run import recheck_pixel_dups
-
-    res = recheck_pixel_dups(cfg, dry_run=args.dry_run)
-    print(", ".join(f"{v:,} {k}" for k, v in sorted(res["stats"].items())) or "nothing to do")
-    return 0
-
-
-def cmd_phase2_tidy_names(cfg, args) -> int:
-    from imagepipe.phase2.run import tidy_excluded_names
-
-    if cfg.triage is not None:
-        _triage_cfg(cfg)
-    tidy_excluded_names(cfg, dry_run=args.dry_run)
-    return 0
 
 
 def cmd_layered_find(cfg, args) -> int:
@@ -706,6 +702,8 @@ def build_parser() -> argparse.ArgumentParser:
     pr = p2sub.add_parser("run", help="find new photos, make batches, and take one batch through stages 1, 2 and 4")
     pr.add_argument("--batch", help="this batch (default: the one in progress, else the oldest waiting)")
     pr.add_argument("--find-only", action="store_true", help="only find photos and make batches; move nothing")
+    pr.add_argument("--dry-run", action="store_true", help="report what the run would do to the batch(es); "
+                    "move, rename and write nothing (#145)")
     many = pr.add_mutually_exclusive_group()
     many.add_argument("--count", type=int, help="run this many batches one after another")
     many.add_argument("--all", action="store_true", help="run every waiting batch one after another")
@@ -715,16 +713,6 @@ def build_parser() -> argparse.ArgumentParser:
     prc = p2sub.add_parser("ready-check", help="what each processed photo still needs before the library")
     prc.add_argument("--batch", help="one batch (default: all)")
     prc.set_defaults(func=cmd_phase2_ready)
-    prp = p2sub.add_parser("recheck-pixel-dups",
-                           help="re-check pixel duplicates of animated/multi-page files on every frame (#91); "
-                                "copies that differ go back to where they came from")
-    prp.add_argument("--dry-run", action="store_true", help="list what would move back; move nothing")
-    prp.set_defaults(func=cmd_phase2_recheck)
-    ptn = p2sub.add_parser("tidy-excluded-names",
-                           help="rename excluded files named <ID>_<ID>.<ext> to <ID>.<ext> (#110), with the manifest "
-                                "and excluded.csv")
-    ptn.add_argument("--dry-run", action="store_true", help="list what would be renamed; rename nothing")
-    ptn.set_defaults(func=cmd_phase2_tidy_names)
 
     p3 = sub.add_parser("phase3", help="stage 5 (classify), stage 6 (similar duplicates), RAW working copies")
     p3sub = p3.add_subparsers(dest="phase3_cmd", required=True)
@@ -747,10 +735,6 @@ def build_parser() -> argparse.ArgumentParser:
     p3r.add_argument("--scope", choices=("reviews", "conflicts"), default="reviews")
     p3r.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     p3r.set_defaults(func=cmd_phase3_recheck)
-    p3f2 = p3sub.add_parser("replace-album-faces", help="place named faces again on photos split from album pages, "
-                            "reading ScanSplitter's boxes the right way (#127)")
-    p3f2.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
-    p3f2.set_defaults(func=cmd_phase3_replace_faces)
     p3s = p3sub.add_parser("status", help="batches done, reviews waiting")
     p3s.set_defaults(func=cmd_phase3_status)
 
@@ -770,8 +754,8 @@ def build_parser() -> argparse.ArgumentParser:
                          "of projects deleted before they finished go back to the Review tab (#125)")
     ssc.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     ssc.set_defaults(func=cmd_ss_cleanup)
-    ssf = sub.add_parser("scansplitter-fix-boxes", help="move ImagePipe's boxes onto their photos on pages not "
-                         "approved yet (they were placed by the corner, ScanSplitter reads the centre) (#127)")
+    ssf = sub.add_parser("scansplitter-fix-boxes", help="resize ImagePipe's boxes in ScanSplitter to the current "
+                         "Shrink Ollama's photo boxes setting, on pages not approved yet (#142)")
     ssf.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     ssf.set_defaults(func=cmd_ss_fix_boxes)
 

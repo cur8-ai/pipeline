@@ -339,55 +339,6 @@ def test_gif_id_reads_back_when_xmp_after_frames(tmp_path, monkeypatch):
     m.close()
 
 
-@needs_exiftool
-def test_recheck_pixel_dups_moves_back_different_animations(tmp_path, monkeypatch):
-    from imagepipe.phase2.run import recheck_pixel_dups
-
-    cfg, stack = make_cfg(tmp_path, monkeypatch)
-    images = stack / "sorted" / "images" / "motion"
-    images.mkdir(parents=True)
-    (images / "one-MOTION.gif").write_bytes(gif([7, 8]))
-    (images / "two-MOTION.gif").write_bytes(gif([7, 9]))
-
-    def first_frame_only(path):  # how 0.9.0 and earlier hashed
-        import hashlib
-
-        with Image.open(path) as im:
-            im.load()
-            h = hashlib.sha256(f"{im.mode}|{im.size[0]}x{im.size[1]}|".encode())
-            h.update(im.tobytes())
-            return h.hexdigest(), None
-
-    monkeypatch.setattr(meta, "pixel_hash", first_frame_only)
-    run_phase2(cfg)
-    monkeypatch.undo()
-    monkeypatch.setenv("IMAGEPIPE_FILESTACK", str(stack))
-    m = Manifest(cfg.manifest, cfg.tz)
-    gone = m.db.execute("SELECT * FROM files WHERE status='excluded'").fetchone()
-    assert gone["excluded_reason"].startswith("02-pixel-dup")
-    m.close()
-
-    dry = recheck_pixel_dups(cfg, dry_run=True)
-    assert dry["stats"]["moved-back"] == 1
-    m = Manifest(cfg.manifest, cfg.tz)
-    assert m.db.execute("SELECT status FROM files WHERE id=?", (gone["id"],)).fetchone()[0] == "excluded"
-    m.close()
-
-    res = recheck_pixel_dups(cfg)
-    assert res["stats"]["moved-back"] == 1
-    m = Manifest(cfg.manifest, cfg.tz)
-    back = m.db.execute("SELECT * FROM files WHERE id=?", (gone["id"],)).fetchone()
-    assert back["status"] == "missing" and back["batch"] is None and back["excluded_reason"] is None
-    assert Path(back["current_path"]).is_file() and "/sorted/images/motion/" in back["current_path"]
-    assert m.db.execute("SELECT COUNT(*) FROM copies WHERE dup_file_id=?", (gone["id"],)).fetchone()[0] == 0
-    m.close()
-
-    run_phase2(cfg)  # found again, gets its own batch, kept this time
-    m = Manifest(cfg.manifest, cfg.tz)
-    again = m.db.execute("SELECT * FROM files WHERE id=?", (gone["id"],)).fetchone()
-    assert again["status"] == "processed"
-    m.close()
-
 
 @needs_exiftool
 def test_write_failed_goes_to_conflicts_and_options(tmp_path, monkeypatch):
@@ -584,3 +535,35 @@ def test_merge_waiting_cards_from_older_runs(tmp_path, monkeypatch):
         assert cf.merge_waiting_cards(m) == {"merged": 0, "cleared": 0}  # nothing left to do
     finally:
         m.close()
+
+
+@needs_exiftool
+def test_phase2_dry_run_changes_nothing(tmp_path, monkeypatch):
+    """#145: the dry run reports what a run would do to the batch - copies, corrupt files, new IDs - and moves,
+    renames and writes nothing; the batch stays waiting."""
+    import csv
+
+    from imagepipe.phase2.dryrun import dry_run
+
+    cfg, stack = make_cfg(tmp_path, monkeypatch)
+    images = stack / "sorted" / "images" / "holiday"
+    images.mkdir(parents=True)
+    (images / "a.jpg").write_bytes(jpeg())
+    (images / "a copy.jpg").write_bytes(jpeg())                       # byte-identical
+    (images / "b.jpg").write_bytes(jpeg(color=(10, 20, 30)))
+    shutil.copy(images / "b.jpg", images / "b2.jpg")
+    exif_set(images / "b2.jpg", "-XMP-dc:Subject=Beach")             # same pixels, more metadata
+    (images / "broken.jpg").write_bytes(jpeg(color=(7, 7, 7))[:600])
+    before = {p.name: p.read_bytes() for p in images.iterdir()}
+    run_phase2(cfg, find_only=True)
+    res = dry_run(cfg)
+    assert res["batches"] == ["2020-01"]
+    assert res["stats"] == {"would keep": 2, "would exclude: 01-exact-dup": 1, "would exclude: 02-pixel-dup": 1,
+                            "would exclude: 10-corrupt": 1}
+    assert {p.name: p.read_bytes() for p in images.iterdir()} == before          # nothing moved or written
+    m = Manifest(cfg.manifest, cfg.tz)
+    assert {r[0] for r in m.db.execute("SELECT status FROM files")} == {"waiting"}
+    assert m.db.execute("SELECT status FROM batches").fetchone()[0] == "planned"
+    m.close()
+    rows = list(csv.DictReader(open(res["report"], encoding="utf-8")))
+    assert len(rows) == 5 and all(r["batch"] == "2020-01" for r in rows)

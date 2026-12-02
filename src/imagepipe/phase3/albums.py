@@ -115,7 +115,7 @@ def image_scale(path) -> tuple[float | None, float | None]:
 
 
 def ollama_boxes(ss: ScanSplitter, ollama: tuple[str, str] | None, pid: str, sid: str, scan: dict,
-                 margin: float = 0.0) -> dict:
+                 margin: float = 0.0, mm: float | None = None) -> dict:
     """Ask Ollama where the photos on a scan are and put its boxes on the scan in place of ScanSplitter's (#109),
     each made `margin` px smaller on every side (#127). Returns {asked, applied, ollama, scansplitter, note}.
     Without Ollama set up: asked False, nothing changed."""
@@ -146,7 +146,7 @@ def ollama_boxes(ss: ScanSplitter, ollama: tuple[str, str] | None, pid: str, sid
 
     template = (scan.get("boxes") or [None])[0]
     try:
-        ss.set_boxes(pid, sid, boxes_from(boxes, scan, template, margin), scan.get("revision"))
+        ss.set_boxes(pid, sid, boxes_from(boxes, scan, template, margin, mm), scan.get("revision"))
     except ScanSplitterDown:
         raise
     except ScanSplitterError as exc:
@@ -233,7 +233,7 @@ class Albums:
 
                 dpi, src_w = image_scale(f["current_path"])
                 ob = ollama_boxes(self.ss(), self.ollama, pid, sid, scan,
-                                  shrink_mm(self.p.cfg) * px_per_mm(scan, dpi, src_w))
+                                  shrink_mm(self.p.cfg) * px_per_mm(scan, dpi, src_w), shrink_mm(self.p.cfg))
                 auto = (not ob["asked"]) and self.approval == "auto" and scan.get("boxes") and not scan.get("flags")
                 if auto:
                     self.ss().approve(pid, sid)

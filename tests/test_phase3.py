@@ -759,41 +759,6 @@ def test_group_card_corrupt_and_closing_stale_cards(tmp_path, monkeypatch):
         fake.close()
 
 
-@needs_exiftool
-def test_tidy_excluded_names(tmp_path, monkeypatch):
-    from imagepipe.phase2.run import EXCLUDED_COLUMNS, tidy_excluded_names
-
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
-    try:
-        img = stack / "sorted" / "images" / "t"
-        save(picture(70), img / "a.jpg")
-        run_phase2(cfg)
-        m = Manifest(cfg.manifest, cfg.tz)
-        fid, pid, path = m.db.execute("SELECT id, pipeline_id, current_path FROM files WHERE status='processed'").fetchone()
-        dest = stack / "sorted" / "excluded" / "08-size-dup" / f"{pid}_{pid}.jpg"
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        Path(path).rename(dest)
-        m.db.execute("UPDATE files SET status='excluded', current_path=? WHERE id=?", (str(dest), fid))
-        m.db.commit()
-        m.close()
-        csvf = cfg.reports_dir / "excluded.csv"
-        with open(csvf, "w", newline="") as fh:
-            import csv as _csv
-
-            w = _csv.DictWriter(fh, fieldnames=EXCLUDED_COLUMNS)
-            w.writeheader()
-            w.writerow({"pipeline_id": pid, "excluded_path": str(dest), "reason": "08-size-dup"})
-        dry = tidy_excluded_names(cfg, dry_run=True)
-        assert dry["found"] == 1 and dest.exists()
-        real = tidy_excluded_names(cfg)
-        assert real["renamed"] == 1 and not dest.exists() and dest.with_name(f"{pid}.jpg").exists()
-        assert f"{pid}.jpg" in csvf.read_text() and f"{pid}_{pid}" not in csvf.read_text()
-        m = Manifest(cfg.manifest, cfg.tz)
-        assert m.db.execute("SELECT current_path FROM files WHERE id=?", (fid,)).fetchone()[0].endswith(f"/{pid}.jpg")
-        m.close()
-    finally:
-        fake.close()
-
 
 @needs_exiftool
 def test_album_page_boxes_from_ollama(tmp_path, monkeypatch, fake_scansplitter):
@@ -815,7 +780,7 @@ def test_album_page_boxes_from_ollama(tmp_path, monkeypatch, fake_scansplitter):
         scan = next(iter(ss.projects.values()))["scans"][0]
         assert len(scan["boxes"]) == 3 and scan["status"] != "approved" and fake.calls["boxes"] == 1
         b = scan["boxes"][1]   # 1000x1000 fake scan; Ollama said 520-1000 x 0-480: placed by its centre (#127),
-        assert (b["x"], b["y"], b["id"]) == (760, 240, "ipc2")   # 3 mm smaller on every side
+        assert (b["x"], b["y"], b["id"]) == (760, 240, "ipc2.m3.760.240.473.473")   # 3 mm smaller on every side
         assert 240 <= b["width"] < 480 and b["width"] == b["height"]
         m = Manifest(cfg.manifest, cfg.tz)
         row = m.db.execute("SELECT ollama_photos, ss_photos, note FROM album_splits").fetchone()
@@ -1212,83 +1177,63 @@ def test_scansplitter_boxes_are_placed_by_their_centre():
 
 
 @needs_exiftool
-def test_fix_old_boxes_and_place_faces_again(tmp_path, monkeypatch, fake_scansplitter):
-    """#127: boxes 0.9.7-0.9.10 sent (top-left meant, centre read) are moved onto their photos on pages not approved
-    yet - once; faces placed on split photos with boxes read the wrong way are placed again."""
-    from imagepipe.boxfix import _legacy, run_fix_boxes, run_replace_faces
-    from imagepipe.phase2 import meta
-    from imagepipe.phase3.albums import ensure, face_plan_for
+def test_resize_boxes_to_the_setting(tmp_path, monkeypatch, fake_scansplitter):
+    """#127/#142: boxes 0.9.7-0.9.10 sent are moved onto their photos; every ImagePipe box on a page not approved
+    yet is resized to the shrink setting from its original size (up or down, never creeping); boxes moved by hand,
+    ScanSplitter's own boxes and approved pages are left alone."""
+    from imagepipe.boxfix import run_fix_boxes
+    from imagepipe.phase3.albums import ensure
+    from imagepipe.scansplitter import px_per_mm
     from imagepipe.tools import ScanSplitterTool
 
     url, ss = fake_scansplitter
     cfg, stack, fake = setup(tmp_path, monkeypatch)
     cfg.tools.scansplitter = ScanSplitterTool(url=url)
     try:
+        old = [{"id": "ip1", "x": 0, "y": 0, "width": 1000, "height": 1000, "angle": 0},
+               {"id": "ip2", "x": 1000, "y": 0, "width": 1000, "height": 1000, "angle": 0}]
+        pre = {"id": "ipc3", "x": 300, "y": 300, "width": 400 - 2 * 3 * 1000 / 210, "height": 300, "angle": 0}
+        theirs = {"id": "f5fccb7f", "x": 10, "y": 10, "width": 50, "height": 50}
+        ss.projects["p1"] = {"id": "p1", "name": "ImagePipe album pages x", "settings": {}, "scans": [
+            {"id": "s1", "width": 2000, "height": 1000, "status": "needs_review",
+             "boxes": [dict(b) for b in old] + [dict(pre), dict(theirs)], "revision": 1},
+            {"id": "s2", "width": 2000, "height": 1000, "status": "approved", "boxes": [dict(b) for b in old],
+             "revision": 1}]}
         page = stack / "sorted" / "images" / "albums" / "page.jpg"
         save(picture(70, size=(2000, 1000)), page, model="Perfection V600")
         run_phase2(cfg)
         m = Manifest(cfg.manifest, cfg.tz)
-        fid, cur = m.db.execute("SELECT id, current_path FROM files").fetchone()
-        m.close()
-        from imagepipe.exiftool import ExifTool
-
-        et, er = ExifTool(read=False), ExifTool()
-        if True:
-            meta._write_regions(et, Path(cur), {"AppliedToDimensions": {"W": 2000, "H": 1000, "Unit": "pixel"},
-                                                "RegionList": [{"Name": "Ann", "Type": "Face", "Area": {
-                                                    "X": 0.75, "Y": 0.5, "W": 0.05, "H": 0.1, "Unit": "normalized"}}]})
-        old = [{"id": "ip1", "x": 0, "y": 0, "width": 1000, "height": 1000, "angle": 0},
-               {"id": "ip2", "x": 1000, "y": 0, "width": 1000, "height": 1000, "angle": 0}]
-        ss.projects["p1"] = {"id": "p1", "name": "ImagePipe album pages x", "settings": {}, "scans": [
-            {"id": "s1", "width": 2000, "height": 1000, "status": "needs_review", "boxes": [dict(b) for b in old],
-             "revision": 1},
-            {"id": "s2", "width": 2000, "height": 1000, "status": "approved", "boxes": [dict(b) for b in old],
-             "revision": 1}]}
-        # the page was split from s2 (approved) - its photos got the face placed the old way
-        photos = []
-        for n in (1, 2):
-            pth = stack / "sorted" / "images" / "album-pages" / f"album-{n}.jpg"
-            pth.parent.mkdir(parents=True, exist_ok=True)
-            Image.new("RGB", (500, 500), (n * 60, 90, 90)).save(pth, "JPEG")
-            photos.append(pth)
-        centre = [{**b, "x": b["x"] + 500, "y": 500} for b in old]       # s2's boxes as ScanSplitter reads them
-        ss.projects["p1"]["scans"][1]["boxes"] = centre
-        md = {"orientation": 1, "regions": {"RegionList": [{"Name": "Ann", "Type": "Face", "Area": {
-            "X": 0.75, "Y": 0.5, "W": 0.05, "H": 0.1, "Unit": "normalized"}}]}}
-        jp = [(f"{i}", p.read_bytes()) for i, p in enumerate(photos)]
-        wrong, _ = face_plan_for(md, _legacy(centre), 2000, 1000, jp)
-        assert wrong[0] and wrong[1]                       # the old reading put Ann on the edge of both photos
-        meta._write_regions(et, photos[0], wrong[0])
-        meta._write_regions(et, photos[1], wrong[1])
-        m = Manifest(cfg.manifest, cfg.tz)
+        fid = m.db.execute("SELECT id FROM files").fetchone()[0]
         ensure(m.db)
-        m.db.execute("INSERT INTO album_splits (file_id, batch, project, scan_id, status, exported_at, photos) VALUES "
-                     "(?, 'b', 'p1', 's2', 'split', ?, ?)", (fid, m.now(), json.dumps([str(p) for p in photos])))
+        m.db.execute("INSERT INTO album_splits (file_id, batch, project, scan_id, status) VALUES (?, 'b', 'p1', 's9', "
+                     "'sent')", (fid,))
         m.db.commit()
         m.close()
-
-        assert run_fix_boxes(cfg, dry_run=True)["stats"] == {"approved-pages-left": 1, "boxes": 2,
-                                                              "pages-would-be-fixed": 1}
+        ppm = px_per_mm(ss.projects["p1"]["scans"][0])
+        assert run_fix_boxes(cfg, dry_run=True)["stats"] == {"approved-pages-left": 1, "boxes-would-change": 2,
+                                                              "pages-would-change": 1}
         assert ss.projects["p1"]["scans"][0]["boxes"][0]["id"] == "ip1"
         run_fix_boxes(cfg)
-        b1, b2 = ss.projects["p1"]["scans"][0]["boxes"]
-        assert (b1["id"], b1["x"], b1["y"], b2["x"]) == ("ipc1", 500, 500, 1500) and b1["width"] < 1000
-        assert ss.projects["p1"]["scans"][1]["boxes"] == centre             # approved: left as it is
-        assert run_fix_boxes(cfg)["stats"] == {"approved-pages-left": 1}    # never moved twice
+        b1, b2, b3, b4 = ss.projects["p1"]["scans"][0]["boxes"]
+        assert (b1["x"], b1["y"], b2["x"]) == (500, 500, 1500) and b1["id"].startswith("ipc1.m3.")
+        assert round(b1["width"], 1) == round(1000 - 6 * ppm, 1)
+        assert b3 == pre and b4 == theirs                     # already at 3 mm; ScanSplitter's own box
+        assert ss.projects["p1"]["scans"][1]["boxes"] == old   # approved: left as it is
+        assert run_fix_boxes(cfg)["stats"] == {"approved-pages-left": 1}    # nothing creeps
 
-        assert run_replace_faces(cfg, dry_run=True)["stats"] == {"photos-would-change": 2}
-        assert run_replace_faces(cfg)["stats"] == {"photos-changed": 2}
-        r1 = meta.read_meta(er, photos[0]).get("regions")
-        r2 = meta.read_meta(er, photos[1]).get("regions")
-        assert not (r1 or {}).get("RegionList")
-        a = r2["RegionList"][0]
-        assert a["Name"] == "Ann" and (round(float(a["Area"]["X"]), 3), round(float(a["Area"]["Y"]), 3)) == (0.5, 0.5)
-        assert run_replace_faces(cfg)["stats"] == {"photos-unchanged": 2}
-        et.close()
-        er.close()
+        cfg.phase3.ollama_box_shrink_mm = 5.0                 # the setting goes up: every box from its original
+        run_fix_boxes(cfg)
+        b1, b2, b3, b4 = ss.projects["p1"]["scans"][0]["boxes"]
+        assert round(b1["width"], 1) == round(1000 - 10 * ppm, 1) and b1["id"].startswith("ipc1.m5.")
+        assert round(b3["width"], 1) == round(400 - 10 * ppm, 1) and b4 == theirs
+        b2["x"] += 40                                          # moved by hand in ScanSplitter
+        cfg.phase3.ollama_box_shrink_mm = 2.0                 # and down again
+        st = run_fix_boxes(cfg)["stats"]
+        assert st == {"approved-pages-left": 1, "boxes-changed": 2, "boxes-left-hand-adjusted": 1, "pages-changed": 1}
+        b1, b2, b3, b4 = ss.projects["p1"]["scans"][0]["boxes"]
+        assert round(b1["width"], 1) == round(1000 - 4 * ppm, 1) and round(b2["width"], 1) == round(1000 - 10 * ppm, 1)
     finally:
         fake.close()
-
 
 
 @needs_exiftool

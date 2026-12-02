@@ -268,8 +268,8 @@ def test_phase2_and_pdf_jobs_argv():
     assert build_argv("phase2-find", {}) == ["phase2", "run", "--find-only"]
     assert build_argv("phase2-run", {"batch": "2015-06"}) == ["phase2", "run", "--batch", "2015-06"]
     assert build_argv("phase2-ready-check", {}) == ["phase2", "ready-check"]
-    assert build_argv("phase2-recheck-dry", {}) == ["phase2", "recheck-pixel-dups", "--dry-run"]
-    assert build_argv("phase2-recheck", {}) == ["phase2", "recheck-pixel-dups"]
+    assert build_argv("phase2-dry", {"count": "all"}) == ["phase2", "run", "--dry-run", "--all"]
+    assert build_argv("phase2-dry", {"batch": "pp-2016-10"}) == ["phase2", "run", "--dry-run", "--batch", "pp-2016-10"]
     with pytest.raises(ValueError):
         build_argv("phase2-run", {"batch": "../x"})
 
@@ -490,7 +490,7 @@ def test_ready_counts_and_pipeline_file_search(tmp_path, monkeypatch):
     for n in range(3):
         save_photo(picture(40 + n), stack / "sorted" / "images" / "x" / f"p{n}.jpg")
     app = App(cfg.path)
-    assert app.ready().get("phase2", "").startswith("Ready: 0 photos") or app.ready() == {}
+    assert app.ready().get("phase2", "").startswith("Ready: 0 photos") or app.ready() in ({}, {"n": {}})
     run_phase2(cfg)
     r = app.ready()
     assert r["phase3"].startswith("Ready: 1 batches, 3 photos")

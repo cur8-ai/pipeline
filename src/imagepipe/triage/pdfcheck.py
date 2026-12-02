@@ -581,7 +581,8 @@ class PdfChecker:
                 from imagepipe.scansplitter import px_per_mm
 
                 ob = ollama_boxes(ss, ollama, project, scan["id"], scan,
-                                  shrink_mm(self.cfg) * px_per_mm(scan, page_width_mm=widths.get(page_no)))
+                                  shrink_mm(self.cfg) * px_per_mm(scan, page_width_mm=widths.get(page_no)),
+                                  shrink_mm(self.cfg))
                 boxed += 1 if ob["applied"] else 0
             elif auto and scan.get("boxes") and not scan.get("flags"):
                 ss.approve(project, scan["id"])

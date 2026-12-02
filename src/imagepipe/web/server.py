@@ -66,19 +66,14 @@ JOBS = {
     "recheck-reviews": "Review tab: re-check cards made under older rules",
     "recheck-conflicts-dry": "Conflicts tab: re-check cards made under older rules (dry run)",
     "recheck-conflicts": "Conflicts tab: re-check cards made under older rules",
-    "ss-fix-boxes-dry": "ScanSplitter: move ImagePipe's boxes onto their photos (dry run)",
-    "ss-fix-boxes": "ScanSplitter: move ImagePipe's boxes onto their photos",
-    "album-faces-dry": "Album photos: place named faces again (dry run)",
-    "album-faces": "Album photos: place named faces again",
+    "ss-fix-boxes-dry": "Resize boxes to the current setting (dry run)",
+    "ss-fix-boxes": "Resize boxes to the current setting",
     "ss-cleanup-dry": "ScanSplitter: delete finished ImagePipe projects (dry run)",
     "ss-cleanup": "ScanSplitter: delete finished ImagePipe projects",
     "phase2-find": "Phase 2: find photos and make batches",
+    "phase2-dry": "Fingerprinting (dry run)",
     "phase2-run": "Phase 2: run batches (stages 1, 2, 4)",
     "phase2-ready-check": "Phase 2: ready check",
-    "phase2-recheck-dry": "Phase 2: recheck pixel duplicates (dry run)",
-    "phase2-recheck": "Phase 2: recheck pixel duplicates (moves files)",
-    "phase2-tidy-names-dry": "Tidy excluded file names (dry run)",
-    "phase2-tidy-names": "Tidy excluded file names (renames files)",
 }
 
 
@@ -133,7 +128,7 @@ def build_argv(job: str, opts: dict) -> list[str]:
             (["--limit", limit] if limit else [])
     if job in ("phase4-geotest",):
         return ["phase4", "geotest"]
-    if job in ("phase3-dry", "phase3-run", "phase4-dry", "phase4-run"):
+    if job in ("phase2-dry", "phase3-dry", "phase3-run", "phase4-dry", "phase4-run"):
         ph = job.split("-")[0]
         argv = [ph, "run"] + (["--dry-run"] if job.endswith("-dry") else [])
         batch = str(opts.get("batch") or "").strip()
@@ -166,14 +161,8 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["phase3", "recheck", "--scope", job.split("-")[1]] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-fix-boxes-dry", "ss-fix-boxes"):
         return ["scansplitter-fix-boxes"] + (["--dry-run"] if job.endswith("-dry") else [])
-    if job in ("album-faces-dry", "album-faces"):
-        return ["phase3", "replace-album-faces"] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-cleanup-dry", "ss-cleanup"):
         return ["scansplitter-cleanup"] + (["--dry-run"] if job.endswith("-dry") else [])
-    if job in ("phase2-tidy-names-dry", "phase2-tidy-names"):
-        return ["phase2", "tidy-excluded-names"] + (["--dry-run"] if job.endswith("-dry") else [])
-    if job in ("phase2-recheck-dry", "phase2-recheck"):
-        return ["phase2", "recheck-pixel-dups"] + (["--dry-run"] if job == "phase2-recheck-dry" else [])
     if job == "phase2-run":
         count = str(opts.get("count") or "").strip().lower()
         if count == "all":
@@ -676,7 +665,9 @@ class App:
 
     def ready(self) -> dict:
         """What each Run tab step has waiting (#139): {step: text}. Read-only; never fails the page."""
-        out: dict[str, str] = {}
+        out: dict = {}
+        nums: dict[str, int] = {}
+        out["n"] = nums  # the big number on each Run tab step (#144)
 
         def n(v) -> str:
             return f"{int(v or 0):,}"
@@ -697,6 +688,7 @@ class App:
                     if "pdf_checks" in tables(tdb):
                         pdf = tdb.execute("SELECT COUNT(*) FROM pdf_checks WHERE state IN ('waiting-review', "
                                           "'checking')").fetchone()[0]
+                    nums["triage"] = sum(int(st.get(k) or 0) for k in ("catalogued", "planned", "changed"))
                     out["triage"] = (f"Ready: {n(st.get('catalogued'))} files to plan, {n(st.get('planned'))} "
                                      f"planned to move" + (f", {n(st.get('changed'))} changed" if st.get("changed")
                                                            else "") +
@@ -716,6 +708,7 @@ class App:
                 w = db.execute("SELECT COUNT(*) FROM files WHERE status='waiting'").fetchone()[0]
                 planned = db.execute("SELECT COUNT(*), COALESCE(SUM(files), 0) FROM batches WHERE status IN "
                                      "('planned', 'processing')").fetchone()
+                nums["phase2"] = int(w or 0)
                 out["phase2"] = f"Ready: {n(w)} photos found and waiting" + (
                     f" ({n(planned[0])} batches planned)" if planned[0] else "")
                 if "p3_batches" in have:
@@ -733,6 +726,7 @@ class App:
                     a = db.execute("SELECT COUNT(*) FROM album_splits WHERE status='sent'").fetchone()[0]
                     if a:
                         extra3.append(f"{n(a)} album pages waiting in ScanSplitter")
+                nums["phase3"] = int(r3[1] or 0)
                 out["phase3"] = f"Ready: {n(r3[0])} batches, {n(r3[1])} photos" + (
                     "; " + ", ".join(extra3) if extra3 else "")
                 if "p3_batches" in have:
@@ -744,6 +738,7 @@ class App:
                          "!= 'done'" if done4 else "WHERE p.status='done'")).fetchone()
                     c = db.execute("SELECT COUNT(*) FROM conflicts WHERE status='pending'").fetchone()[0] \
                         if "conflicts" in have else 0
+                    nums["phase4"] = int(r4[1] or 0)
                     out["phase4"] = f"Ready: {n(r4[0])} batches, {n(r4[1])} photos" + (
                         f"; {n(c)} Conflicts cards waiting" if c else "")
             except sqlite3.Error:

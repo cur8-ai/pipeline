@@ -39,8 +39,25 @@
   label.inline { display:inline-flex; gap:6px; align-items:center; margin-right:12px; }
   pre { font: 12.5px/1.45 var(--mono); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
         overflow:auto; white-space:pre-wrap; word-break:break-word; margin:0; }
-  #log { max-height:420px; } #progress-wrap { margin-bottom:8px; } #progress-table td { color:var(--accent); white-space:nowrap; }
-  #progress-table td.path { white-space:normal; }
+  #log { height:150px; margin-top:10px; white-space:pre; } #log-big { height:480px; white-space:pre; }
+  .bar { height:12px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin:8px 0; }
+  .bar div { height:100%; width:0; background:var(--accent); transition:width .4s; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:16px; align-items:start; }
+  .step { margin-bottom:0; display:flex; flex-direction:column; gap:4px; }
+  .step h2 { font-size:17px; display:flex; align-items:center; gap:10px; } .step .hi { margin:0; }
+  .stepno { font-size:11px; font-weight:600; color:var(--muted); letter-spacing:.04em; }
+  .big { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .big:empty { display:none; }
+  .runrow { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px; margin-top:6px; }
+  .runrow .inline, .do .inline { font-weight:600; }
+  button.runbtn { font-weight:600; border-color:var(--accent); color:var(--accent); }
+  button.runbtn.real { border-color:var(--warn); color:var(--warn); }
+  .foot { margin:4px 0 0 !important; } .foot:empty { display:none; }
+  label.stack { display:inline-flex; flex-direction:column; gap:2px; font-size:12px; color:var(--muted); }
+  .tool { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .tool .what { flex:1 1 420px; min-width:0; } .tool .what .sub { margin:2px 0 0; }
+  .tool .when { font-size:12px; color:var(--accent); margin-top:3px; }
+  .tool .do { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; }
   table { width:100%; border-collapse:collapse; font-size:12.5px; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
@@ -53,7 +70,7 @@
   .rec { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; }
   .rec .field { grid-template-columns: 180px 1fr; border-bottom:0; padding:4px 0; }
   .msg { padding:8px 12px; border-radius:6px; margin:8px 0; display:none; }
-  .ready { margin:-4px 0 8px; font-weight:600; color:var(--accent, #2b5fd9); }
+  .ready { margin:0 0 6px; font-size:12.5px; color:var(--muted); }
   .ready:empty { display:none; }
   .warn-banner { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-radius:6px; margin:8px 0; background:rgba(180,71,26,.12); }
   .warn-banner[hidden] { display:none; }
@@ -100,13 +117,14 @@
   <h1>ImagePipe<span class="ver" id="ver"></span></h1>
   <nav id="nav">
     <button data-tab="run" class="on">Run</button>
+    <button data-tab="tools">Tools</button>
     <button data-tab="status">Status</button>
     <button data-tab="plan">Plan review</button>
     <button data-tab="actions">Actions</button>
     <button data-tab="files">Files</button>
     <button data-tab="conflicts">Conflicts <span id="conf-count" class="pill" hidden></span></button>
     <button data-tab="review">Review</button>
-    <button data-tab="reports">Reports</button>
+    <button data-tab="reports">Logs</button>
     <button data-tab="settings">Settings</button>
   </nav>
   <span id="jobchip">idle</span>
@@ -114,150 +132,180 @@
 <main>
   <div class="msg err" id="cfgerr"></div>
 
-  <!-- RUN -->
-  <section class="tab on" id="tab-run">
-    <div class="grid">
-      <div class="card">
-        <h2>Step 1 - Triage</h2>
-        <p class="ready" data-ready="triage"></p>
-        <p class="sub">Sort the triage sources: scan (read-only), plan (dry run), then apply (moves files).</p>
-        <div class="row"><span class="muted">Source</span><select id="t-source"></select>
-          <span class="muted">Scan reads</span><select id="t-reread">
-            <option value="">new and changed files</option>
-            <option value="problems">+ re-read problem files</option>
-            <option value="ext">+ re-read file types:</option>
-            <option value="all">everything again</option>
-          </select><input id="t-reread-ext" placeholder="e.g. eml" style="width:110px" hidden></div>
-        <div class="row">
-          <button class="b" data-job="triage-scan">Scan</button>
-          <button class="b" data-job="triage-plan">Plan (dry run)</button>
-          <button class="b" data-job="triage-export-csv">Export CSV</button>
-        </div>
-        <div class="row">
-          <button class="b danger" data-job="triage-apply">Apply - move files</button>
-          <span class="muted">limit</span><input type="number" id="t-limit" min="1" placeholder="all" style="width:110px">
-        </div>
-        <div class="row muted" id="planned"></div>
-        <h2 style="margin-top:16px">Duplicates</h2>
-        <p class="sub">Keeps one copy of each set of identical files (already-processed copy, then the most meaningful
-          folder, then the oldest) and moves the rest to sorted/excluded/triage-duplicate. Run the dry run first and
-          check its report on the Reports tab.</p>
-        <div class="row"><button class="b" data-job="triage-dedupe-dry">Find duplicates (dry run)</button>
-          <button class="b danger" data-job="triage-dedupe">Remove duplicates - moves files</button></div>
-        <h2 style="margin-top:16px">PDFs</h2>
-        <p class="sub">Checks every PDF in sorted/documents not checked yet: documents stay, photo scans are split by
-          ScanSplitter into sorted/images (pages with a CHECK flag wait for you in ScanSplitter's Projects page and are
-          picked up next run), uncertain ones go to sorted/quarantine/pdf-uncertain.</p>
-        <div class="row"><button class="b" data-job="triage-check-pdfs">Check PDFs</button>
-          <span class="muted">limit</span><input type="number" id="pdf-limit" min="1" placeholder="all" style="width:110px"></div>
-        <p class="sub">Reprocess: re-export the pages of a project you approved again after they were exported; the
-          earlier photos move to sorted/excluded/pdf-reprocessed.</p>
-        <div class="row"><select id="pdf-project" style="min-width:320px"><option value="">(load projects)</option></select>
-          <button class="b" id="pdf-projects-load">Load projects</button>
-          <button class="b" data-job="triage-reprocess-dry">Reprocess (dry run)</button>
-          <button class="b danger" data-job="triage-reprocess">Reprocess - moves files</button></div>
-      </div>
-      <div class="card">
-        <h2>Step 2 - Catalogue (optional)</h2>
-        <p class="sub">Read-only inventory of an ImagePipe source. Nothing later depends on it.</p>
-        <div class="row"><span class="muted">Source</span><select id="c-source"></select>
-          <label class="inline"><input type="checkbox" id="c-retry"> re-read files that failed</label></div>
-        <div class="row">
-          <button class="b" data-job="catalogue">Catalogue</button>
-          <button class="b" data-job="report">Rebuild reports</button>
-          <button class="b" data-job="export-csv">Export CSV</button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Step 3 - PhotoPrism export</h2>
-        <p class="sub">Copies PhotoPrism's originals (read-only) into imagepipe/intake/photoprism with your albums, named
-          faces, favourites, captions, titles, keywords and date/place edits written into the copies; archived photos get
-          the tag Review. Other files go to triage/intake/photoprism. The originals are never changed. Run the dry run
-          first and check its report on the Reports tab. Phase 2 takes these photos first.</p>
-        <div class="row"><button class="b" data-job="ppexport-dry">Export (dry run)</button>
-          <button class="b danger" data-job="ppexport">Export - copies files</button>
-          <span class="muted">limit</span><input type="number" id="pp-limit" min="1" placeholder="all photos" style="width:120px"></div>
-      </div>
-      <div class="card">
-        <h2>Step 4 - Phase 2</h2>
-        <p class="ready" data-ready="phase2"></p>
-        <p class="sub" id="p2-state"></p>
-        <div class="row"><span class="muted">Batch</span><input type="text" id="p2-batch" placeholder="next waiting" style="width:150px;min-width:150px">
-          <span class="muted">Number of batches</span><input type="text" id="p2-count" placeholder="1" title="a number, or all" style="width:90px;min-width:90px">
-          <span class="muted">(a number, or <b>all</b>; with a batch name only that batch runs)</span></div>
-        <div class="row">
-          <button class="b" data-job="phase2-find">Find photos, make batches</button>
-          <button class="b danger" data-job="phase2-run">Run batch - moves files</button>
-          <button class="b" data-job="phase2-ready-check">Ready check</button>
-        </div>
-        <p class="sub">Pixel duplicates of animated or multi-page files used to be matched on their first frame only.
-          The recheck compares every frame; copies that turn out different go back to where they came from and the next
-          <b>Run batch</b> picks them up again.</p>
-        <div class="row">
-          <button class="b" data-job="phase2-recheck-dry">Recheck pixel duplicates (dry run)</button>
-          <button class="b danger" data-job="phase2-recheck">Recheck pixel duplicates - moves files</button>
-        </div>
-        <p class="sub">Excluded files named with their ID twice (<code>&lt;ID&gt;_&lt;ID&gt;.jpg</code>, before 0.9.7) are
-          renamed to <code>&lt;ID&gt;.jpg</code> in place; the manifest and excluded.csv follow.</p>
-        <div class="row">
-          <button class="b" data-job="phase2-tidy-names-dry">Tidy excluded names (dry run)</button>
-          <button class="b danger" data-job="phase2-tidy-names">Tidy excluded names - renames files</button>
-        </div>
-      </div>
-      <div class="card">
-        <h2>Step 5 - Phase 3</h2>
-        <p class="ready" data-ready="phase3"></p>
-        <p class="sub">Classify (screenshots, memes, documents), similar duplicates and RAW working copies, for batches
-          phase 2 has finished. Needs imagepipe-ml (Settings &gt; External tools). Run the dry run first: nothing moves,
-          and every decision is listed on the Review tab marked automatic or review.</p>
-        <div class="row"><span class="muted">Batch</span><input type="text" id="p3-batch" placeholder="next waiting" style="width:150px;min-width:150px">
-          <span class="muted">Number of batches</span><input type="text" id="p3-count" placeholder="1" style="width:90px;min-width:90px">
-          <span class="muted">(a number, or <b>all</b>)</span></div>
-        <div class="row"><button class="b" data-job="phase3-dry">Phase 3 (dry run)</button>
-          <button class="b danger" data-job="phase3-run">Phase 3 - moves files</button></div>
-        <div class="row"><button class="b danger" data-job="album-fetch">Fetch split photos</button><span class="hi" title="Album pages sent to ScanSplitter from the Review tab: every page approved there is exported. Its photos go to sorted/images/album-pages/ with the page's keywords, albums, caption, date, location and scanner (and named faces where it is certain which photo they are in), and the page moves to sorted/excluded/album-page-split. A page approved with no photos stays a photo. Phase 2 also does this at the start of every run.">?</span></div>
-        <div class="row"><button class="b" data-job="ss-fix-boxes-dry">Fix boxes in ScanSplitter (dry run)</button>
-          <button class="b danger" data-job="ss-fix-boxes">Fix boxes in ScanSplitter</button><span class="hi" title="0.9.7-0.9.10 placed Ollama's boxes by their top-left corner, but ScanSplitter places a box by its centre, so every box sat up and to the left of its photo. On pages NOT approved yet, this moves every box ImagePipe made onto its photo and makes it smaller on every side by Settings > Phase 3 > Shrink Ollama's photo boxes. Approved pages are left as they are - fetch those first. Running it again never moves a box twice. The dry run changes nothing (report on the Reports tab).">?</span></div>
-        <div class="row"><button class="b" data-job="album-faces-dry">Place faces again on album photos (dry run)</button>
-          <button class="b danger" data-job="album-faces">Place faces again on album photos</button><span class="hi" title="Named faces moved from album pages onto their split photos were placed using the boxes read the wrong way (0.9.6-0.9.10). This works them out again from each page and its boxes in ScanSplitter and writes them into the split photos wherever they are now. Only the faces ImagePipe placed are replaced; other face regions stay. Boxes in ScanSplitter aren't changed. The dry run changes nothing.">?</span></div>
-        <div class="row"><button class="b" data-job="ss-cleanup-dry">ScanSplitter clean-up (dry run)</button>
-          <button class="b danger" data-job="ss-cleanup">ScanSplitter clean-up</button><span class="hi" title="Deletes ImagePipe's own ScanSplitter projects (album pages, Check PDFs) once finished: every page approved, every page fetched back into ImagePipe, none in error, and the wait in Settings > External tools > ScanSplitter passed since the last fetch. Only the ScanSplitter project goes - photos and records stay. Projects deleted in ScanSplitter before they finished: their pages not fetched yet go back to the Review tab. Runs by itself after Fetch split photos and Check PDFs when Delete finished ImagePipe projects is ticked. The dry run changes nothing and writes a report (Reports tab).">?</span></div>
-      </div>
-      <div class="card">
-        <h2>Step 6 - Phase 4</h2>
-        <p class="ready" data-ready="phase4"></p>
-        <p class="sub">Stage 7 dates and stage 8 location, for batches phase 3 has finished. Dates come from the best source
-          (set by hand, camera EXIF, Takeout, XMP sidecar, file name, then folder/album as a guess) - never the file's
-          modified time; wrong and future dates are removed. Photos without GPS get the location of same-camera photos
-          before and after; anything less certain, and GeoCLIP / Ollama place guesses, go to the Conflicts tab. Run the
-          dry run first (report on the Reports tab).</p>
-        <div class="row"><span class="muted">Batch</span><input type="text" id="p4-batch" placeholder="next waiting" style="width:150px;min-width:150px">
-          <span class="muted">Number of batches</span><input type="text" id="p4-count" placeholder="1" style="width:90px;min-width:90px">
-          <span class="muted">(a number, or <b>all</b>)</span></div>
-        <div class="row"><button class="b" data-job="phase4-dry">Phase 4 (dry run)</button>
-          <button class="b danger" data-job="phase4-run">Phase 4 - writes into the photos</button></div>
-        <div class="row"><button class="b" data-job="phase4-geotest">GeoCLIP test</button><span class="hi" title="Runs GeoCLIP on about 200 scans whose place is known from a keyword, caption, album or folder name, and on about 200 camera photos with real GPS, and reports how often it is right within 25 km, 200 km and at country level for each confidence band (Reports tab). Changes nothing. Decides whether Settings > Phase 4 > Also guess places for scans should be on. Needs the imagepipe-ml image with GeoCLIP.">?</span></div>
-      </div>
-      <div class="card">
-        <h2>Notifications</h2>
-        <div class="row"><button class="b" data-job="notify-test">Send test notification</button></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <h2 id="jobtitle">No job running</h2>
+  <!-- RUNNING JOB (Run and Tools tabs) -->
+  <div class="card" id="jobbox">
+    <div id="job-idle" class="muted">No job running.</div>
+    <div id="job-live" hidden>
+      <div class="row" style="justify-content:space-between;margin-top:0">
+        <div class="row" style="margin:0"><span class="pill" id="job-state">Running</span><b id="job-title"></b>
+          <span class="muted" style="font-size:12px" id="job-cmd"></span></div>
         <span><button class="b" id="pause" disabled>Pause</button>
         <button class="b danger" id="stop" disabled>Stop</button></span>
       </div>
-      <div class="scroll" id="progress-wrap" hidden><table id="progress-table"><thead><tr>
-        <th>Phase</th><th>Done / total</th><th>%</th><th>Rate</th><th>Data</th><th>Elapsed</th><th>ETA</th><th>Detail</th>
-      </tr></thead><tbody id="progress-rows"></tbody></table></div>
-      <pre id="log"></pre>
+      <div class="bar"><div id="job-bar"></div></div>
+      <div class="row" style="gap:6px 20px;font-size:13px" id="job-nums"></div>
+    </div>
+    <pre id="log" class="log-small"></pre>
+    <div class="muted" style="font-size:12px;margin-top:4px">Whole-job lines hidden here. Bigger log: <a href="#" data-goto-tab="reports">Logs tab</a></div>
+  </div>
+
+  <!-- RUN -->
+  <section class="tab on" id="tab-run">
+    <div class="steps">
+      <div class="card step">
+        <div class="stepno">STEP 1</div>
+        <h2>Triage <span class="hi" title="Sorts every file in the triage sources by what it really is. Scan reads the sources (read-only). The dry run is the plan: it decides where every file goes and how it is named, moving nothing (check it on the Plan review tab). The real run (apply) moves the planned files, extracting archives and deleting each one only after its contents are checked.">?</span></h2>
+        <p class="sub">Sorts every file by what it really is.</p>
+        <div class="big" data-big="triage"></div><p class="ready" data-ready="triage"></p>
+        <div class="row"><label class="stack">Source<select id="t-source"></select></label>
+          <label class="stack">Scan reads<select id="t-reread">
+            <option value="">new and changed files</option>
+            <option value="problems">also problem files</option>
+            <option value="ext">also these file types:</option>
+            <option value="all">everything again</option>
+          </select></label><input id="t-reread-ext" placeholder="e.g. eml" style="width:110px" hidden>
+          <label class="stack">Limit<input type="number" id="t-limit" min="1" placeholder="all" style="width:90px"></label></div>
+        <div class="row"><button class="b" data-job="triage-scan">Scan sources (read-only)</button></div>
+        <div class="row muted" id="planned"></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-plan" data-real="triage-apply"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 2</div>
+        <h2>Fingerprinting <span class="hi" title="Takes one batch at a time into processing: gives every photo its pipeline ID (written into the file, which is renamed to its ID), works out its fingerprint, and sets exact and pixel-identical copies aside in excluded/ (details on a copy are merged into the kept photo; disagreeing dates or places go to the Conflicts tab). Photos that don't open go to excluded/10-corrupt. Find photos looks for new photos and makes batches; it moves nothing.">?</span></h2>
+        <p class="sub" id="p2-state">Gives every photo an ID and a fingerprint, and sets exact copies aside.</p>
+        <div class="big" data-big="phase2"></div><p class="ready" data-ready="phase2"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p2-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p2-count" placeholder="1" title="a number, or all" style="width:70px;min-width:70px"></label></div>
+        <div class="row"><button class="b" data-job="phase2-find">Find photos, make batches</button></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase2-dry" data-real="phase2-run"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 3</div>
+        <h2>Cleanup <span class="hi" title="For batches Fingerprinting has finished: sets aside screenshots, memes and documents, finds near-copies (similar photos and crops - the better copy is kept, the other merged into it and set aside) and makes working copies of RAW files. Unsure calls wait on the Review tab. Needs imagepipe-ml (Settings > External tools). The dry run lists every decision on the Review tab, marked automatic or review, and moves nothing.">?</span></h2>
+        <p class="sub">Sets aside screenshots, memes, near-copies and RAW originals.</p>
+        <div class="big" data-big="phase3"></div><p class="ready" data-ready="phase3"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p3-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p3-count" placeholder="1" style="width:70px;min-width:70px"></label></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase3-dry" data-real="phase3-run"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 4</div>
+        <h2>Enrich <span class="hi" title="For batches Cleanup has finished: dates come from the best source (set by hand, camera, Google Takeout, XMP sidecar, file name, then folder/album/caption as a guess) - never the file's modified time; wrong and future dates are removed. Photos without GPS get the place of same-camera photos taken just before and after; anything less certain, and place guesses, go to the Conflicts tab. The dry run writes nothing (report on the Logs tab).">?</span></h2>
+        <p class="sub">Adds the right date and place to each photo.</p>
+        <div class="big" data-big="phase4"></div><p class="ready" data-ready="phase4"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p4-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p4-count" placeholder="1" style="width:70px;min-width:70px"></label></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase4-dry" data-real="phase4-run" data-real-label="Writes into photos"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12px">One-off and fix-up jobs for each step are on the <a href="#" data-goto-tab="tools">Tools tab</a>.</p>
+  </section>
+
+  <!-- TOOLS -->
+  <section class="tab" id="tab-tools">
+    <p class="muted">One job at a time: while a job runs, every Run button waits. Tools with a dry run start with it ticked.</p>
+    <div class="card">
+      <h2>Inventory and import</h2><p class="sub">Not part of the everyday run.</p>
+      <div class="tool">
+        <div class="what"><b>Catalogue (inventory)</b>
+          <div class="sub">Makes a list of every file in a folder: what kind of file it really is, how big it is, and for photos when and with what camera they were taken. It only looks. Nothing is moved or changed.</div>
+          <div class="when">When: you have a new drive or folder and want to see what is on it before sorting it. Settings, Sources, Inventory this source brings you here.</div></div>
+        <div class="do"><label class="stack">Source<select id="c-source"></select></label>
+          <label class="inline"><input type="checkbox" id="c-retry"> re-read files that failed</label>
+          <button class="b" data-job="catalogue">Run inventory</button>
+          <button class="b" data-job="report">Rebuild reports</button>
+          <button class="b" data-job="export-csv">Export CSV</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>PhotoPrism export</b>
+          <div class="sub">Takes a copy of every photo already in PhotoPrism, together with the albums, people's names, favourites and captions you added there, so those photos get cleaned up too. PhotoPrism itself is not changed. Fingerprinting takes these photos first.</div>
+          <div class="when">When: once, or after you have changed photos in PhotoPrism.</div></div>
+        <div class="do"><label class="stack">Limit<input type="number" id="pp-limit" min="1" placeholder="all" style="width:80px"></label>
+          <label class="inline"><input type="checkbox" class="dry" checked data-dry="ppexport-dry" data-real="ppexport" data-real-label="Copies files"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
     </div>
     <div class="card">
-      <h2>Recent jobs</h2>
-      <table><thead><tr><th>Started</th><th>Job</th><th>Command</th><th>Result</th><th>Finished</th></tr></thead>
-        <tbody id="history"></tbody></table>
+      <h2>Step 1 · Triage tools</h2><p class="sub">For files Triage has sorted.</p>
+      <div class="tool">
+        <div class="what"><b>Duplicates</b>
+          <div class="sub">Finds files that are exactly the same, keeps the copy in the most sensible folder, and puts the other copies aside in sorted/excluded/triage-duplicate. Nothing is deleted.</div>
+          <div class="when">When: after a Triage dry run, before the real run.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-dedupe-dry" data-real="triage-dedupe"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Check PDFs</b>
+          <div class="sub">Looks inside each PDF. Ordinary documents stay where they are. PDFs that are really scanned photos go to ScanSplitter to be cut into separate photos. Any it cannot decide on are put aside in sorted/quarantine/pdf-uncertain for you to look at.</div>
+          <div class="when">When: Triage has sorted new PDFs.</div></div>
+        <div class="do"><label class="stack">Limit<input type="number" id="pdf-limit" min="1" placeholder="all" style="width:80px"></label>
+          <button class="b" data-job="triage-check-pdfs">Check PDFs</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Redo a ScanSplitter project</b>
+          <div class="sub">If you went back into ScanSplitter and changed pages you had already approved, this makes the photos again from your new version and puts the old ones aside in sorted/excluded/pdf-reprocessed.</div>
+          <div class="when">When: after you change and approve pages a second time.</div></div>
+        <div class="do"><select id="pdf-project" style="min-width:240px"><option value="">(load projects)</option></select>
+          <button class="b" id="pdf-projects-load">Load projects</button>
+          <label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-reprocess-dry" data-real="triage-reprocess"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Export list of files</b>
+          <div class="sub">A spreadsheet (CSV) of every file Triage knows about and where it went. It appears on the Logs tab.</div>
+          <div class="when">When: any time.</div></div>
+        <div class="do"><button class="b" data-job="triage-export-csv">Export</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 2 · Fingerprinting tools</h2><p class="sub">For photos that have been fingerprinted.</p>
+      <div class="tool">
+        <div class="what"><b>Ready check</b>
+          <div class="sub">Checks each photo in a batch can be opened, is the right way up and has its ID, and lists anything that would stop it going into the library. It only checks.</div>
+          <div class="when">When: any time.</div></div>
+        <div class="do"><label class="stack">Batch<input type="text" id="rc-batch" placeholder="all" style="width:120px;min-width:120px"></label>
+          <button class="b" data-job="phase2-ready-check">Check</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 3 · Cleanup tools</h2><p class="sub">For album pages and photo PDFs cut up by ScanSplitter.</p>
+      <div class="tool">
+        <div class="what"><b>Fetch split photos</b>
+          <div class="sub">Brings in the photos ScanSplitter cut out of album pages and PDFs, once you have approved them in ScanSplitter, with the page's albums, caption, date, place and named faces. Fingerprinting also does this at the start of every run.</div>
+          <div class="when">When: after you approve pages in ScanSplitter.</div></div>
+        <div class="do"><button class="b danger" data-job="album-fetch">Fetch</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Resize boxes to the current setting</b>
+          <div class="sub">Makes the boxes the AI drew around each photo on an album page match Settings, Phase 3, Shrink Ollama's photo boxes, so the cut photos don't include bits of the page or border. Always worked out from the AI's original box, so you can change the setting up or down and run it again. Pages you have already approved, and boxes you moved or resized by hand, are left alone.</div>
+          <div class="when">When: after changing the box setting, before you approve pages in ScanSplitter.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="ss-fix-boxes-dry" data-real="ss-fix-boxes" data-real-label="Changes boxes"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>ScanSplitter clean-up</b>
+          <div class="sub">Removes finished projects from ScanSplitter so its list stays short. Your photos and ImagePipe's records are kept. Projects deleted in ScanSplitter before they were finished send their pages back to the Review tab.</div>
+          <div class="when">When: after the photos have been fetched and the wait time in Settings has passed. It also runs by itself after fetching when Delete finished ImagePipe projects is ticked.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="ss-cleanup-dry" data-real="ss-cleanup" data-real-label="Deletes projects"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 4 · Enrich tools</h2><p class="sub">For dates and places.</p>
+      <div class="tool">
+        <div class="what"><b>Location guessing test</b>
+          <div class="sub">Shows how good the place guessing is: it guesses places for photos that already have GPS (and scans whose place is known) and compares each guess with the real place. Nothing is changed; the report is on the Logs tab.</div>
+          <div class="when">When: any time, for example after changing the location settings.</div></div>
+        <div class="do"><button class="b" data-job="phase4-geotest">Run test</button></div>
+      </div>
     </div>
   </section>
 
@@ -407,6 +455,17 @@
   <!-- REPORTS -->
   <section class="tab" id="tab-reports">
     <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><div class="row" style="margin:0"><h2>Live log</h2>
+        <span class="muted" id="biglog-job"></span></div>
+        <label class="inline"><input type="checkbox" id="hide-whole"> Hide whole-job lines</label></div>
+      <pre id="log-big"></pre>
+    </div>
+    <div class="card">
+      <h2>Recent jobs</h2>
+      <table><thead><tr><th>Started</th><th>Job</th><th>Command</th><th>Result</th><th>Finished</th></tr></thead>
+        <tbody id="history"></tbody></table>
+    </div>
+    <div class="card">
       <div class="row"><h2>Reports and logs</h2><button class="b" id="r-refresh">Refresh</button>
         <button class="b" id="r-delete-all">Delete all logs</button><span class="msg" id="r-msg"></span></div>
       <div class="scroll" style="max-height:300px"><table><thead><tr><th>File</th><th>Folder</th><th>Size</th><th>Changed</th><th></th></tr></thead>
@@ -418,6 +477,15 @@
 
   <!-- SETTINGS -->
   <section class="tab" id="tab-settings">
+    <div class="card">
+      <h2>Sources</h2><p class="sub">The folders ImagePipe reads (edit them in the form below). Sources are only ever read, never changed.
+        Inventory this source opens the Tools tab with it chosen; you start the run there.</p>
+      <table><thead><tr><th>Name</th><th></th></tr></thead><tbody id="src-rows"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Notifications</h2><p class="sub">Sent through Apprise when jobs finish, stop or fail (set up in the form below, under Notify).</p>
+      <div class="row"><button class="b" data-job="notify-test">Send test notification</button></div>
+    </div>
     <div class="card">
       <div class="row" style="justify-content:space-between">
         <div><h2>Settings</h2><p class="sub" id="s-path"></p></div>
@@ -453,10 +521,15 @@ async function api(path, body) {
 function showMsg(el, text, good) { el.textContent = text; el.className = "msg on " + (good ? "good" : "err"); }
 
 // ---------- tabs
+function showJobBox() { const t = $("#nav button.on")?.dataset.tab; $("#jobbox").hidden = !["run", "tools"].includes(t); }
+function gotoTab(name) { $(`#nav button[data-tab="${name}"]`)?.click(); }
+document.addEventListener("click", e => { const a = e.target.closest("[data-goto-tab]");
+  if (a) { e.preventDefault(); gotoTab(a.dataset.gotoTab); } });
 $$("#nav button").forEach(b => b.onclick = async () => {
   await saveChoices("reviews"); await saveChoices("conflicts");
   $$("#nav button").forEach(x => x.classList.toggle("on", x === b));
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  showJobBox();
   ({status: loadStatus, plan: () => loadPlan(0), actions: () => loadActions(0), conflicts: () => loadConflicts(0), review: () => loadReviews(0),
     files: loadFileDests,
     reports: loadReports, settings: loadSettings, run: loadReady})[b.dataset.tab]?.();
@@ -475,20 +548,36 @@ async function loadMeta() {
     if (names.includes(cur)) sel.value = cur; };
   fill($("#t-source"), META.triage_sources, "all triage sources");
   fill($("#c-source"), META.sources, null);
-  $("#p2-state").textContent = META.phase2_enabled ? "Switched on. One batch per run: stage 1 (into processing/<batch>), stage 2 (IDs), stage 4 (exact duplicates)."
+  $("#src-rows").innerHTML = META.sources.map(n => `<tr><td><b>${esc(n)}</b></td><td style="text-align:right">
+    <button class="b" data-inventory="${esc(n)}">Inventory this source</button></td></tr>`).join("")
+    || `<tr><td colspan="2" class="muted">No sources yet - add one in the form below.</td></tr>`;
+  $$("[data-inventory]").forEach(b => b.onclick = () => { gotoTab("tools"); $("#c-source").value = b.dataset.inventory;
+    $("#c-source").scrollIntoView({block: "center"}); });
+  $("#p2-state").textContent = META.phase2_enabled ? "Gives every photo an ID and a fingerprint, and sets exact copies aside."
     : "Switched off (Settings > Phase 2). It stays off until the PhotoPrism export exists.";
   $("#conf-count").hidden = !META.conflicts_pending; $("#conf-count").textContent = META.conflicts_pending || "";
   $("#planned").textContent = META.planned ? `Planned and waiting: ${META.planned.files.toLocaleString()} files (${fmtBytes(META.planned.bytes)})` : "";
 }
 
 // ---------- jobs
-let lineCount = 0, lastJobId = null;
-$$("[data-job]").forEach(b => b.onclick = async () => {
-  const kind = b.dataset.job, options = {};
+let lineCount = 0, lastJobId = null, RUNNING = null;
+// one Run button with a Dry run tick box (#144): the label says what the click will do
+function runLabel(box) { return box.checked ? "Dry run" : (box.dataset.realLabel || "Moves files"); }
+$$("input.dry").forEach(box => {
+  const btn = box.closest(".runrow, .do").querySelector("[data-run]");
+  const sync = () => { btn.textContent = runLabel(box); btn.classList.toggle("real", !box.checked); };
+  box.onchange = sync; sync();
+  btn.onclick = () => startJob(box.checked ? box.dataset.dry : box.dataset.real);
+});
+$$("[data-job]").forEach(b => b.onclick = () => startJob(b.dataset.job));
+async function startJob(kind) {
+  const options = {};
   if (kind.startsWith("triage-scan")) { options.source = $("#t-source").value; options.reread = $("#t-reread").value; options.reread_ext = $("#t-reread-ext").value; }
   if (["catalogue", "report", "export-csv"].includes(kind)) options.source = $("#c-source").value;
   if (kind === "catalogue") options.retry_errors = $("#c-retry").checked;
-  if (kind.startsWith("phase2")) options.batch = $("#p2-batch").value;
+  if (kind === "phase2-find" || kind === "phase2-run" || kind === "phase2-dry") options.batch = $("#p2-batch").value.trim();
+  if (kind === "phase2-dry") options.count = $("#p2-count").value.trim();
+  if (kind === "phase2-ready-check") options.batch = $("#rc-batch").value.trim();
   if (kind.startsWith("phase3")) { options.batch = $("#p3-batch").value.trim(); options.count = $("#p3-count").value.trim(); }
   if (kind === "phase4-dry" || kind === "phase4-run") { options.batch = $("#p4-batch").value.trim(); options.count = $("#p4-count").value.trim(); }
   if (kind === "phase4-run" && !confirm("Run phase 4 (writes into the photos)?\n\nDates and locations are WRITTEN into the photos: dates from the best source, wrong and future dates removed, GPS from same-camera photos before and after. Disagreements and place guesses go to the Conflicts tab.")) return;
@@ -514,11 +603,8 @@ $$("[data-job]").forEach(b => b.onclick = async () => {
       "?\n\nIt MOVES that batch's photos from sorted/ into imagepipe/processing/, writes the ID into each kept file " +
       "(a checked copy is swapped in; RAW files get a sidecar), and moves exact duplicates and photos that don't decode " +
       "to sorted/excluded/.")) return;
-  if (kind === "phase2-tidy-names" && !confirm("Tidy excluded names?\n\nExcluded files named <ID>_<ID>.<ext> are RENAMED " +
-      "to <ID>.<ext> in the same folder; the manifest and excluded.csv are updated. Run the dry run first.")) return;
-  if (kind === "phase2-recheck" && !confirm("Recheck pixel duplicates?\n\nCopies of animated or multi-page files that " +
-      "differ from their keeper on any frame are MOVED from sorted/excluded/02-pixel-dup back to where they came from, " +
-      "to be picked up by the next Run batch. Run the dry run first to see the list.")) return;
+  if (kind === "ss-fix-boxes" && !confirm("Resize boxes?\n\nImagePipe's boxes on pages NOT approved yet are resized in ScanSplitter to the current setting. Boxes you moved or resized by hand are left alone. Run the dry run first.")) return;
+  if (kind === "ss-cleanup" && !confirm("Delete finished ImagePipe projects from ScanSplitter?\n\nOnly finished projects go; your photos and ImagePipe's records stay. Run the dry run first.")) return;
   if (kind === "triage-apply") {
     await loadMeta();
     options.limit = $("#t-limit").value;
@@ -526,9 +612,9 @@ $$("[data-job]").forEach(b => b.onclick = async () => {
     const what = options.limit ? `up to ${options.limit} of ${n.toLocaleString()} planned files` : `all ${n.toLocaleString()} planned files`;
     if (!confirm(`Apply will MOVE ${what} out of the triage sources (and extract archives, deleting each one only after its contents are checked).\n\nHave you reviewed the plan? Continue?`)) return;
   }
-  try { await api("/api/job/start", {kind, options}); lineCount = 0; $("#log").textContent = ""; poll(); }
+  try { await api("/api/job/start", {kind, options}); lineCount = 0; LINES = []; poll(); }
   catch (e) { alert(e.message); }
-});
+}
 $("#stop").onclick = async () => { if (confirm("Stop the running job? It stops cleanly and keeps everything done so far.")) await api("/api/job/stop", {}); };
 $("#pause").onclick = async () => {
   try { await api($("#pause").dataset.paused === "1" ? "/api/job/resume" : "/api/job/pause", {}); }
@@ -536,13 +622,24 @@ $("#pause").onclick = async () => {
   poll();
 };
 
-let readyFor = null;
+let readyFor = null, LINES = [];
+const WHOLE = /^\[Whole job\]/;
+function drawLogs() {
+  const put = (el, lines) => { const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    el.textContent = lines.join("\n"); if (atEnd) el.scrollTop = el.scrollHeight; };
+  const noWhole = LINES.filter(l => !WHOLE.test(l));
+  put($("#log"), noWhole);
+  put($("#log-big"), $("#hide-whole").checked ? noWhole : LINES);
+}
+$("#hide-whole").onchange = drawLogs;
 async function poll() {
   let s;
   try { s = await api("/api/job?since=" + lineCount); } catch { return; }
   const j = s.job, running = j && ["running", "paused", "stopping"].includes(j.status);
+  RUNNING = running ? j : null;
   if (j && !running && j.id !== readyFor) { readyFor = j.id; loadReady(); }
-  $$("[data-job]").forEach(b => b.disabled = running);
+  $$("[data-job], [data-run]").forEach(b => b.disabled = running);
+  $$(".step .foot").forEach(p => p.textContent = running ? `Waiting: ${j.label} is running. One job at a time.` : "");
   $("#stop").disabled = !running || j.status === "stopping";
   const paused = j && j.status === "paused";
   $("#pause").disabled = !j || !["running", "paused"].includes(j.status);
@@ -550,19 +647,23 @@ async function poll() {
   $("#pause").dataset.paused = paused ? "1" : "0";
   const chip = $("#jobchip");
   chip.textContent = running ? `${paused ? "paused" : "running"}: ${j.label}` : "idle"; chip.className = running ? "running" : "";
+  $("#job-live").hidden = !running; $("#job-idle").hidden = running;
   if (j) {
-    if (j.id !== lastJobId) { lastJobId = j.id; lineCount = 0; $("#log").textContent = ""; return poll(); }
-    $("#jobtitle").innerHTML = `${esc(j.label)} <span class="pill">${esc(j.status)}</span> <span class="muted" style="font-weight:400;font-size:12px">imagepipe ${esc(j.argv.join(" "))}</span>`;
+    if (j.id !== lastJobId) { lastJobId = j.id; lineCount = 0; LINES = []; return poll(); }
+    $("#job-idle").textContent = `No job running. Last: ${j.label}, ${j.status}.`;
+    $("#job-title").textContent = j.label; $("#job-cmd").textContent = "imagepipe " + j.argv.join(" ");
+    $("#job-state").textContent = paused ? "Paused" : j.status === "stopping" ? "Stopping" : "Running";
+    $("#biglog-job").textContent = `${j.label} - ${j.status}`;
     const rows = running ? (j.progress_rows || []) : [];
-    $("#progress-wrap").hidden = !rows.length;
-    $("#progress-rows").innerHTML = rows.map(r => `<tr><td>${esc(r.phase)}</td><td>${esc(r.done)}</td>
-      <td>${esc(r.pct)}</td><td>${esc(r.rate)}</td><td>${esc(r.data)}</td><td>${esc(r.elapsed)}</td>
-      <td>${esc(r.eta)}</td><td class="path">${esc(r.detail)}</td></tr>`).join("");
-    if (j.lines.length) {
-      const log = $("#log"), atEnd = log.scrollTop + log.clientHeight >= log.scrollHeight - 30;
-      log.textContent += (log.textContent ? "\n" : "") + j.lines.join("\n");
-      if (atEnd) log.scrollTop = log.scrollHeight;
-    }
+    const r = rows.find(x => x.phase === "Whole job") || rows[rows.length - 1];
+    const cur = rows.filter(x => x.phase !== "Whole job").pop();
+    $("#job-bar").style.width = r && r.pct ? r.pct.replace(/[^0-9.]/g, "") + "%" : "0";
+    $("#job-nums").innerHTML = r ? [`<b>${esc(r.done)}</b>${r.pct ? ` (${esc(r.pct)})` : ""}`, esc(r.rate), r.data ? esc(r.data) : "",
+      `elapsed ${esc(r.elapsed)}`, r.eta ? `<b>ETA ${esc(r.eta)}</b>` : "",
+      cur && cur !== r ? `<span class="muted">now: ${esc(cur.phase)} ${esc(cur.done)} ${esc(cur.detail || "")}</span>`
+        : (r.detail ? `<span class="muted">now: ${esc(r.detail)}</span>` : "")].filter(Boolean).map(x => `<span>${x}</span>`).join("")
+      : `<span class="muted">Starting...</span>`;
+    if (j.lines.length) { LINES = LINES.concat(j.lines).slice(-5000); drawLogs(); }
     lineCount = j.line_count;
     if (!running && j.status !== "running") loadMeta();
   }
@@ -760,7 +861,8 @@ async function processBatch(scope, prefix, kind, field) {
 }
 // what each Run tab step has waiting (#139)
 async function loadReady() {
-  try { const r = await api("/api/ready"); $$("[data-ready]").forEach(p => p.textContent = r[p.dataset.ready] || ""); }
+  try { const r = await api("/api/ready"); $$("[data-ready]").forEach(p => p.textContent = r[p.dataset.ready] || "");
+    $$("[data-big]").forEach(d => { const n = (r.n || {})[d.dataset.big]; d.textContent = n === undefined ? "" : n.toLocaleString(); }); }
   catch (e) { /* the counts are a convenience - never stop the page */ }
 }
 loadReady();

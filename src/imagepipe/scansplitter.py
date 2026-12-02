@@ -195,11 +195,23 @@ def px_per_mm(scan: dict, dpi: float | None = None, src_width: float | None = No
     return min(w, h) / A4_SHORT_MM if w and h else 0.0
 
 
-def boxes_from(norm: list[list[float]], scan: dict, template: dict | None = None, margin: float = 0.0) -> list[dict]:
+def box_id(n, mm: float | None = None, box: dict | None = None) -> str:
+    """Id of a box ImagePipe sends: 'ipc<n>', and from 0.11.0 also the shrink applied and the box as sent
+    ('ipc<n>.m<mm>.<x>.<y>.<w>.<h>'), so a later resize knows its original size and can tell a box moved or
+    resized by hand in ScanSplitter (#142)."""
+    if mm is None or box is None:
+        return f"ipc{n}"
+    return (f"ipc{n}.m{mm:g}." + ".".join(str(int(round(float(box.get(k) or 0))))
+                                       for k in ("x", "y", "width", "height")))
+
+
+def boxes_from(norm: list[list[float]], scan: dict, template: dict | None = None, margin: float = 0.0,
+               mm: float | None = None) -> list[dict]:
     """ScanSplitter boxes (in the scan's pixels) from 0-1000 boxes. ScanSplitter places a box by its CENTRE
     (x, y = centre_x, centre_y; #127). Each box is made `margin` px smaller on every side (Ollama boxes tend to take
-    in the white border; never below half size). Keys a box ScanSplitter made has beyond the position (angle and the
-    like) are copied from `template` with their neutral values. Ids 'ipc<n>' mark centre-placed boxes."""
+    in the white border; never below half size); `mm` is that margin in millimetres, kept in the box's id (#142).
+    Keys a box ScanSplitter made has beyond the position (angle and the like) are copied from `template` with their
+    neutral values."""
     w, h = float(scan.get("width") or 0), float(scan.get("height") or 0)
     extra = {}
     for k, v in (template or {}).items():
@@ -209,24 +221,61 @@ def boxes_from(norm: list[list[float]], scan: dict, template: dict | None = None
     out = []
     for n, (x1, y1, x2, y2) in enumerate(norm, 1):
         bw, bh = shrink((x2 - x1) / 1000 * w, (y2 - y1) / 1000 * h, margin)
-        out.append({**extra, "id": f"ipc{n}", "x": round((x1 + x2) / 2000 * w, 2), "y": round((y1 + y2) / 2000 * h, 2),
-                    "width": round(bw, 2), "height": round(bh, 2)})
+        b = {**extra, "x": round((x1 + x2) / 2000 * w, 2), "y": round((y1 + y2) / 2000 * h, 2),
+             "width": round(bw, 2), "height": round(bh, 2)}
+        out.append({**b, "id": box_id(n, mm, b)})
     return out
 
 
 OLD_IP_BOX = re.compile(r"^ip\d+$")
 
 
-def fix_old_box(box: dict, margin: float = 0.0) -> dict | None:
+def fix_old_box(box: dict, margin: float = 0.0, mm: float | None = None) -> dict | None:
     """A box ImagePipe 0.9.7-0.9.10 sent (id 'ip<n>', x/y meant as its top-left but read by ScanSplitter as its
-    centre): moved by half its size so it sits on the photo, made `margin` px smaller on every side, and given an
-    'ipc' id so it is never moved twice. Other boxes: None (left alone)."""
+    centre): moved by half its size so it sits on the photo, made `margin` px (`mm` millimetres) smaller on every
+    side, and given an 'ipc' id so it is never moved twice. Other boxes: None (left alone)."""
     if not OLD_IP_BOX.match(str(box.get("id", ""))):
         return None
     bw, bh = float(box.get("width") or 0), float(box.get("height") or 0)
     nw, nh = shrink(bw, bh, margin)
-    return {**box, "id": "ipc" + str(box["id"])[2:], "x": round(float(box.get("x") or 0) + bw / 2, 2),
-            "y": round(float(box.get("y") or 0) + bh / 2, 2), "width": round(nw, 2), "height": round(nh, 2)}
+    b = {**box, "x": round(float(box.get("x") or 0) + bw / 2, 2), "y": round(float(box.get("y") or 0) + bh / 2, 2),
+         "width": round(nw, 2), "height": round(nh, 2)}
+    return {**b, "id": box_id(str(box["id"])[2:], mm, b)}
+
+
+IPC_BOX = re.compile(r"^ipc(\d+)(?:\.m([\d.]+)\.(-?\d+)\.(-?\d+)\.(\d+)\.(\d+))?$")
+DEFAULT_OLD_MM = 3.0  # boxes made before 0.11.0 were all shrunk by the default 3 mm (never changed)
+
+
+def unshrink(size: float, margin: float) -> float:
+    """The size a box had before shrink() made it `margin` px smaller on every side (never below half)."""
+    return size + 2 * margin if size >= 2 * margin else 2 * size
+
+
+def resize_box(box: dict, ppm: float, mm: float) -> tuple[dict | None, str]:
+    """A box ImagePipe made, resized so it is `mm` millimetres smaller than Ollama's original box on every side
+    (#142), always worked out from the original size. (None, why) when it is left alone: not ImagePipe's box,
+    moved or resized by hand in ScanSplitter, or already at that setting."""
+    m = IPC_BOX.match(str(box.get("id", "")))
+    if not m:
+        return None, "not made by ImagePipe"
+    x, y = float(box.get("x") or 0), float(box.get("y") or 0)
+    w, h = float(box.get("width") or 0), float(box.get("height") or 0)
+    if m.group(2) is not None:
+        sent = [float(v) for v in m.group(3, 4, 5, 6)]
+        if any(abs(a - b) > 1.5 for a, b in zip((x, y, w, h), sent)):
+            return None, "moved or resized by hand in ScanSplitter"
+        old_mm = float(m.group(2))
+    else:
+        old_mm = DEFAULT_OLD_MM
+    if abs(old_mm - mm) < 1e-9:
+        return None, "already at the setting"
+    ow, oh = unshrink(w, old_mm * ppm), unshrink(h, old_mm * ppm)
+    nw, nh = shrink(ow, oh, mm * ppm)
+    b = {**box, "width": round(nw, 2), "height": round(nh, 2)}
+    note = f"{old_mm:g} mm -> {mm:g} mm" + ("" if m.group(2) is not None else
+                                            " (made before 0.11.0: whether it was adjusted by hand can't be told)")
+    return {**b, "id": box_id(m.group(1), mm, b)}, note
 
 
 def box_rect(box: dict) -> tuple[float, float, float, float]:
