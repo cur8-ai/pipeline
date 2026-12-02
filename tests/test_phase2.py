@@ -567,3 +567,28 @@ def test_phase2_dry_run_changes_nothing(tmp_path, monkeypatch):
     m.close()
     rows = list(csv.DictReader(open(res["report"], encoding="utf-8")))
     assert len(rows) == 5 and all(r["batch"] == "2020-01" for r in rows)
+
+
+@needs_exiftool
+def test_status_report(tmp_path, monkeypatch):
+    """#141: the status shows every step with where files ended up, services and space; a saved report remembers
+    the counts so the next one shows what changed since."""
+    from imagepipe import status as stx
+
+    cfg, stack = make_cfg(tmp_path, monkeypatch)
+    images = stack / "sorted" / "images" / "holiday"
+    images.mkdir(parents=True)
+    (images / "a.jpg").write_bytes(jpeg())
+    (images / "a copy.jpg").write_bytes(jpeg())
+    run_phase2(cfg)
+    st = stx.build(cfg, health=False)
+    fp = next(s for s in st["steps"] if s["name"] == "Step 2 Fingerprinting")
+    assert fp["processed"] == 2 and fp["ended"]["excluded/01-exact-dup"] == 1 and fp["ended_since"] == {}
+    assert [s["name"] for s in st["steps"] if not s["built"]] == ["Phase 5", "Phase 6"]
+    assert any(v["name"] == "exiftool" for v in st["services"]) and st["space"]
+    r = stx.save(cfg)
+    assert Path(r["markdown"]).read_text().startswith("# ImagePipe status") and Path(r["csv"]).is_file()
+    (images / "b.jpg").write_bytes(jpeg(color=(1, 99, 1), date="2020:02:02 03:04:05"))
+    run_phase2(cfg)
+    fp = next(s for s in stx.build(cfg, health=False)["steps"] if s["name"] == "Step 2 Fingerprinting")
+    assert fp["ended_since"]["passed to Cleanup"] == 1 and fp["ended_since"]["excluded/01-exact-dup"] == 0

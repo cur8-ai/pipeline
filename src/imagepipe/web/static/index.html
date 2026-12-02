@@ -58,6 +58,12 @@
   .tool .what { flex:1 1 420px; min-width:0; } .tool .what .sub { margin:2px 0 0; }
   .tool .when { font-size:12px; color:var(--accent); margin-top:3px; }
   .tool .do { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; }
+  .journey { display:flex; flex-wrap:wrap; gap:8px; } .jbox { flex:1 1 150px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:var(--bg); font-size:12px; }
+  .linkbtn { background:none; border:0; padding:0; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; text-align:left; }
+  tr.sel td { background:rgba(47,91,211,.08); }
+  .sub-card h3 { font-size:14px; margin:14px 0 6px; } .sub-card table { margin-bottom:6px; }
+  .spread { display:flex; height:12px; border-radius:3px; overflow:hidden; background:var(--bg); }
+  .sw { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:middle; }
   table { width:100%; border-collapse:collapse; font-size:12.5px; }
   th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
   th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
@@ -314,8 +320,33 @@
 
   <!-- STATUS -->
   <section class="tab" id="tab-status">
-    <div class="card"><div class="row"><h2>Status</h2><button class="b" id="status-refresh">Refresh</button></div>
-      <pre id="status-text" class="muted">Loading...</pre></div>
+    <div class="row" style="justify-content:space-between;margin-top:0">
+      <div><h2 style="margin:0;font-size:20px">Status</h2><div class="muted" id="st-when">Loading...</div></div>
+      <div class="row" style="margin:0"><button class="b" id="status-refresh">Refresh</button>
+        <button class="b" id="status-save">Save report (Markdown + CSV)</button></div>
+    </div>
+    <div class="msg" id="st-msg"></div>
+    <div class="card"><h2>The whole journey</h2><div class="journey" id="st-journey"></div></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><h2>Steps</h2>
+        <span class="muted" style="font-size:12px">Ended up: total / since the last report. Click a step for where its files ended up.</span></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Step</th><th>Processed</th><th>Ready</th><th>In progress</th>
+        <th>Waiting on you</th><th>Errors</th><th>Last run</th><th>Time left</th></tr></thead><tbody id="st-steps"></tbody></table></div>
+      <div class="sub-card" id="st-detail"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><h2>Services</h2>
+        <span class="muted" style="font-size:12px" id="st-legend"></span></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Service</th><th>State</th><th>Used for</th><th>Processed OK</th>
+        <th>Errors</th><th>Top error</th><th style="min-width:180px">Confidence spread</th><th>Average</th><th>You agreed</th></tr></thead>
+        <tbody id="st-services"></tbody></table></div>
+      <p class="muted" style="font-size:12px">You agreed = of the answers that went to the Review or Conflicts tab, how many you accepted as suggested.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>File types</h2><table><thead><tr><th>Category</th><th>Files</th><th>Size</th><th>Picked up by</th></tr></thead>
+        <tbody id="st-types"></tbody></table></div>
+      <div class="card"><h2>Space</h2><div id="st-space"></div></div>
+    </div>
   </section>
 
   <!-- PLAN -->
@@ -677,9 +708,59 @@ async function poll() {
 }
 setInterval(poll, 1000);
 
-// ---------- status
-async function loadStatus() { $("#status-text").textContent = "Loading..."; $("#status-text").textContent = (await api("/api/status")).text; }
+// ---------- status (#141)
+let STATUS = null, ST_OPEN = null;
+const BAND_COL = ["#e8a0a0", "#f0b070", "#6f9be8", "#2f5bd3"];
+const fmtSecs = s => !s ? "" : s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}m` : `${Math.floor(s / 60)}m ${String(Math.floor(s % 60)).padStart(2, "0")}s`;
+const kv = o => Object.entries(o || {}).map(([k, v]) => `${esc(k)} ${Number(v).toLocaleString()}`).join("<br>") || "-";
+const num = v => v === null || v === undefined ? "-" : Number(v).toLocaleString();
+async function loadStatus() {
+  $("#st-when").textContent = "Loading...";
+  try { STATUS = await api("/api/status"); } catch (e) { $("#st-when").textContent = e.message; return; }
+  const st = STATUS;
+  $("#st-when").textContent = `Updated ${st.at} (Australia/Brisbane) - last report saved ${st.last_report || "never"}`;
+  $("#st-journey").innerHTML = st.journey.map(([a, b, c]) => `<div class="jbox"><div class="muted">${esc(a)}</div><div class="big">${num(b)}</div><div class="muted">${esc(c)}</div></div>`).join("");
+  $("#st-steps").innerHTML = st.steps.map((s, i) => !s.built ? `<tr class="muted"><td><b>${esc(s.name)}</b><div>${esc(s.sub)}</div></td><td colspan="7">not built yet</td></tr>` :
+    `<tr${ST_OPEN === i ? ' class="sel"' : ""}><td><button class="linkbtn" data-step="${i}">${esc(s.name)}</button><div class="muted">${esc(s.sub)}</div></td>
+      <td>${num(s.processed)}</td><td>${num(s.ready)}</td><td>${kv(s.in_progress)}</td>
+      <td>${Object.keys(s.waiting || {}).length ? kv(s.waiting) : "-"}</td><td>${num(s.errors)}</td>
+      <td>${s.last_run ? esc((s.last_run.finished || s.last_run.started || "").slice(0, 16)) + "<br><span class=muted>" + esc(s.last_run.status) + " " + fmtSecs(s.last_run.seconds) + "</span>" : "-"}</td>
+      <td>${s.time_left ? "about " + fmtSecs(s.time_left) : "-"}</td></tr>`).join("");
+  $$("[data-step]").forEach(b => b.onclick = () => { ST_OPEN = Number(b.dataset.step); drawStepDetail(); loadStatusRows(); });
+  drawStepDetail();
+  $("#st-legend").innerHTML = "Confidence: " + ["under 60%", "60-80%", "80-90%", "90%+"].map((t, i) => `<span class="sw" style="background:${BAND_COL[i]}"></span>${t}`).join(" ");
+  $("#st-services").innerHTML = st.services.map(v => {
+    const tot = (v.spread || []).reduce((a, b) => a + b, 0);
+    const bar = v.spread && tot ? `<div class="spread">${v.spread.map((n, i) => n ? `<div title="${n.toLocaleString()}" style="width:${100 * n / tot}%;background:${BAND_COL[i]}"></div>` : "").join("")}</div>
+      <div class="muted" style="font-size:11px">${v.spread.map(n => n.toLocaleString()).join(" / ")}</div>` : `<span class="muted">${esc(v.note || "-")}</span>`;
+    const ag = v.agreed ? `${Math.round(100 * v.agreed[0] / v.agreed[1])}%<div class="muted" style="font-size:11px">${v.agreed[0]} of ${v.agreed[1]}</div>` : "-";
+    return `<tr><td><b>${esc(v.name)}</b></td><td>${esc(v.state || "-")}</td><td>${esc(v.use)}</td>
+      <td>${num(v.ok)}${v.ok_since !== null && v.ok_since !== undefined ? `<div class="muted" style="font-size:11px">+${num(v.ok_since)} since report</div>` : ""}</td>
+      <td>${num(v.errors)}</td><td style="font-size:12px">${esc(v.top_error || "-")}</td><td>${bar}</td><td>${v.average ?? "-"}</td><td>${ag}</td></tr>`; }).join("");
+  $("#st-types").innerHTML = st.other_types.map(o => `<tr><td>${esc(o.category)}</td><td>${num(o.files)}</td><td>${fmtBytes(o.bytes)}</td><td>${esc(o.picked_up_by)}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Nothing sorted yet.</td></tr>`;
+  $("#st-space").innerHTML = st.space.map(p => { const used = 100 * (p.total - p.free) / p.total;
+    return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between;margin:0"><b>${esc(p.place)}</b>
+      <span>${fmtBytes(p.free)} free of ${fmtBytes(p.total)}</span></div><div class="bar"><div style="width:${used}%;${used > 85 ? "background:var(--warn)" : ""}"></div></div>
+      <div class="muted path">${esc(p.path)}</div></div>`; }).join("");
+}
+function loadStatusRows() { $$("#st-steps tr").forEach(r => r.classList.toggle("sel", !!r.querySelector(`[data-step="${ST_OPEN}"]`))); }
+function drawStepDetail() {
+  const s = STATUS && ST_OPEN !== null ? STATUS.steps[ST_OPEN] : null, el = $("#st-detail");
+  if (!s) { el.innerHTML = ""; return; }
+  const ended = Object.entries(s.ended || {});
+  el.innerHTML = `<h3>${esc(s.name)}: where files ended up</h3><div class="grid">
+    <table><thead><tr><th>Ended up</th><th>Total</th><th>Since last report</th></tr></thead><tbody>${ended.map(([k, v]) =>
+      `<tr><td>${esc(k)}</td><td>${num(v)}</td><td>${s.ended_since && k in s.ended_since ? num(s.ended_since[k]) : "-"}</td></tr>`).join("")
+      || `<tr><td colspan="3" class="muted">Nothing yet.</td></tr>`}</tbody></table>
+    <table><thead><tr><th>Top error reasons</th><th>Files</th></tr></thead><tbody>${(s.error_reasons || []).map(([w, n]) =>
+      `<tr><td>${esc(w)}</td><td>${num(n)}</td></tr>`).join("") || `<tr><td colspan="2" class="muted">No errors.</td></tr>`}</tbody></table></div>`;
+}
 $("#status-refresh").onclick = loadStatus;
+$("#status-save").onclick = async () => {
+  try { const r = await api("/api/status/save", {}); showMsg($("#st-msg"), `Report saved: ${r.markdown} (and the CSV beside it) - on the Logs tab.`, true); loadStatus(); }
+  catch (e) { showMsg($("#st-msg"), e.message, false); }
+};
 
 // ---------- plan
 let pOff = 0; const PAGE = 200;

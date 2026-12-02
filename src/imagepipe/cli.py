@@ -84,24 +84,15 @@ def cmd_export_csv(cfg, args) -> int:
 
 
 def cmd_status(cfg, args) -> int:
-    from imagepipe.manifest import Manifest
+    from imagepipe import status as stx
 
-    m = Manifest(cfg.manifest, cfg.tz)
-    print(f"ImagePipe {__version__}")
-    print(f"Config:   {cfg.path}")
-    print(f"Manifest: {cfg.manifest}")
-    for s in cfg.sources:
-        row = m.db.execute(
-            "SELECT COUNT(*), COALESCE(SUM(size), 0), SUM(status = 'missing') FROM files WHERE source=?", (s.name,)
-        ).fetchone()
-        print(f"Source '{s.name}': {s.display_path('')} - {row[0]:,} files ({fmt_bytes(row[1])}), "
-              f"{row[2] or 0:,} missing")
-    print("Recent runs:")
-    for r in m.db.execute("SELECT id, mode, source, started_at, finished_at, status FROM runs ORDER BY id DESC LIMIT 5"):
-        print(f"  #{r['id']} {r['mode']} {r['source']} {r['started_at']} -> {r['finished_at'] or '...'} [{r['status']}]")
-    m.close()
+    if getattr(args, "save", False):
+        r = stx.save(cfg)
+        print(stx.to_markdown(r["status"]))
+        print(f"Report saved: {r['markdown']} and {r['csv']}", file=sys.stderr)
+        return 0
+    print(stx.to_markdown(stx.build(cfg)))
     return 0
-
 
 def cmd_notify_test(cfg, args) -> int:
     if not cfg.notify.enabled:
@@ -638,7 +629,8 @@ def build_parser() -> argparse.ArgumentParser:
     e.add_argument("--output", help="output file (default: in reports_dir)")
     e.set_defaults(func=cmd_export_csv)
 
-    s = sub.add_parser("status", help="show config, manifest totals and recent runs")
+    s = sub.add_parser("status", help="every step, the services and free space - the same as the Status tab (#141)")
+    s.add_argument("--save", action="store_true", help="also save it as a report (Markdown + CSV) under reports/status")
     s.set_defaults(func=cmd_status)
 
     n = sub.add_parser("notify-test", help="send a test notification through Apprise")

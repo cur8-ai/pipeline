@@ -601,17 +601,6 @@ class App:
         except Exception:  # noqa: BLE001
             return None
 
-    def status_text(self) -> str:
-        parts = []
-        for argv in (["status"], ["triage", "status"], ["phase2", "status"]):
-            try:
-                res = subprocess.run([sys.executable, "-m", "imagepipe", "-c", str(self.config_path), *argv],
-                                     capture_output=True, text=True, timeout=120)
-                parts.append((res.stdout + res.stderr).strip())
-            except subprocess.TimeoutExpired:
-                parts.append(f"({' '.join(argv)} took too long)")
-        return "\n\n".join(p for p in parts if p)
-
     def pipeline_files(self, q: str, offset: int = 0, limit: int = 50) -> dict:
         """Files inside ImagePipe's flow (#136) - by pipeline ID, current or first name, or part of a path. Read-only:
         where each is now, its stage, what it waits on."""
@@ -923,7 +912,9 @@ def make_handler(app: App):
                 elif url.path == "/api/ready":
                     self._json(app.ready())
                 elif url.path == "/api/status":
-                    self._json({"text": app.status_text()})
+                    from imagepipe import status as stx
+
+                    self._json(stx.build(app.cfg()))
                 elif url.path == "/api/plan":
                     self._json(app.plan_rows(q))
                 elif url.path == "/api/actions":
@@ -1027,6 +1018,11 @@ def make_handler(app: App):
                         raise RuntimeError("A job is running. Wait for it to finish (or stop it) before moving files.")
                     self._json(manual.move_files(app.cfg(), [int(i) for i in body.get("ids") or []],
                                                  str(body.get("dest") or "")))
+                elif url.path == "/api/status/save":
+                    from imagepipe import status as stx
+
+                    r = stx.save(app.cfg())
+                    self._json({"markdown": r["markdown"], "csv": r["csv"]})
                 elif url.path == "/api/decisions/save":
                     from imagepipe.phase3.decisions import save
 
