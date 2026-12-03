@@ -1425,7 +1425,7 @@ function inputFor(f, val, path) {
     case "bool": return `<input type="checkbox" id="${id}" data-path="${esc(path.join("."))}" data-type="bool" ${v ? "checked" : ""}>`;
     case "int": return `<input type="number" id="${id}" data-path="${esc(path.join("."))}" data-type="int" value="${esc(v ?? "")}" style="width:140px">`;
     case "float": return `<input type="number" step="any" id="${id}" data-path="${esc(path.join("."))}" data-type="float" value="${esc(v ?? "")}" style="width:140px">`;
-    case "choice": return `<select data-path="${esc(path.join("."))}" data-type="choice">${f.choices.map(c => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+    case "choice": return `<select data-path="${esc(path.join("."))}" data-type="choice">${f.choices.map(c => `<option value="${esc(c)}" ${c === (v ?? "") ? "selected" : ""}>${esc((f.labels || {})[c] ?? c)}</option>`).join("")}</select>`;
     case "multi": return f.choices.map(c => `<label class="inline"><input type="checkbox" data-path="${esc(path.join("."))}" data-type="multi" value="${esc(c)}" ${(v || []).includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("");
     case "secret": return `<input type="password" autocomplete="new-password" data-path="${esc(path.join("."))}" data-type="secret" value="${esc(v ?? "")}">`;
     case "list": return `<textarea rows="3" data-path="${esc(path.join("."))}" data-type="list" placeholder="one per line">${esc((v || []).join("\n"))}</textarea>`;

@@ -7,7 +7,8 @@
 * It learns as you go: a place card you accept becomes a known example (that photo's fingerprint + the place); a
   place you reject is remembered as wrong for look-alike scenes and isn't suggested for them again.
 * GeoCLIP limited to your places (second opinion): GeoCLIP may only answer with the places of your own GPS photos
-  plus NZ/AU towns - it still judges from the picture.
+  plus the towns of the primary and secondary countries (NZ/AU when none is set, #5) - it still judges from the
+  picture.
 
 Confidence for your own photos = how many of the 10 closest look-alikes agree on the place (within 25 km), lowered
 when even the closest one isn't very alike.
@@ -139,6 +140,7 @@ class OwnPhotos:
 
 
 def towns(countries=("NZ", "AU")) -> list[list[float]]:
+    countries = tuple(c for c in countries if c) or ("NZ", "AU")
     """GeoNames towns in these countries (from reverse_geocoder's offline data)."""
     import reverse_geocoder
 

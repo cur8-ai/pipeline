@@ -209,3 +209,81 @@ def test_own_photos_learn_from_choices(tmp_path):
                "'Taupo NZ', 0)")                                            # you said: not Taupo, for this scene
     assert OwnPhotos(db).guess(v(1, 0.02, 0)) is None
     assert OwnPhotos(db).guess(v(0, 1, 0))["lat"] == pytest.approx(-27.47)  # other scenes still guessed
+
+
+def test_default_country_settings_and_prompt():
+    from imagepipe.config import ConfigError
+    from imagepipe.phase4 import countries as ctry
+    from imagepipe.phase4.config import parse_phase4
+
+    c = parse_phase4({"primary_country": "new zealand", "secondary_country": "au"})
+    assert (c.primary_country, c.secondary_country, c.out_of_country_confidence) == ("NZ", "AU", 80.0)
+    assert parse_phase4({}).primary_country == ""                         # off unless set
+    with pytest.raises(ConfigError):
+        parse_phase4({"primary_country": "Atlantis"})
+    with pytest.raises(ConfigError):
+        parse_phase4({"secondary_country": "AU"})                          # needs a primary country
+    assert ctry.centre("NZ") == (-41.0, 174.0) and ctry.name_of("NZ") == "New Zealand"
+    assert ctry.code_of("Aotearoa") == "NZ"
+    p = lc.place_prompt("New Zealand", "Australia")
+    assert "assume New Zealand" in p and "consider Australia next" in p
+    assert lc.place_prompt() == lc.PLACE_PROMPT
+
+
+@needs_exiftool
+def test_default_country_bars_and_fills_gaps(tmp_path, monkeypatch):
+    """#5: with a primary country, a guess outside it needs out_of_country_confidence; a photo nothing places gets the
+    country as a keyword plus a pin at its centre, tagged location/assumed, and no card."""
+    from imagepipe.phase3.run import p3_schema
+    from imagepipe.phase4.config import Phase4Config
+    from imagepipe.phase4.run import Phase4, run_phase4
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    cfg.phase4 = Phase4Config(geoclip=False, primary_country="NZ", secondary_country="AU")
+    try:
+        img = stack / "sorted" / "images" / "Trip"
+        save(picture(1), img / "a.jpg", date="2015:06:14 09:00:00")
+        save(picture(4), img / "d.jpg", date="2015:06:14 20:00:00")      # looks like a (in Australia): a guess
+        save(picture(6), img / "f.jpg", date="2015:06:15 20:00:00")      # nothing to go on: assumed NZ
+        exif_set(img / "a.jpg", "-GPSLatitude=27.47", "-GPSLatitudeRef=S", "-GPSLongitude=153.02",
+                 "-GPSLongitudeRef=E")
+        run_phase2(cfg)
+        m = Manifest(cfg.manifest, cfg.tz)
+        p3_schema(m.db)
+        for b in [r[0] for r in m.db.execute("SELECT DISTINCT batch FROM files WHERE status='processed'")]:
+            m.db.execute("INSERT INTO p3_batches (name, status) VALUES (?, 'done')", (b,))
+        import numpy as np
+        vec = np.ones(8, dtype=np.float16).tobytes()
+        for r in m.db.execute("SELECT id, rel_path FROM files").fetchall():
+            if r[1].endswith(("a.jpg", "d.jpg")):
+                m.db.execute("INSERT INTO p3_files (file_id, emb) VALUES (?, ?)", (r[0], vec))
+        m.db.commit()
+        m.close()
+        p = Phase4(cfg, dry_run=True)
+        try:
+            assert p.sure_enough({"country": "NZ", "confidence": 61}) and not p.sure_enough({"country": "AU",
+                                                                                              "confidence": 79})
+            assert p.sure_enough({"country": "AU", "confidence": 80}) and not p.sure_enough({"confidence": 70})
+        finally:
+            p.close()
+        dry = run_phase4(cfg, dry_run=True, count=None)
+        assert dry["stats"].get("would-location-assumed") == 1
+        res = run_phase4(cfg, count=None)
+        assert res["stats"].get("location-assumed") == 1 and res["stats"].get("place-to-review") == 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        rows = {Path(r["rel_path"]).name: r for r in m.db.execute("SELECT * FROM files")}
+        cards = m.db.execute("SELECT f.rel_path FROM conflicts c JOIN files f ON f.id=c.file_id").fetchall()
+        m.close()
+        assert [Path(c[0]).name for c in cards] == ["d.jpg"]                # the AU guess was 100 % sure: a card
+        assert rows["f.jpg"]["gps_lat"] is None                              # never used as a neighbour or example
+        from imagepipe.phase2.meta import Tools, read_meta
+
+        tools = Tools()
+        try:
+            md = read_meta(tools.r, rows["f.jpg"]["current_path"])
+        finally:
+            tools.close()
+        assert md["gps"] == pytest.approx((-41.0, 174.0), abs=1e-4)
+        assert "Places/New Zealand" in md["keywords"] and "location/assumed" in md["keywords"]
+    finally:
+        fake.close()

@@ -18,6 +18,9 @@ class Phase4Config:
     scan_dates_from: int = 1995       # a scanner date from this year on is the scan date; earlier: set on purpose
     own_photos: bool = True           # guess places from your own look-alike photos with GPS (#137)
     use_ollama: bool = True           # Ollama as a tie-breaker when GeoCLIP is unsure (landmarks, signs)
+    primary_country: str = ""         # ISO code, e.g. NZ: where most photos are; the start point to disprove (#5)
+    secondary_country: str = ""       # ... the next hint when it isn't the primary country
+    out_of_country_confidence: float = 80.0  # % - a guess outside the primary country needs this much
 
 
 def parse_phase4(data) -> Phase4Config:
@@ -46,6 +49,9 @@ def parse_phase4(data) -> Phase4Config:
             scan_dates_from=int(data.get("scan_dates_from", d.scan_dates_from)),
             own_photos=flag("own_photos"),
             use_ollama=flag("use_ollama"),
+            primary_country=str(data.get("primary_country") or "").strip(),
+            secondary_country=str(data.get("secondary_country") or "").strip(),
+            out_of_country_confidence=float(data.get("out_of_country_confidence", d.out_of_country_confidence)),
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"phase4: {exc}") from exc
@@ -53,6 +59,21 @@ def parse_phase4(data) -> Phase4Config:
         raise ConfigError("phase4: neighbour_hours must be 0-48 and neighbour_km 0-500")
     if not 0 <= cfg.guess_confidence <= 100:
         raise ConfigError("phase4: guess_confidence must be 0-100")
+    from imagepipe.phase4.countries import code_of
+
+    for k in ("primary_country", "secondary_country"):
+        v = getattr(cfg, k)
+        if v:
+            code = code_of(v)
+            if code is None:
+                raise ConfigError(f"phase4: {k} '{v}' isn't a country (use its two-letter code, e.g. NZ)")
+            setattr(cfg, k, code)
+    if cfg.secondary_country and not cfg.primary_country:
+        raise ConfigError("phase4: secondary_country needs primary_country")
+    if cfg.secondary_country and cfg.secondary_country == cfg.primary_country:
+        cfg.secondary_country = ""
+    if not 0 <= cfg.out_of_country_confidence <= 100:
+        raise ConfigError("phase4: out_of_country_confidence must be 0-100")
     if not 1826 <= cfg.digital_since <= 2100:
         raise ConfigError("phase4: digital_since must be a year")
     return cfg

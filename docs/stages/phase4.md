@@ -48,7 +48,7 @@ Existing GPS is never overwritten.
     very alike. It can only suggest places you've been. **It learns:** a place you accept becomes an example; a
     place you reject (*leave it without a location*) isn't suggested again for look-alike scenes.
   - **GeoCLIP, limited to your places** (second opinion, **GeoCLIP second opinion**): GeoCLIP may only answer with
-    the places of your own photos plus NZ/AU towns.
+    the places of your own photos plus the towns of the primary and secondary countries (NZ/AU when none is set).
   - Both agree (within 25 km): one candidate, more confident. They disagree: the card shows both.
   - **Ollama** is asked when neither reaches the threshold (landmarks, signs).
 
@@ -58,6 +58,17 @@ Existing GPS is never overwritten.
   73 % in the right country even when 80-100 % sure, and wrong on Wairakei → Yellowstone.)
 - GeoCLIP isn't asked about photos the image model calls indoors or close-ups, nor - unless **Also guess places
   for scans and album photos** is ticked - about scans and album-split photos.
+- **Default country, 0.12.0 (#5):** set **Primary country** (and optionally **Secondary country**) in
+  Settings → Phase 4. Blank (the default) leaves all of this off.
+  1. Every place guess starts from the primary country. Ollama is told most photos were taken there and to assume
+     it unless it sees clear evidence of somewhere else; the secondary country is the next hint.
+  2. A guess that moves a photo **out of** the primary country (or whose country isn't known) needs
+     **Place guesses outside the primary country: from** (80 %); guesses inside it use the usual 60 %.
+  3. A photo still unplaced - nothing found, indoors / close-up, or a scan - gets the primary country as a keyword
+     (`Places/<country>`) plus a pin at the country's centre (approximate centre points, from the countryinfo data),
+     tagged `location/assumed`. **No Conflicts card**: filter on `location/assumed` to fix any later. The manifest
+     keeps no GPS for it, so an assumed pin is never used as a time neighbour or a look-alike example.
+  4. Existing GPS is never changed, and photos with a location card waiting are left to the card.
 
 GeoCLIP's confidence is the share of its top 50 guesses lying within 200 km of its best one: how sure it is of
 the area, not of the exact spot. It needs the cur8-ml image from 0.10.0 or later.
