@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cur8"
-version = "0.12.1"
+version = "0.12.2"
 description = "Cur8: a repeatable, never-delete curator for a whole file vault - photos first (dedupe, classify, date, place) into PhotoPrism/Immich, documents into Paperless."
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }

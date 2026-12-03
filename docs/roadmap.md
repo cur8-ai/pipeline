@@ -15,6 +15,9 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.12.2** - the Review cards list really is quick now: the hide-duplicates check was one query that re-read every
+waiting card for each duplicate card (13,000 cards: about a minute per call); it is now two plain reads (0.02 s).
+
 **0.12.1** - the Review cards list is quick again: the hide-duplicates check ran once per card, so 13,000
 waiting cards took many minutes and the sub-tab stayed empty; and pages no longer wait while a job is writing - the
 database setup that wrote on every page request now runs once per process.

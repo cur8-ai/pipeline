@@ -1368,8 +1368,10 @@ def test_review_list_is_quick_with_many_cards(tmp_path, monkeypatch):
             rows.append(("classify", i, None, "06-screenshot", "pending", "b1"))
         else:              # a duplicate waiting behind the not-a-photo card on photo i-1 (#129)
             rows.append(("duplicate", i - 1, n + i, "08-size-dup", "pending", "b1"))
-    m.db.executemany("INSERT INTO reviews (kind, file_id, other_id, proposal, status, batch) VALUES (?, ?, ?, ?, ?, ?)",
-                     rows)
+    blob = json.dumps({"why": "x" * 1500})   # real cards carry long details, and finished cards stay in the table
+    rows += [("duplicate", i, n + i, "08-size-dup", "accepted", "b0") for i in range(1, 4 * n)]
+    m.db.executemany("INSERT INTO reviews (kind, file_id, other_id, proposal, status, batch, detail) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)", [(*r, blob) for r in rows])
     m.db.commit()
     m.close()
     t = time.monotonic()
@@ -1378,7 +1380,7 @@ def test_review_list_is_quick_with_many_cards(tmp_path, monkeypatch):
     took = time.monotonic() - t
     assert page["total"] == 2 * n // 3 and len(page["items"]) == 25      # the waiting-behind ones are hidden
     assert st["total"] == page["total"]
-    assert took < 20, f"Review list took {took:.1f} s"
+    assert took < 10, f"Review list took {took:.1f} s"
 
 
 def test_pages_dont_wait_while_a_job_writes(tmp_path, monkeypatch):
