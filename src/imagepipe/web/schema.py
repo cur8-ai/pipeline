@@ -10,6 +10,7 @@ file), categories (name -> pipeline + extensions).
 
 from __future__ import annotations
 
+from imagepipe.phase4.countries import labels as country_labels
 from imagepipe.triage.config import EMBED_KINDS, FILESTACK_ENV, PIPELINES
 from imagepipe.triage.kinds import DEFAULT_CATEGORIES
 
@@ -195,10 +196,22 @@ PHASE4 = [
              "other; otherwise it goes to the Conflicts tab"},
     {"key": "guess_confidence", "type": "float", "label": "Place guesses: review from (%)", "default": 60.0,
      "help": "GeoCLIP / Ollama guesses this sure or more go to the Conflicts tab as a place keyword; below: ignored"},
+    {"key": "primary_country", "type": "choice", "label": "Primary country (where most photos were taken)",
+     "choices": ["", *country_labels()], "labels": {"": "(none - off)", **country_labels()}, "default": "",
+     "help": "Every place guess starts from this country and must be at least the out-of-country % to move a photo "
+             "out of it. A photo nothing can place (scans too) gets this country as a keyword and a pin at its centre, "
+             "tagged location/assumed - no Conflicts card"},
+    {"key": "secondary_country", "type": "choice", "label": "Secondary country (the next hint)",
+     "choices": ["", *country_labels()], "labels": {"": "(none)", **country_labels()}, "default": "",
+     "help": "Ollama is told to consider this country next when a photo isn't from the primary country"},
+    {"key": "out_of_country_confidence", "type": "float", "label": "Place guesses outside the primary country: from (%)",
+     "default": 80.0, "help": "A guess that moves a photo out of the primary country needs this much; guesses inside "
+                              "it use the review-from % above"},
     {"key": "own_photos", "type": "bool", "label": "Guess places from your own look-alike photos", "default": True,
      "help": "The most similar photos you have with a place suggest it; places you accept or reject teach it"},
     {"key": "geoclip", "type": "bool", "label": "GeoCLIP second opinion (limited to your places)", "default": True,
-     "help": "GeoCLIP may only answer with the places of your own photos plus NZ/AU towns"},
+     "help": "GeoCLIP may only answer with the places of your own photos plus the towns of the primary and secondary "
+             "countries (NZ/AU when none is set)"},
     {"key": "geoclip_scans", "type": "bool", "label": "Also guess places for scans and album photos",
      "default": False, "help": "Off until the GeoCLIP test shows it works on old prints"},
     {"key": "use_ollama", "type": "bool", "label": "Ask Ollama when GeoCLIP is unsure", "default": True},

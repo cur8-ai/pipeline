@@ -33,6 +33,17 @@ PLACE_PROMPT = (
     "confidence 0.")
 
 
+def place_prompt(primary: str = "", secondary: str = "") -> str:
+    """The Ollama question; with a primary country it is the start point to disprove (#5)."""
+    if not primary:
+        return PLACE_PROMPT
+    hint = (f" Most of these photographs were taken in {primary}: assume {primary} unless you see clear evidence of "
+            f"somewhere else, and say how sure you are that it is NOT {primary} through the confidence.")
+    if secondary:
+        hint += f" If it is not {primary}, consider {secondary} next."
+    return PLACE_PROMPT + hint
+
+
 def _fmt(d: datetime) -> str:
     return d.strftime("%Y:%m:%d %H:%M:%S")
 
@@ -91,12 +102,12 @@ def place_candidate(key: str, source: str, place: str, confidence: float) -> dic
             "keywords": [f"Places/{place}", "location/possible", f"location/confidence-{conf}"]}
 
 
-def ask_ollama_place(url: str, model: str, im) -> dict:
+def ask_ollama_place(url: str, model: str, im, prompt: str = PLACE_PROMPT) -> dict:
     """{place, country, confidence, clue} from a vision model on Ollama (tie-breaker)."""
     from imagepipe.phase3.features import _post, jpeg_b64
 
     res = _post(f"{url.rstrip('/')}/api/generate", {
-        "model": model, "prompt": PLACE_PROMPT, "images": [jpeg_b64(im)], "stream": False, "format": "json",
+        "model": model, "prompt": prompt, "images": [jpeg_b64(im)], "stream": False, "format": "json",
         "options": {"temperature": 0}}, timeout=600)
     try:
         ans = json.loads(res.get("response") or "{}")
@@ -105,7 +116,7 @@ def ask_ollama_place(url: str, model: str, im) -> dict:
         ans, conf = {}, 0.0
     place = ", ".join(x for x in (str(ans.get("place") or "").strip(), str(ans.get("country") or "").strip()) if x)
     return {"place": re.sub(r"[|/]", "-", place)[:80], "confidence": max(0.0, min(100.0, conf)),
-            "clue": str(ans.get("clue") or "")[:200]}
+            "clue": str(ans.get("clue") or "")[:200], "country": str(ans.get("country") or "").strip()[:60]}
 
 
 def outdoor(logits: list[float]) -> bool:

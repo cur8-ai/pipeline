@@ -535,3 +535,56 @@ def test_relocate_data_rewrites_stored_paths(tmp_path):
     c = sqlite3.connect(db)
     p, j = c.execute("SELECT p, j FROM f").fetchone()
     assert p == "/mnt/x/cur8/reports/a.csv" and json.loads(j) == ["/mnt/x/cur8/t/1.jpg", "/other/imagepipe-ml/2.jpg"]
+
+
+def _page_fixture():
+    conflict = {"id": 7, "field": "date", "status": "pending", "file_id": 11, "pipeline_id": "IP0000000000000011",
+                "batch": "b1", "current_path": "/x/a.jpg", "choice": None, "notsame": True,
+                "notsame_copies": [11, 12], "notsame_ids": [12], "note": None, "similar": 3,
+                "candidates": [{"key": "exif", "source": "camera", "date": "2020:01:05 14:00:00", "file_id": 11},
+                               {"key": "takeout", "source": "takeout", "date": "2020:01:05 04:00:00", "file_id": 12}],
+                "recommended": {"date": "2020:01:05 14:00:00", "offset": "+10:00", "why": "camera date", "file_id": 11}}
+    done = dict(conflict, id=8, status="resolved", resolved_at="2026-12-03", chosen={"date": "2020:01:05 14:00:00"})
+    gps = {"id": 9, "field": "gps", "status": "pending", "file_id": 13, "candidates": [], "recommended": None,
+           "batch": "b1", "pipeline_id": "IP0000000000000013"}
+    file1 = {"id": 21, "pipeline_id": "IP1", "width": 800, "height": 600}
+    file2 = {"id": 22, "pipeline_id": "IP2", "width": 1600, "height": 1200}
+    reviews = [{"id": 31, "kind": "classify", "status": "pending", "proposal": "screenshot", "proposal_key": "06-screenshot",
+                "batch": "b1", "file": file1, "detail": {"class": "screenshot", "confidence": 70, "how": "image model"}},
+               {"id": 32, "kind": "duplicate", "status": "pending", "proposal": "keep image 2", "batch": "b1",
+                "file": file1, "other": file2, "detail": {"emb": 97, "hash": 95, "why_keep": "bigger"}},
+               {"id": 33, "kind": "small", "status": "done", "proposal": "set aside", "batch": "b1", "file": file1,
+                "detail": {"long_edge": 300}}]
+    return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 1}, "outdated": 0,
+                                       "rows": [conflict, done, gps]},
+                    "/api/reviews": {"total": 3, "outdated": 0, "items": reviews, "move_list": []},
+                    "/api/decisions/status": {"batches": [{"name": "b1", "decided": 0, "total": 3}], "decided": 0,
+                                              "total": 3, "undecided": 3, "clashes": []},
+                    "/api/job": {"job": None, "history": [], "lines": []},
+                    "/api/meta": {"version": "0", "sources": [], "triage_sources": []}},
+            "values": {"#cf-status": "pending", "#rv-which": "pending", "#cf-field": ""},
+            "call": ["loadConflicts", "loadReviews"], "report": ["#cf-list", "#rv-list"]}
+
+
+def test_page_script_draws_conflict_and_review_cards(tmp_path):
+    """The page's own script draws cards from sample answers without a JavaScript error (#4: a variable used
+    before it was declared left the Conflicts tab empty)."""
+    import os
+    import shutil as _sh
+    import subprocess
+
+    node = _sh.which("node")
+    if node is None:
+        if os.environ.get("CI"):
+            pytest.fail("node is needed in CI to check the web page's script")
+        pytest.skip("node not installed")
+    here = Path(__file__).parent
+    page = here.parent / "src" / "imagepipe" / "web" / "static" / "index.html"
+    fx = tmp_path / "answers.json"
+    fx.write_text(json.dumps(_page_fixture()))
+    p = subprocess.run([node, str(here / "page_harness.js"), str(page), str(fx)], capture_output=True, text=True,
+                       timeout=60)
+    assert p.returncode == 0, p.stderr
+    out = json.loads(p.stdout)
+    assert out["#cf-list"].count('class="conf') == 3 and "Not the same photo" in out["#cf-list"]
+    assert 'data-card="31"' in out["#rv-list"] and 'data-card="32"' in out["#rv-list"]

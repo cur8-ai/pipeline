@@ -15,6 +15,12 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.12.0** - the Conflicts tab draws its cards again, and a test runs the page's script so a page error fails the
+build (#4); one Review tab with Plan review, Conflicts and Review cards sub-tabs (#2); Sources and Notifications
+cards moved into their Settings sub-tabs (#3); Step 4 Enrich default country - primary and secondary country, the
+start point to disprove (80 % to move a photo out of it), unplaced photos get the country and a pin at its centre
+tagged `location/assumed` (#5).
+
 **0.11.0** - renamed **Cur8** (was ImagePipe; repo [cur8-ai/pipeline](https://github.com/cur8-ai/pipeline), images
 `ghcr.io/cur8-ai/cur8` and `ghcr.io/cur8-ai/cur8-ml`, command `cur8`, config `/config/cur8.yml`, `CUR8_FILESTACK`;
 the old names are still read) (#143). Run tab redesigned, new Tools tab, Reports renamed Logs (#144); Fingerprinting

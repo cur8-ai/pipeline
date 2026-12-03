@@ -11,7 +11,7 @@ to an `/excluded/<reason>/` folder and logged with its original path.
 
 ## Status
 
-Version 0.11.0: Triage, Fingerprinting, Cleanup and Enrich (phases 1-4) are built, with a web UI. Images:
+Version 0.12.0: Triage, Fingerprinting, Cleanup and Enrich (phases 1-4) are built, with a web UI. Images:
 `ghcr.io/cur8-ai/cur8` and `ghcr.io/cur8-ai/cur8-ml`. The library hand-off and later stages are being added in
 phases - see [docs/roadmap.md](docs/roadmap.md).
 

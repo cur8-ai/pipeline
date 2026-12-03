@@ -19,6 +19,7 @@ from pathlib import Path
 from imagepipe.phase2 import conflicts as cf
 from imagepipe.phase2 import meta
 from imagepipe.phase2.run import Phase2
+from imagepipe.phase4 import countries as ctry
 from imagepipe.phase4 import dates as dt
 from imagepipe.phase4 import locate as lc
 from imagepipe.phase4.config import Phase4Config
@@ -73,6 +74,8 @@ class Phase4(Phase2):
         self._geocoder = None
         self.own = None          # your own photos' look-alike index (#137)
         self.limited = False     # GeoCLIP limited to your places is ready
+        self.primary = self.p4.primary_country or ""      # the start point to disprove (#5)
+        self.secondary = self.p4.secondary_country or ""
 
     def bump(self, k: str, n: int = 1) -> None:
         self.stats[k] = self.stats.get(k, 0) + n
@@ -112,11 +115,12 @@ class Phase4(Phase2):
         if self.p4.own_photos and len(own):
             self.own = own
         if self.ml and self.geo_ok:
-            pts = own.points() + towns()
+            cc = (self.primary, self.secondary) if self.primary else ("NZ", "AU")
+            pts = own.points() + towns(cc)
             try:
                 n = self.ml.set_gallery("own", pts)
                 self.limited = n > 0
-                say(f"  GeoCLIP limited to {n:,} places (yours + NZ/AU towns)")
+                say(f"  GeoCLIP limited to {n:,} places (yours + {'/'.join(c for c in cc if c)} towns)")
             except ft.MLError as exc:
                 say(f"  GeoCLIP gallery not set ({exc}) - no GeoCLIP second opinion this run")
 
@@ -276,11 +280,9 @@ class Phase4(Phase2):
         from imagepipe.phase3 import features as ft
 
         if self._is_scan(f) and not self.p4.geoclip_scans:
-            self.bump(key + "no-location")
-            return ["scan - no place guess (Settings > Phase 4)"]
+            return self.assume(f, key, "scan - no place guess (Settings > Phase 4)")
         if not self.own and not self.limited and not self.ollama:
-            self.bump(key + "no-location")
-            return ["no location found"]
+            return self.assume(f, key, "no location found")
         im = b64 = None
         if self.ml or self.ollama:
             try:
@@ -293,8 +295,7 @@ class Phase4(Phase2):
         cands: list[dict] = []
         try:
             if self.ml and b64 and not lc.outdoor(self.ml.scores([b64], lc.SCENE_LABELS)[0]):
-                self.bump(key + "no-location")
-                return ["indoors / close-up - no place guess"]
+                return self.assume(f, key, "indoors / close-up - no place guess")
             own = geo = None
             if self.own:
                 emb = self.m.db.execute("SELECT emb FROM p3_files WHERE file_id=?", (f["id"],)).fetchone()
@@ -311,18 +312,23 @@ class Phase4(Phase2):
                                             own["confidence"]))
                 if geo and geo["confidence"] >= thr:
                     cands.append(self._cand("geoclip", "GeoCLIP, limited to your places", geo, geo["confidence"]))
+            cands = [c for c in cands if self.sure_enough(c)]
             if not cands and self.ollama and im is not None:
-                o = lc.ask_ollama_place(self.ollama[0], self.ollama[1], im)
+                o = lc.ask_ollama_place(self.ollama[0], self.ollama[1], im,
+                                        lc.place_prompt(ctry.name_of(self.primary), ctry.name_of(self.secondary)))
                 if o["place"] and o["confidence"] >= thr:
-                    cands.append(lc.place_candidate("ollama", f"Ollama ({o['clue'] or 'a clue in the picture'})",
-                                                    o["place"], o["confidence"]))
+                    c = lc.place_candidate("ollama", f"Ollama ({o['clue'] or 'a clue in the picture'})",
+                                           o["place"], o["confidence"])
+                    c["country"] = ctry.code_of(o.get("country")) or ""
+                    if self.sure_enough(c):
+                        cands.append(c)
         except ft.MLError as exc:
             self.bump("guess-errors")
             return [f"place guess failed: {exc}"[:200]]
         cands = [c for c in cands if c.get("place")]
         if not cands:
-            self.bump(key + "no-location")
-            return [f"no place guess at {thr:g} % or more"]
+            more = f" ({self.p4.out_of_country_confidence:g} % outside {self.primary})" if self.primary else ""
+            return self.assume(f, key, f"no place guess at {thr:g} % or more{more}")
         rec = max(cands, key=lambda c: c["confidence"])
         self.bump(key + "place-to-review")
         if not self.dry:
@@ -335,7 +341,36 @@ class Phase4(Phase2):
         place = self.geocoder().places([(g["lat"], g["lon"])])[0]
         c = lc.place_candidate(key, source, place, conf) if place else {"key": key}
         c.update(lat=round(g["lat"], 5), lon=round(g["lon"], 5))
+        cc = (place or "").rsplit(" ", 1)[-1]
+        c["country"] = cc if len(cc) == 2 and cc.isupper() else ""
         return c
+
+    def sure_enough(self, c: dict) -> bool:
+        """A guess outside the primary country needs out_of_country_confidence (80 %); inside it, guess_confidence.
+        A guess whose country isn't known counts as outside (#5)."""
+        if not self.primary:
+            return c.get("confidence", 0) >= self.p4.guess_confidence
+        bar = self.p4.guess_confidence if c.get("country") == self.primary else self.p4.out_of_country_confidence
+        return c.get("confidence", 0) >= bar
+
+    def assume(self, f, key: str, why: str) -> list[str]:
+        """Nothing placed the photo: with a primary country set, write it as a keyword plus a pin at the country's
+        centre, tagged location/assumed - no Conflicts card (#5). The manifest keeps no GPS for it, so it is never
+        used as a time neighbour or a look-alike example."""
+        if not self.primary:
+            self.bump(key + "no-location")
+            return [why]
+        name = ctry.name_of(self.primary)
+        lat, lon = ctry.centre(self.primary)
+        self.bump(key + "location-assumed")
+        if not self.dry:
+            raw = meta.is_raw(f["current_path"])
+            tags = {**meta.gps_tags(lat, lon, raw), **_keyword_tags([f"Places/{name}", "location/assumed"], raw)}
+            ok, msg = meta.safe_write(self.tools, Path(f["current_path"]), tags, ident=f["pipeline_id"])
+            if not ok:
+                self.bump("write-failed")
+                return [why, f"couldn't write: {msg}"]
+        return [why, f"assumed {name} (pin at its centre, location/assumed)"]
 
     def _is_scan(self, f) -> bool:
         from imagepipe.phase3.features import is_scanner
