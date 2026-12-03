@@ -167,6 +167,33 @@ def ensure_choice_columns(db) -> None:
                 db.execute(f"ALTER TABLE {t} ADD COLUMN {col} TEXT")
 
 
+_SET_UP: set[tuple] = set()
+
+
+def _set_up_key(db, name: str):
+    row = db.execute("PRAGMA database_list").fetchone()
+    path = row[2] if row else ""
+    if not path:
+        return None
+    try:
+        return (path, os.stat(path).st_ino, name)
+    except OSError:
+        return None
+
+
+def is_set_up(db, name: str) -> bool:
+    """True when this process has already set up `name` (tables, columns) in this database file, so that setup -
+    which writes, and so would wait while a job is writing - can be skipped: pages then only read (0.12.1)."""
+    key = _set_up_key(db, name)
+    return key is not None and key in _SET_UP
+
+
+def mark_set_up(db, name: str) -> None:
+    key = _set_up_key(db, name)
+    if key is not None:
+        _SET_UP.add(key)
+
+
 CATALOGUE_COLUMNS = (
     "top_folder", "size", "mtime", "ext", "kind", "mime", "ext_mismatch", "sha256",
     "width", "height", "has_exif", "camera_make", "camera_model", "date_taken",
@@ -192,6 +219,12 @@ class Manifest:
 
     # -- setup -----------------------------------------------------------
     def _init_schema(self) -> None:
+        if is_set_up(self.db, "manifest"):
+            return
+        self._set_up_schema()
+        mark_set_up(self.db, "manifest")
+
+    def _set_up_schema(self) -> None:
         self.db.executescript(SCHEMA)
         row = self.db.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         if row is not None and int(row[0]) > SCHEMA_VERSION:
@@ -209,7 +242,9 @@ class Manifest:
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_files_sha_written ON files (sha256_written)")
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_files_pid ON files (pipeline_id)")
         ensure_choice_columns(self.db)
-        self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        if row is None or int(row[0]) != SCHEMA_VERSION:
+            self.db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)",
+                            (str(SCHEMA_VERSION),))
         self.db.commit()
 
     def now(self) -> str:
