@@ -501,7 +501,7 @@ def test_ready_counts_and_pipeline_file_search(tmp_path, monkeypatch):
     m.close()
     res = app.pipeline_files(pid)
     assert res["total"] == 1 and res["rows"][0]["pipeline_id"] == pid and "phase 2" in res["rows"][0]["stage"]
-    assert app.pipeline_files("p1.jpg")["total"] == 1                       # by its first name / path
+    assert app.pipeline_files("x/p1.jpg")["total"] == 1   # by its first name / path ("p1.jpg" alone can match a random ID)
     assert app.pipeline_files("")["total"] == 0
 
 
