@@ -62,6 +62,8 @@ JOBS = {
     "process-reviews": "Review: process chosen cards",
     "process-conflicts": "Conflicts: process batch",
     "album-fetch": "Fetch split photos (album pages)",
+    "setaside-cards": "Review set-aside camera photos (makes Review cards)",
+    "ollama-recheck": "Re-check waiting Review cards with Ollama",
     "recheck-reviews-dry": "Review tab: re-check cards made under older rules (dry run)",
     "recheck-reviews": "Review tab: re-check cards made under older rules",
     "recheck-conflicts-dry": "Conflicts tab: re-check cards made under older rules (dry run)",
@@ -164,6 +166,17 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return argv
     if job == "album-fetch":
         return ["phase3", "fetch-albums"]
+    if job == "setaside-cards":
+        return ["phase3", "setaside-cards"]
+    if job == "ollama-recheck":
+        rtype = str(opts.get("rtype") or "").strip()
+        if rtype:
+            from imagepipe.phase3.run import REVIEW_TYPES
+
+            if rtype not in REVIEW_TYPES:
+                raise ValueError("Unknown Review type")
+            return ["phase3", "ollama-recheck", "--type", rtype]
+        return ["phase3", "ollama-recheck"]
     if job in ("recheck-reviews-dry", "recheck-reviews", "recheck-conflicts-dry", "recheck-conflicts"):
         return ["phase3", "recheck", "--scope", job.split("-")[1]] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-fix-boxes-dry", "ss-fix-boxes"):

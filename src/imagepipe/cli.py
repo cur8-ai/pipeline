@@ -468,6 +468,29 @@ def cmd_phase3_process(cfg, args) -> int:
     return 0 if res["status"] == "finished" else 130
 
 
+def cmd_phase3_setaside_cards(cfg, args) -> int:
+    from imagepipe.phase3.setaside import make_cards
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    make_cards(cfg)
+    return 0
+
+
+def cmd_phase3_ollama_recheck(cfg, args) -> int:
+    from imagepipe.phase3.ollamacheck import run_ollama_recheck
+
+    try:
+        res = run_ollama_recheck(cfg, args.type or "")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    notify.send(cfg.notify, "finished" if res["status"] == "finished" else "error", "Cur8 Ollama re-check",
+                f"{res['checked']:,} checked, {res['changed']:,} recommendation(s) changed",
+                "success" if res["status"] == "finished" else "warning")
+    return {"finished": 0, "interrupted": 130}.get(res["status"], 1)
+
+
 def cmd_phase4_run(cfg, args) -> int:
     from imagepipe.phase4.run import run_phase4
 
@@ -749,6 +772,13 @@ def build_parser() -> argparse.ArgumentParser:
     p3r.add_argument("--scope", choices=("reviews", "conflicts"), default="reviews")
     p3r.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     p3r.set_defaults(func=cmd_phase3_recheck)
+    p3sa = p3sub.add_parser("setaside-cards", help="a Review card for each camera photo in excluded/06-screenshot "
+                            "(nothing moves until you choose)")
+    p3sa.set_defaults(func=cmd_phase3_setaside_cards)
+    p3o = p3sub.add_parser("ollama-recheck", help="show every waiting Review card without a choice to Ollama again; "
+                           "only Cur8's recommendation can change (0.13.0)")
+    p3o.add_argument("--type", choices=tuple(REVIEW_TYPES), help="only this type of card (default: every type)")
+    p3o.set_defaults(func=cmd_phase3_ollama_recheck)
     p3s = p3sub.add_parser("status", help="batches done, reviews waiting")
     p3s.set_defaults(func=cmd_phase3_status)
 

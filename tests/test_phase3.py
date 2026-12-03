@@ -1455,3 +1455,85 @@ def _p3_rows(cfg):
         return m.db.execute("SELECT f.rel_path, p.cls_how FROM files f JOIN p3_files p ON p.file_id=f.id").fetchall()
     finally:
         m.close()
+
+
+@needs_exiftool
+def test_setaside_camera_photos_come_back_as_cards(tmp_path, monkeypatch):
+    """0.13.0 (I): camera photos in excluded/06-screenshot get a Review card; Bring it back returns the photo."""
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3.run import review_actor
+    from imagepipe.phase3.setaside import make_cards
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "sa"
+        save(picture(151), img / "canon.jpg", model="Canon EOS 5D")
+        save(picture(152), img / "scan.jpg", model="Epson Perfection V600")
+        save(picture(153), img / "nocam.jpg", model="")
+        run_phase2(cfg)
+        p = review_actor(cfg)
+        try:
+            for r in p.m.db.execute("SELECT * FROM files").fetchall():
+                p.exclude(r, "06-screenshot", "set aside by an older rule")
+            p.m.db.commit()
+        finally:
+            p.close()
+        assert make_cards(cfg)["cards"] == 1 and make_cards(cfg)["cards"] == 0     # the camera one, once
+        items = list_reviews(cfg, "pending", rtype="setaside")["items"]
+        assert len(items) == 1 and items[0]["kind"] == "setaside" and "Canon" in items[0]["detail"]["camera"]
+        decisions.save(cfg, "reviews", [{"id": items[0]["id"], "choice": "reject"}])
+        res = decisions.process(cfg, "reviews", rtype="setaside")
+        assert (res["done"], res["failed"]) == (1, 0)
+        m = Manifest(cfg.manifest, cfg.tz)
+        f = m.db.execute("SELECT * FROM files WHERE id=?", (items[0]["file"]["id"],)).fetchone()
+        m.close()
+        assert f["status"] == "processed" and "/processing/" in f["current_path"] and Path(f["current_path"]).is_file()
+    finally:
+        fake.close()
+
+
+@needs_exiftool
+def test_ollama_recheck_changes_recommendations_only(tmp_path, monkeypatch):
+    """0.13.0: the Ollama re-check changes Cur8's recommendation (never a choice), records every answer, and a
+    stopped run carries on where it left off."""
+    import csv as _csv
+
+    from imagepipe.phase3 import ollamacheck as oc
+    from imagepipe.phase3.run import p3_schema
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "photo", "confidence": "high", "why": "scenery"})
+    try:
+        img = stack / "sorted" / "images" / "oc"
+        for n in range(4):
+            save(picture(160 + n), img / f"p{n}.jpg")
+        run_phase2(cfg)
+        m = Manifest(cfg.manifest, cfg.tz)
+        p3_schema(m.db)
+        ids_ = [r[0] for r in m.db.execute("SELECT id FROM files ORDER BY id")]
+        ins = "INSERT INTO reviews (kind, file_id, other_id, proposal, detail, status, batch) VALUES (?, ?, ?, ?, '{}', 'pending', 'b')"
+        m.db.execute(ins, ("classify", ids_[0], None, "06-screenshot"))
+        m.db.execute(ins, ("duplicate", ids_[1], ids_[2], "08-size-dup"))
+        m.db.execute(ins, ("classify", ids_[3], None, "06-screenshot"))
+        m.db.execute("UPDATE reviews SET choice='reject' WHERE file_id=?", (ids_[3],))      # chosen: left alone
+        m.db.commit()
+        m.close()
+        monkeypatch.setattr(oc, "_ask", lambda url, model, prompt, im: {"same": "different", "keep": 2,
+                                                                          "confidence": "high", "why": "other day"})
+        res = oc.run_ollama_recheck(cfg)
+        assert (res["checked"], res["changed"]) == (2, 2)
+        cards = {i["kind"]: i for i in list_reviews(cfg, "pending")["items"] if not i["choice"]}
+        assert cards["classify"]["detail"]["recommend"] == "reject" and cards["classify"]["choice"] is None
+        assert cards["duplicate"]["detail"]["recommend"] == "reject"
+        assert cards["duplicate"]["detail"]["ollama_check"]["changed"] is True
+        rows = list(_csv.DictReader(open(res["report"], encoding="utf-8")))
+        assert {r["before"] for r in rows} == {"move:excluded/06-screenshot", "accept"} and all(r["changed"] == "yes" for r in rows)
+        # a stopped run carries on: only the card not yet checked is asked
+        m = Manifest(cfg.manifest, cfg.tz)
+        rid = m.db.execute("INSERT INTO ollama_check_runs (rtype, started_at) VALUES ('', 'x')").lastrowid
+        first = m.db.execute("SELECT id FROM reviews WHERE kind='classify' AND choice IS NULL").fetchone()[0]
+        m.db.execute("INSERT INTO ollama_checks (run_id, card_id) VALUES (?, ?)", (rid, first))
+        m.db.commit()
+        m.close()
+        assert oc.run_ollama_recheck(cfg)["checked"] == 1
+    finally:
+        fake.close()

@@ -118,6 +118,7 @@
   .conf .thumbs figure.moves img { opacity:.45; outline:3px dashed var(--warn); outline-offset:-1px; }
   .conf .thumbs figure.moves .tag { background:rgba(180,71,26,.12); color:var(--warn); }
   .conf .thumbs figure .rec { color:var(--accent); font-weight:600; }
+  .b.primary .pill { background:rgba(255,255,255,.25); color:#fff; }
   .subcard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:0 0 12px; }
   .subcard h3 { margin:0 0 4px; font-size:14px; }
   .conf .thumbs figure button.b { padding:2px 8px; font-size:12px; margin-top:4px; }
@@ -288,7 +289,23 @@
       </div>
     </div>
     <div class="card">
-      <h2>Step 3 · Cleanup tools</h2><p class="sub">For album pages and photo PDFs cut up by ScanSplitter.</p>
+      <h2>Step 3 · Cleanup tools</h2><p class="sub">For Review cards, and for album pages and photo PDFs cut up by ScanSplitter.</p>
+      <div class="tool">
+        <div class="what"><b>Re-check waiting Review cards with Ollama</b>
+          <div class="sub">Shows every waiting Review card that has no choice yet to Ollama again, from scratch, and lets its answer change Cur8's recommendation on the card - what Apply "recommended choice" gives it. It never makes a choice and never moves anything. Duplicates and crops are shown to Ollama side by side; a group as one numbered grid. A report on the Logs tab lists each card: the recommendation before, Ollama's answer and why, and the recommendation after. Stop it any time; running it again for the same type carries on where it left off. Roughly 3-5 seconds a card.</div>
+          <div class="when">When: any time - for example overnight before working through the Review cards.</div></div>
+        <div class="do"><label class="stack">Type<select id="or-type"><option value="">every type</option>
+            <option value="duplicate">Duplicates</option><option value="crop">Crops</option><option value="group">Groups</option>
+            <option value="screenshot">Screenshots</option><option value="meme">Memes/graphics</option><option value="document">Documents</option>
+            <option value="uncertain">Uncertain</option><option value="album">Album pages</option><option value="setaside">Set-aside camera photos</option></select></label>
+          <button class="b" data-job="ollama-recheck">Re-check</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Review set-aside camera photos</b>
+          <div class="sub">Before 0.13.0 the image model alone could set a picture aside in excluded/06-screenshot. This makes a Review card for each picture there that has a camera make or model (scanners don't count), under Review cards, Set-aside camera photos. Nothing moves until you choose: Bring it back returns it to the photos; Leave it set aside keeps it where it is. Running it again makes no second card.</div>
+          <div class="when">When: once, after updating to 0.13.0.</div></div>
+        <div class="do"><button class="b" data-job="setaside-cards">Make cards</button></div>
+      </div>
       <div class="tool">
         <div class="what"><b>Fetch split photos</b>
           <div class="sub">Brings in the photos ScanSplitter cut out of album pages and PDFs, once you have approved them in ScanSplitter, with the page's albums, caption, date, place and named faces. Fingerprinting also does this at the start of every run.</div>
@@ -626,6 +643,7 @@ async function startJob(kind) {
   if (kind === "phase2-find" || kind === "phase2-run" || kind === "phase2-dry") options.batch = $("#p2-batch").value.trim();
   if (kind === "phase2-dry") options.count = $("#p2-count").value.trim();
   if (kind === "phase2-ready-check") options.batch = $("#rc-batch").value.trim();
+  if (kind === "ollama-recheck") options.rtype = $("#or-type").value;
   if (kind.startsWith("phase3")) { options.batch = $("#p3-batch").value.trim(); options.count = $("#p3-count").value.trim(); }
   if (kind === "phase4-dry" || kind === "phase4-run") { options.batch = $("#p4-batch").value.trim(); options.count = $("#p4-count").value.trim(); }
   if (kind === "phase4-run" && !confirm("Run phase 4 (writes into the photos)?\n\nDates and locations are WRITTEN into the photos: dates from the best source, wrong and future dates removed, GPS from same-camera photos before and after. Disagreements and place guesses go to the Conflicts tab.")) return;
@@ -1154,7 +1172,7 @@ function renderTypes() {
   $("#rv-process").textContent = RVTYPE ? `Process ${rvTypeLabel()}` : "Process";
 }
 const KIND = {classify: "Not a photo?", duplicate: "Possible duplicate", crop: "Possible crop", small: "Small, no bigger copy",
-  album: "Album page?", pdf: "PDF - send to ScanSplitter again?"};
+  album: "Album page?", pdf: "PDF - send to ScanSplitter again?", setaside: "Set aside as a screenshot, but it has camera details"};
 const RV_SAVED = {}, RV_ITEMS = {};
 const CORRUPT_HELP = "The whole file is corrupt: when the batch is processed it moves to sorted/excluded/10-corrupt. (For an album page where only one photo is damaged, use ScanSplitter and leave that photo out there.)";
 function rvButtons(it, chosen) {
@@ -1173,6 +1191,8 @@ function rvButtons(it, chosen) {
     b("accept", "Keep image 2", `Image 2 stays: image 1's metadata (dates, places, keywords, faces) is merged into it and image 1 moves to ${where}.`) +
     b("reject", "Keep both", "Not a duplicate: both pictures stay and carry on to the library, and they are recorded as different photos - never matched as duplicates again.") +
     b("corrupt", "Corrupt", "Image 1's whole file is corrupt: it moves to sorted/excluded/10-corrupt; image 2 stays.");
+  if (it.kind === "setaside") return b("reject", "Bring it back - it's a photo", "Moves it from excluded/06-screenshot back into the photos when you process Set-aside camera photos; it carries on to the library like any photo.") +
+    b("accept", "Leave it set aside", "It stays in excluded/06-screenshot.");
   if (it.kind === "small") return b("accept", `Accept: move to ${esc(it.proposal)}`, `Moves it to ${where}. It is checked again against later batches; a bigger copy found later moves it to 08-size-dup.`) +
     b("reject", "Reject - keep it", "Keeps the small photo; it carries on to the library.") + corrupt;
   // Move to [endpoint] (#119): preset to Cur8's proposal, any endpoint ticked in Settings > Endpoints
@@ -1268,15 +1288,27 @@ function setCard(it, choice) {
   const mv = $(`[data-rv="${it.id}"][data-act="move"]`); if (mv) mv.classList.toggle("chosen", (choice || "").startsWith("move:"));
   if (it.kind === "duplicate" || it.kind === "crop") markPair(it.id, choice, it);
 }
-const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter"};
+const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter", setaside: "reject"};
 let MOVE_LIST = [];
-const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore"},
+const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore", setaside: "accept"},
   scansplitter: {album: "scansplitter", pdf: "scansplitter"}, document: {album: "document", pdf: "document"},
   corrupt: {classify: "corrupt", small: "corrupt", duplicate: "corrupt", crop: "corrupt", album: "corrupt", pdf: "corrupt"}};
+// what the Ollama re-check said about a card (0.13.0)
+const REC_WORDS = {classify: {reject: "Ignore"}, duplicate: {accept: "Keep image 2", swap: "Keep image 1", reject: "Keep both"},
+  crop: {accept: "Keep image 2", swap: "Keep image 1", reject: "Keep both"}, setaside: {reject: "Bring it back", accept: "Leave it set aside"},
+  album: {scansplitter: "ScanSplitter", ignore: "Ignore", document: "Document"}};
+const recWord = (it, rec) => rec.startsWith("move:") ? "Move to " + rec.slice(5) : rec.startsWith("keep ") ? "keep the marked picture(s)" :
+  ((REC_WORDS[it.kind] || {})[rec] || rec);
+function ollamaLine(it) {
+  const c = ((it.detail || {}).ollama_check) || it.ollama_check; if (!c) return "";
+  const rec = (it.detail || {}).recommend || (it.recommend_keep ? "keep " : "");
+  return `<div class="muted">Ollama re-check: ${esc(c.answer || "")}${c.why ? " - " + esc(c.why) : ""}` +
+    (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") + `</div>`;
+}
 function renderGroup(it) {
   const chosen = rvChoice(it);
   const figs = it.photos.map((f, i) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, "Image " + (i + 1))}
-      <b>Image ${i + 1}</b>${f.id === it.recommended ? ` <span class="rec">recommended</span>` : ""}
+      <b>Image ${i + 1}</b>${(it.recommend_keep ? it.recommend_keep.includes(f.id) : f.id === it.recommended) ? ` <span class="rec">recommended</span>` : ""}
       <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${whenHtml(it, f.id)}<span class="tag"></span>
       <div><button class="b" data-toggle="${f.id}" data-g="${it.id}">Keep this one</button>
       <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div></figure>` : "").join("");
@@ -1288,6 +1320,7 @@ function renderGroup(it) {
     <div class="thumbs">${figs}</div>
     <div class="row" style="margin:6px 0"><button class="b${all ? " chosen" : ""}" data-keepall="${it.id}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again. Click again to clear.")}
       ${dupToSel(it, it.photos)}</div>
+    ${ollamaLine(it)}
     ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
     <div>Pick the photo(s) to keep: every other one is merged into the recommended kept photo (or the first kept one) and moves to the place picked above (08-size-dup unless you change it).
       ${HELP("These cards all share photos, so they are decided together: one choice for the whole group, no clashes. Keep this one / Move this one switches one picture; Keep only this one keeps it and moves all the others. At least one picture is always kept. Nothing moves until Process batch.")}</div>
@@ -1319,6 +1352,7 @@ async function loadReviews(off) {
     const pair = it.kind === "duplicate" || it.kind === "crop";
     const facts = it.kind === "classify" ? `${esc(d.class)} - ${d.confidence}% sure<div class="muted">${esc(d.how || "")}</div>`
       : it.kind === "small" ? `long edge ${d.long_edge}px${d.human_work ? " - has your work" : ""}`
+      : it.kind === "setaside" ? `taken with ${esc(d.camera || "?")}<div class="muted">${esc(d.set_aside || "")}</div>`
       : it.kind === "pdf" ? `${esc(d.path || "")}<div class="muted">${d.pages ?? "?"} page(s); ${d.fetched ?? 0} of ${d.sent ?? "?"} page(s) were fetched before the project was deleted (their photos are kept)</div>`
       : it.kind === "album" ? `${d.regions} photos on one ${esc(d.size || "")} scan - it isn't compared with other photos as a duplicate` +
         `<div class="muted">${d.ollama !== undefined ? `Ollama: ${d.ollama}${d.ollama_why ? " (" + esc(d.ollama_why) + ")" : ""} - ` : d.ollama_error ? "Ollama not reachable - " : ""}` +
@@ -1334,11 +1368,11 @@ async function loadReviews(off) {
     const cls = !pending ? "" : chosen !== it.choice ? " unsaved" : chosen ? " decided" : "";
     const pics = it.kind === "pdf" ? `<figure><img class="zoomable" loading="lazy" src="/api/thumb?card=${it.id}" data-pdfcard="${it.id}" data-label="page 1" alt=""
         onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">page 1</figure>`
-      : pair ? fig(it.file, "Image 1", 1, false, it) + fig(it.other, "Image 2", 2, true, it) : fig(it.file, "this photo", 0, false);
+      : pair ? fig(it.file, "Image 1", 1, d.recommend === "swap", it) + fig(it.other, "Image 2", 2, !d.recommend || d.recommend === "accept", it) : fig(it.file, "this photo", 0, false);
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
       ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
       <div class="thumbs">${pics}</div>
-      <div>${facts}</div>${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
+      <div>${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
       <div class="row" style="margin-top:6px">${pending ? rvButtons(it, chosen) : ""}</div></div>`;
   }).join("") || `<p class="muted">Nothing here${pendingView && $("#rv-undecided").checked ? " without a choice" : ""}.</p>`;
   r.items.forEach(it => { if (it.type === "group") markGroup(it.id, rvChoice(it), it);
@@ -1376,9 +1410,9 @@ async function loadReviews(off) {
 $("#rv-bulk-go").onclick = () => {
   const how = $("#rv-bulk").value; let n = 0;
   $$("#rv-list [data-card]").forEach(el => { const it = RV_ITEMS[el.dataset.card]; if (!it || it.status !== "pending" || rvChoice(it)) return;
-    if (it.type === "group") { if (how === "recommended") { setGroup(it, [it.recommended]); n++; }
+    if (it.type === "group") { if (how === "recommended") { setGroup(it, it.recommend_keep || [it.recommended]); n++; }
       else if (how === "keep") { setGroup(it, it.photos.filter(Boolean).map(f => f.id)); n++; } return; }
-    const c = how === "recommended" ? (it.kind === "classify" ? "move:" + it.proposal_key : RECOMMENDED[it.kind]) : (BULK[how] || {})[it.kind];
+    const c = how === "recommended" ? ((it.detail || {}).recommend || (it.kind === "classify" ? "move:" + it.proposal_key : RECOMMENDED[it.kind])) : (BULK[how] || {})[it.kind];
     if (c) { setCard(it, c); n++; } });
   loadBar("reviews", "rv");
   showMsg($("#rv-msg"), `${n} card(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);

@@ -86,7 +86,8 @@ CHOICES = {"classify": ("accept", "reject", "corrupt"), "small": ("accept", "rej
            "duplicate": ("accept", "swap", "reject", "corrupt", "group"),
            "crop": ("accept", "swap", "reject", "corrupt", "group"),
            "album": ("scansplitter", "document", "ignore", "corrupt"),
-           "pdf": ("scansplitter", "document", "ignore", "corrupt")}  # 0.9.10 (#125): PDF whose project went early
+           "pdf": ("scansplitter", "document", "ignore", "corrupt"),  # 0.9.10 (#125): PDF whose project went early
+           "setaside": ("accept", "reject")}  # 0.13.0: camera photo in 06-screenshot - accept = leave it set aside
 DONE_STATUS = {"accept": "accepted", "swap": "swapped", "reject": "rejected", "document": "document",
                "ignore": "ignored", "scansplitter": "splitting", "corrupt": "corrupt", "group": "grouped"}
 KEEP_ONLY = ("reject", "ignore")  # choices that move nothing
@@ -1079,6 +1080,8 @@ def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0,
                             "kinds": sorted({c["kind"] for c in cards}),
                             "photos": [_file(m.db, f) for f in group_photos(cards)],
                             "recommended": group_recommended(m.db, cards), "keep": chosen,
+                            "recommend_keep": json.loads(cards[0]["detail"] or "{}").get("recommend_keep"),
+                            "ollama_check": json.loads(cards[0]["detail"] or "{}").get("ollama_check"),
                             "date_pick": json.loads(cards[0]["date_pick"] or "null"),
                             "move_to": cards[0]["move_to"],
                             "details": [{"card": c["id"], "move": c["file_id"], "keep": c["other_id"],
@@ -1128,6 +1131,15 @@ def apply_review(p: Phase3, rv, action: str) -> str:
         raise ValueError("That review isn't waiting any more")
     if rv["kind"] == "pdf":
         return apply_pdf(p, rv, action)
+    if rv["kind"] == "setaside":  # 0.13.0: the photo is in excluded/06-screenshot already
+        from imagepipe.phase3.setaside import bring_back
+
+        f = p.row(rv["file_id"])
+        if f is None or f["status"] != "excluded" or not (f["excluded_reason"] or "").startswith("06-screenshot"):
+            raise Stale("the picture isn't in 06-screenshot any more")
+        msg = "left set aside in 06-screenshot" if action == "accept" else bring_back(p, f)
+        close_review(p, rv, action, note=msg[:300])
+        return msg
     f = p.row(rv["file_id"])
     gone = f is None or f["status"] == "excluded"
     if gone and action in KEEP_ONLY:  # nothing to do: another card moved the photo already (#111)
