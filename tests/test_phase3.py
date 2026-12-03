@@ -1342,3 +1342,69 @@ def test_one_card_per_photo(tmp_path, monkeypatch):
         assert len(notes) == 2 and all("clashed" in n for n in notes)
     finally:
         fake.close()
+
+
+def test_review_list_is_quick_with_many_cards(tmp_path, monkeypatch):
+    """0.12.1: the hide-duplicates check ran once per card, so 13,000 waiting cards took many minutes and the Review
+    cards tab stayed empty. The list and the batch counts must stay quick with thousands of cards."""
+    import time
+
+    from imagepipe.manifest import Manifest
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3.run import list_reviews, p3_schema
+    from tests.test_phase2 import make_cfg
+
+    cfg, _ = make_cfg(tmp_path, monkeypatch)
+    m = Manifest(cfg.manifest, cfg.tz)
+    p3_schema(m.db)
+    n = 6000
+    m.db.executemany("INSERT INTO files (id, source, rel_path, top_folder, size, mtime, status, batch) VALUES "
+                     "(?, 's', ?, 'x', 1, 0, 'processed', 'b1')", [(i, f"x/{i}.jpg") for i in range(1, 2 * n + 1)])
+    rows = []
+    for i in range(1, n + 1):
+        if i % 3 == 0:     # a duplicate pair
+            rows.append(("duplicate", i, n + i, "08-size-dup", "pending", "b1"))
+        elif i % 3 == 1:   # a not-a-photo card
+            rows.append(("classify", i, None, "06-screenshot", "pending", "b1"))
+        else:              # a duplicate waiting behind the not-a-photo card on photo i-1 (#129)
+            rows.append(("duplicate", i - 1, n + i, "08-size-dup", "pending", "b1"))
+    m.db.executemany("INSERT INTO reviews (kind, file_id, other_id, proposal, status, batch) VALUES (?, ?, ?, ?, ?, ?)",
+                     rows)
+    m.db.commit()
+    m.close()
+    t = time.monotonic()
+    page = list_reviews(cfg, "pending", limit=25)
+    st = decisions.status(cfg, "reviews")
+    took = time.monotonic() - t
+    assert page["total"] == 2 * n // 3 and len(page["items"]) == 25      # the waiting-behind ones are hidden
+    assert st["total"] == page["total"]
+    assert took < 20, f"Review list took {took:.1f} s"
+
+
+def test_pages_dont_wait_while_a_job_writes(tmp_path, monkeypatch):
+    """0.12.1: opening the manifest wrote to it every time (setup), so a page waited up to a minute per step while a
+    job held the database. After the first setup in a process, pages only read."""
+    import sqlite3
+    import time
+
+    from imagepipe.manifest import Manifest
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3.run import list_reviews, p3_schema
+    from tests.test_phase2 import make_cfg
+
+    cfg, _ = make_cfg(tmp_path, monkeypatch)
+    m = Manifest(cfg.manifest, cfg.tz)
+    p3_schema(m.db)
+    m.close()
+    list_reviews(cfg, "pending", limit=25)                    # the first time sets up
+    job = sqlite3.connect(cfg.manifest, timeout=1)            # a job writing, not yet committed
+    job.execute("BEGIN IMMEDIATE")
+    job.execute("INSERT INTO meta (key, value) VALUES ('job-writing', '1')")
+    try:
+        t = time.monotonic()
+        assert list_reviews(cfg, "pending", limit=25)["total"] == 0
+        assert decisions.status(cfg, "reviews")["total"] == 0
+        assert time.monotonic() - t < 10
+    finally:
+        job.rollback()
+        job.close()

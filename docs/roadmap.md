@@ -15,6 +15,10 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.12.1** - the Review cards list is quick again: the hide-duplicates check ran once per card, so 13,000
+waiting cards took many minutes and the sub-tab stayed empty; and pages no longer wait while a job is writing - the
+database setup that wrote on every page request now runs once per process.
+
 **0.12.0** - the Conflicts tab draws its cards again, and a test runs the page's script so a page error fails the
 build (#4); one Review tab with Plan review, Conflicts and Review cards sub-tabs (#2); Sources and Notifications
 cards moved into their Settings sub-tabs (#3); Step 4 Enrich default country - primary and secondary country, the

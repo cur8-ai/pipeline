@@ -140,6 +140,16 @@ class Stale(ValueError):
 
 
 def p3_schema(db) -> None:
+    from imagepipe.manifest import is_set_up, mark_set_up
+
+    if is_set_up(db, "phase3"):   # 0.12.1: once per process, so pages don't wait on a running job's writes
+        return
+    _p3_schema(db)
+    db.commit()
+    mark_set_up(db, "phase3")
+
+
+def _p3_schema(db) -> None:
     from imagepipe.manifest import ensure_choice_columns
 
     db.executescript(P3_SCHEMA)
@@ -977,7 +987,8 @@ def review_items(db, which: str = "pending", batch: str = "", undecided: bool = 
     where, params = review_where(which, batch)
     rows = db.execute(f"SELECT * FROM reviews WHERE {where} ORDER BY kind, id", params).fetchall()
     if which == "pending":
-        rows = [r for r in rows if r["id"] not in hidden_cards(db)]
+        hide = hidden_cards(db)  # once, not per card: with 13,000 cards that was minutes (0.12.1)
+        rows = [r for r in rows if r["id"] not in hide]
     groups = link_groups(rows) if which == "pending" else []
     first = {g[0]["id"]: g for g in groups}
     member = {c["id"] for g in groups for c in g}
