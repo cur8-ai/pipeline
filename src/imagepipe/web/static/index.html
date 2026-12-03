@@ -466,12 +466,12 @@
         keep. <b>Corrupt</b> on any card moves the whole file to excluded/10-corrupt. Clicking a button only <b>chooses</b>
         it - hover over each <b>?</b> to see what it will do; the bar can give every card on the page without a choice the
         recommended choice at once. Previous, Next and the page list save the page's choices, so you can stop and come back. Nothing moves
-        until you press <b>Process batch</b>, which checks every card in the batch has a choice first. Click a picture to
-        see it bigger. A dry run's list is shown read-only, each marked automatic or review.</p>
+        until you press <b>Process</b> for a type, which does the cards of that type that have a choice; the rest stay
+        waiting. Click a picture to see it bigger. A dry run's list is shown read-only, each marked automatic or review.</p>
+      <div class="row" id="rv-types" style="margin-bottom:8px"></div>
       <div class="row">
         <select id="rv-which"><option value="pending">waiting for you</option><option value="dry">last dry run (preview)</option>
           <option value="done">decided</option></select>
-        <select id="rv-batch"><option value="">all batches</option></select>
         <label class="inline"><input type="checkbox" id="rv-undecided"> undecided only</label>
         <span class="muted" id="rv-count"></span>
       </div>
@@ -482,7 +482,7 @@
           <option value="keep">move nothing (keep / keep both / ignore)</option><option value="scansplitter">ScanSplitter (album pages)</option>
           <option value="document">Document (album pages)</option><option value="corrupt">Corrupt</option></select>
         <button class="b" id="rv-bulk-go">Apply</button><span class="hi" title="Gives every card on this page that has no choice yet the choice picked here, where that card has it (for example ScanSplitter only for album pages). Cards you have already chosen for are left alone. Recommended: what Cur8 proposes - Accept for screenshots, documents, small photos, duplicates and crops (keep the copy marked recommended), ScanSplitter for album pages, and for a group the recommended photo only. You can still change any card afterwards. Nothing moves until Process batch.">?</span>
-        <button class="b danger" id="rv-process">Process batch</button><span class="hi" title="Saves this page, then checks every card in the chosen batch (or every batch) has a choice and that no two choices clash (one photo moved by two cards, or moved by one and kept by another). If anything is missing it lists the pages to look at and does nothing. Otherwise it runs as a job: photos are moved as chosen, duplicates merged into the kept copy, and album pages for ScanSplitter are sent last, one ScanSplitter project per batch. A card that can't be done keeps its choice and stays waiting.">?</span></div>
+        <button class="b danger" id="rv-process">Process</button><span class="hi" title="Saves this page, then does every card of the type you are looking at that has a choice; cards without a choice stay waiting. Two choices that clash (one photo moved by two cards, or moved by one and kept by another) are put back to choose again. It runs as a job: photos are moved as chosen, duplicates merged into the kept copy, and album pages for ScanSplitter are sent last. A card that can't be done keeps its choice and stays waiting.">?</span></div>
       <div class="warn-banner" id="rv-outdated" hidden><span id="rv-outdated-text"></span>
         <button class="b" data-recheck="rv" data-dry="1">Re-check (dry run)</button>
         <button class="b" data-recheck="rv">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
@@ -921,13 +921,14 @@ function fillBatches(sel, batches) {
 }
 const STAT = {reviews: null, conflicts: null};
 async function loadBar(scope, prefix, field) {
-  const st = await api("/api/decisions/status?" + new URLSearchParams({scope, batch: $(`#${prefix}-batch`).value,
-    field: field || "", page_size: 25}));
+  const rv = scope === "reviews", batchSel = $(`#${prefix}-batch`);
+  const st = await api("/api/decisions/status?" + new URLSearchParams({scope, batch: rv ? "" : batchSel.value,
+    field: field || "", page_size: 25, rtype: rv ? RVTYPE : ""}));
   STAT[scope] = st;
-  fillBatches($(`#${prefix}-batch`), st.batches);
+  if (!rv) fillBatches(batchSel, st.batches);
   const unsaved = dirtyCount(scope);
   $(`#${prefix}-progress`).innerHTML = `<b>${st.decided.toLocaleString()} of ${st.total.toLocaleString()} decided</b>` +
-    ` ${$(`#${prefix}-batch`).value ? "in batch " + esc($(`#${prefix}-batch`).value) : "in every batch"}` +
+    ` ${rv ? "in " + esc(rvTypeLabel()) : batchSel.value ? "in batch " + esc(batchSel.value) : "in every batch"}` +
     (unsaved ? ` <span class="muted">(+${unsaved} chosen on this page, saved when you leave it)</span>` : "") +
     (st.clashes && st.clashes.length ? ` <span class="warn">- ${st.clashes.length} clash(es)</span>` : "");
   $(`#${prefix}-next-undecided`).disabled = !st.undecided;
@@ -942,6 +943,19 @@ document.addEventListener("click", e => {
   $(`#${prefix}-undecided`).checked = false;
   (prefix === "rv" ? goReviews : goConflicts)((page - 1) * 25);
 });
+async function processType() {   // Review cards (0.13.0): one type, the chosen cards only
+  if (!await saveChoices("reviews")) return;
+  await loadReviews(rvOff); await loadBar("reviews", "rv");
+  const st = STAT.reviews, what = rvTypeLabel();
+  if (!st.decided) return showMsg($("#rv-msg"), `No ${what} card has a choice yet - nothing to process.`, false);
+  const clash = st.clashes.length ? `\n\n${st.clashes.length} photo(s) have clashing choices: those cards are put back here to choose again (with a note).` : "";
+  if (!confirm(`Process ${st.decided.toLocaleString()} chosen ${what} card(s)?` +
+      (st.undecided ? ` ${st.undecided.toLocaleString()} without a choice stay waiting.` : "") + clash +
+      "\n\nPhotos MOVE as chosen, duplicates are merged into the kept copy, and album pages chosen for ScanSplitter are sent there.")) return;
+  try { await api("/api/job/start", {kind: "process-reviews", options: {rtype: RVTYPE}}); lineCount = 0; $("#log").textContent = "";
+    showMsg($("#rv-msg"), "Started - follow it on the Run tab. Come back here when it has finished.", true); poll(); }
+  catch (e) { showMsg($("#rv-msg"), e.message, false); }
+}
 async function processBatch(scope, prefix, kind, field) {
   if (!await saveChoices(scope)) return;
   await (scope === "reviews" ? loadReviews(rvOff) : loadConflicts(cfOff));
@@ -1128,6 +1142,17 @@ $("#cf-process").onclick = () => processBatch("conflicts", "cf", "process-confli
 
 // ---------- review (phase 3)
 let rvOff = 0; const RV_PAGE = 25;
+let RVTYPE = "", RVTYPES = [];   // the Review type shown (0.13.0)
+const rvTypeLabel = () => (RVTYPES.find(t => t.key === RVTYPE) || {label: RVTYPE}).label;
+function renderTypes() {
+  $("#rv-types").innerHTML = RVTYPES.map(t => `<button class="b${t.key === RVTYPE ? " primary" : ""}" type="button" data-rvtype="${esc(t.key)}">` +
+    `${esc(t.label)} <span class="pill">${t.total.toLocaleString()}</span></button>`).join("") || `<span class="muted">No cards.</span>`;
+  $$("#rv-types [data-rvtype]").forEach(b => b.onclick = async () => {
+    if (!await saveChoices("reviews")) return;
+    RVTYPE = b.dataset.rvtype; await loadReviews(0);
+  });
+  $("#rv-process").textContent = RVTYPE ? `Process ${rvTypeLabel()}` : "Process";
+}
 const KIND = {classify: "Not a photo?", duplicate: "Possible duplicate", crop: "Possible crop", small: "Small, no bigger copy",
   album: "Album page?", pdf: "PDF - send to ScanSplitter again?"};
 const RV_SAVED = {}, RV_ITEMS = {};
@@ -1273,8 +1298,11 @@ async function goReviews(off) { off = shift("reviews", "#rv-undecided", off, rvO
 async function loadReviews(off) {
   rvOff = Math.max(0, off);
   const which = $("#rv-which").value, pendingView = which === "pending";
-  const r = await api("/api/reviews?" + new URLSearchParams({which, offset: rvOff, limit: RV_PAGE, batch: $("#rv-batch").value,
+  const r = await api("/api/reviews?" + new URLSearchParams({which, offset: rvOff, limit: RV_PAGE, rtype: RVTYPE,
     undecided: pendingView && $("#rv-undecided").checked ? 1 : ""}));
+  RVTYPES = r.types || [];
+  if (RVTYPES.length && !RVTYPES.some(t => t.key === RVTYPE)) { RVTYPE = RVTYPES[0].key; return loadReviews(0); }
+  renderTypes();
   if (rvOff && rvOff >= r.total) return loadReviews(Math.max(0, Math.floor((r.total - 1) / RV_PAGE) * RV_PAGE));
   $("#rv-count").textContent = `${r.total.toLocaleString()} item(s)`;
   $("#rv-bar").hidden = !pendingView; showOutdated("rv", pendingView ? r.outdated : 0);
@@ -1355,7 +1383,7 @@ $("#rv-bulk-go").onclick = () => {
   loadBar("reviews", "rv");
   showMsg($("#rv-msg"), `${n} card(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
 };
-$("#rv-which").onchange = () => goReviews(0); $("#rv-batch").onchange = () => goReviews(0);
+$("#rv-which").onchange = () => goReviews(0);
 $("#rv-undecided").onchange = () => goReviews(0);
 $("#rv-prev").onclick = () => goReviews(rvOff - RV_PAGE); $("#rv-next").onclick = () => goReviews(rvOff + RV_PAGE);
 $("#rv-page").onchange = () => goReviews((Number($("#rv-page").value) - 1) * RV_PAGE);
@@ -1366,7 +1394,7 @@ $("#rv-next-undecided").onclick = async () => {
   const cur = Math.floor(rvOff / RV_PAGE) + 1, pages = STAT.reviews.undecided_pages;
   const next = pages.find(n => n > cur) || pages[0]; if (next) { await loadReviews((next - 1) * RV_PAGE); toTop("#tab-review"); }
 };
-$("#rv-process").onclick = () => processBatch("reviews", "rv", "process-reviews");
+$("#rv-process").onclick = () => processType();
 
 // ---------- reports
 async function loadReports() {

@@ -903,6 +903,24 @@ def review_where(which: str, batch: str = "", undecided: bool = False) -> tuple[
     return " AND ".join(where), params
 
 
+# Review card types (0.13.0): the Review cards tab shows and processes one type at a time
+REVIEW_TYPES = {"duplicate": "Duplicates", "crop": "Crops", "group": "Groups", "screenshot": "Screenshots",
+                "meme": "Memes/graphics", "document": "Documents", "uncertain": "Uncertain", "album": "Album pages",
+                "small": "Small photos", "setaside": "Set-aside camera photos", "pdf": "PDFs", "other": "Other"}
+CLASSIFY_TYPE = {"06-screenshot": "screenshot", "07-meme-graphic": "meme", "documents": "document",
+                 "quarantine/uncertain": "uncertain"}
+
+
+def item_type(it: dict) -> str:
+    """The Review type of one list entry (a card or a group)."""
+    if it["type"] == "group":
+        return "group"
+    r = it["rows"][0]
+    if r["kind"] == "classify":
+        return CLASSIFY_TYPE.get(r["proposal"], "other")
+    return r["kind"] if r["kind"] in REVIEW_TYPES else "other"
+
+
 GROUP_MIN = 3  # duplicate/crop cards linking this many photos or more are shown as one group card (#108)
 FIRST_KINDS = ("classify", "album")  # decided before a duplicate/crop card on the same photo is shown (#129)
 
@@ -985,9 +1003,10 @@ def group_recommended(db, cards) -> int:
     return max(sinks, key=lambda f: (pixels(f), -photos.index(f)))
 
 
-def review_items(db, which: str = "pending", batch: str = "", undecided: bool = False) -> list[dict]:
+def review_items(db, which: str = "pending", batch: str = "", undecided: bool = False, rtype: str = "") -> list[dict]:
     """The Review tab's list in order: one entry per card, except duplicate/crop cards linking 3 or more photos,
-    which are one group entry where the first of them stands (#108). undecided: only entries still to choose."""
+    which are one group entry where the first of them stands (#108). undecided: only entries still to choose.
+    rtype: only entries of this type (0.13.0)."""
     where, params = review_where(which, batch)
     rows = db.execute(f"SELECT * FROM reviews WHERE {where} ORDER BY kind, id", params).fetchall()
     if which == "pending":
@@ -1004,6 +1023,8 @@ def review_items(db, which: str = "pending", batch: str = "", undecided: bool = 
             items.append({"type": "card", "rows": [r]})
     if undecided and which == "pending":
         items = [it for it in items if any(not c["choice"] for c in it["rows"])]
+    if rtype:
+        items = [it for it in items if item_type(it) == rtype]
     return items
 
 
@@ -1014,13 +1035,20 @@ def _file(db, fid):
 
 
 def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0, batch: str = "",
-                 undecided: bool = False) -> dict:
+                 undecided: bool = False, rtype: str = "") -> dict:
     from imagepipe.manifest import Manifest
 
     m = Manifest(cfg.manifest, cfg.tz)
     try:
         p3_schema(m.db)
-        items = review_items(m.db, which, batch, undecided)
+        every = review_items(m.db, which, batch)
+        types: dict[str, list[int]] = {}   # type -> [cards, without a choice]
+        for it in every:
+            t = types.setdefault(item_type(it), [0, 0])
+            t[0] += 1
+            t[1] += 0 if all(c["choice"] for c in it["rows"]) else 1
+        items = [it for it in every if (not rtype or item_type(it) == rtype) and
+                 (not undecided or which != "pending" or any(not c["choice"] for c in it["rows"]))]
         out = []
         for it in items[offset:offset + limit]:
             if it["type"] == "group":
@@ -1052,7 +1080,9 @@ def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0,
         move = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] if cfg.triage is not None else []
         from imagepipe.phase3.recheck import outdated_count
 
-        return {"total": len(items), "items": out, "move_list": move, "outdated": outdated_count(m.db, "reviews")}
+        return {"total": len(items), "items": out, "move_list": move, "outdated": outdated_count(m.db, "reviews"),
+                "types": [{"key": k, "label": v, "total": types[k][0], "undecided": types[k][1]}
+                          for k, v in REVIEW_TYPES.items() if k in types]}
     finally:
         m.close()
 

@@ -151,19 +151,20 @@ def _rows(db, scope: str, batch: str = "", field: str = "") -> list:
                       "ORDER BY c.signature, c.id", params).fetchall()
 
 
-def status(cfg, scope: str, batch: str = "", field: str = "", page_size: int = 25) -> dict:
-    """Where a batch (or every batch) stands: entries decided, pages with entries still to choose, clashes."""
+def status(cfg, scope: str, batch: str = "", field: str = "", page_size: int = 25, rtype: str = "") -> dict:
+    """Where a batch (or every batch) stands: entries decided, pages with entries still to choose, clashes.
+    rtype (reviews): one Review type only (0.13.0)."""
     _check_scope(scope)
     m = _open(cfg)
     page_size = max(1, int(page_size))
     try:
         if scope == "reviews":
-            items = review_items(m.db, "pending", batch)
+            items = review_items(m.db, "pending", batch, rtype=rtype)
             done = [all(c["choice"] for c in it["rows"]) for it in items]
             page_of = {c["id"]: i // page_size + 1 for i, it in enumerate(items) for c in it["rows"]}
             rows = [c for it in items for c in it["rows"]]
             per: dict[str, list[int]] = {}
-            for it in review_items(m.db, "pending"):
+            for it in review_items(m.db, "pending", rtype=rtype):
                 b = per.setdefault(it["rows"][0]["batch"] or "", [0, 0])
                 b[0] += 1
                 b[1] += 1 if all(c["choice"] for c in it["rows"]) else 0
@@ -339,7 +340,9 @@ class NotReady(ValueError):
     pass
 
 
-def process(cfg, scope: str, batch: str = "", field: str = "") -> dict:
+def process(cfg, scope: str, batch: str = "", field: str = "", rtype: str = "") -> dict:
+    """Do the saved choices. Conflicts: refused while any card in the batch has no choice. Reviews (0.13.0): one
+    type at a time (rtype), and only the cards that have a choice - the undecided ones stay waiting."""
     _check_scope(scope)
     m = _open(cfg)
     try:
@@ -349,12 +352,15 @@ def process(cfg, scope: str, batch: str = "", field: str = "") -> dict:
             cf.merge_waiting_cards(m)  # one merge card per photo (#132)
     finally:
         m.close()
-    st = status(cfg, scope, batch, field)
-    what = f"batch {batch}" if batch else "every batch"
-    if not st["total"]:
-        say(f"Nothing waiting on the {scope.capitalize()} tab for {what}.")
+    st = status(cfg, scope, batch, field, rtype=rtype)
+    from imagepipe.phase3.run import REVIEW_TYPES
+
+    what = (REVIEW_TYPES.get(rtype, rtype) if rtype else "every type") if scope == "reviews" else \
+        (f"batch {batch}" if batch else "every batch")
+    if not st["total"] or (scope == "reviews" and not st["decided"]):
+        say(f"Nothing {'chosen' if st['total'] else 'waiting'} on the {scope.capitalize()} tab for {what}.")
         return {"status": "finished", "done": 0, "failed": 0, "report": None}
-    if st["undecided"]:
+    if st["undecided"] and scope == "conflicts":
         raise NotReady(f"{st['undecided']:,} of {st['total']:,} card(s) for {what} have no choice yet - on page(s) "
                        f"{', '.join(map(str, st['undecided_pages'][:40]))}. Nothing was done.")
     put_back = 0
@@ -375,15 +381,19 @@ def process(cfg, scope: str, batch: str = "", field: str = "") -> dict:
             "(see their notes); everything else carries on.")
     out_dir = cfg.reports_dir / "decisions"
     out_dir.mkdir(parents=True, exist_ok=True)
-    report = out_dir / f"process-{scope}-{batch or 'all'}-{datetime.now(cfg.tz):%Y%m%d-%H%M%S}.csv"
+    report = out_dir / f"process-{scope}-{rtype or batch or 'all'}-{datetime.now(cfg.tz):%Y%m%d-%H%M%S}.csv"
     rows_out: list = []
-    say(f"Processing {st['total']:,} {scope} for {what}")
+    if scope == "reviews":
+        say(f"Processing {st['decided']:,} chosen card(s) for {what}" +
+            (f"; {st['undecided']:,} without a choice stay waiting" if st["undecided"] else ""))
+    else:
+        say(f"Processing {st['total']:,} {scope} for {what}")
     status_ = "finished"
     try:
         if scope == "conflicts":
             _process_conflicts(cfg, batch, field, rows_out)
         else:
-            _process_reviews(cfg, batch, rows_out)
+            _process_reviews(cfg, batch, rows_out, rtype)
     except KeyboardInterrupt:
         status_ = "interrupted"
         say("Stopped. What was done is kept; the rest keep their choices for the next Process batch.")
@@ -484,7 +494,7 @@ def _apply_group(p, cards) -> str:
     return msg
 
 
-def _process_reviews(cfg, batch: str, rows_out: list) -> None:
+def _process_reviews(cfg, batch: str, rows_out: list, rtype: str = "") -> None:
     from imagepipe.phase3.albums import Albums
     from imagepipe.scansplitter import ScanSplitterDown
 
@@ -496,7 +506,7 @@ def _process_reviews(cfg, batch: str, rows_out: list) -> None:
                          f["current_path"] if f else "", choice, result, str(msg)[:300]])
 
     try:
-        rows = [r for r in _rows(p.m.db, "reviews", batch) if r["choice"]]
+        rows = [c for it in review_items(p.m.db, "pending", batch, rtype=rtype) for c in it["rows"] if c["choice"]]
         groups = link_groups([r for r in rows if r["choice"] == "group"])
         in_group = {c["id"] for g in groups for c in g}
         todo = sorted((r for r in rows if r["id"] not in in_group),
@@ -504,7 +514,7 @@ def _process_reviews(cfg, batch: str, rows_out: list) -> None:
         to_send = [r for r in todo if r["choice"] == "scansplitter" and r["kind"] != "pdf"]
         pdf_send = [r for r in todo if r["choice"] == "scansplitter" and r["kind"] == "pdf"]
         todo = [r for r in todo if r["choice"] != "scansplitter"]
-        with Progress(f"Review choices {batch or 'all batches'}", total=len(todo) + len(groups)) as prog:
+        with Progress(f"Review choices {rtype or batch or 'all'}", total=len(todo) + len(groups)) as prog:
             for g in groups:
                 f = p.row(g[0]["file_id"])
                 prog.update(extra=f"group of {len(group_photos(g))} photos")

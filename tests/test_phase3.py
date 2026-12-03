@@ -467,12 +467,15 @@ def test_album_pages_staged_choices_and_scansplitter(tmp_path, monkeypatch, fake
         st = decisions.status(cfg, "reviews", p1["batch"])
         assert (st["total"], st["decided"], st["undecided_pages"]) == (3, 2, [1])
         assert list_reviews(cfg, "pending", undecided=True)["total"] == 1
-        with pytest.raises(decisions.NotReady, match="1 of 3"):
-            decisions.process(cfg, "reviews", p1["batch"])
-        assert len(list((stack / "imagepipe" / "processing").rglob("*.jpg"))) == 3      # nothing moved
+        # 0.13.0: one type at a time, and only the chosen cards - the undecided one stays waiting
+        assert decisions.status(cfg, "reviews", rtype="album")["decided"] == 2
+        assert decisions.status(cfg, "reviews", rtype="screenshot")["total"] == 0
+        res = decisions.process(cfg, "reviews", rtype="album")
+        assert (res["done"], res["failed"]) == (2, 0)
+        assert [i["id"] for i in list_reviews(cfg, "pending", rtype="album")["items"]] == [p3["id"]]
         decisions.save(cfg, "reviews", [{"id": p3["id"], "choice": "document"}])
-        res = decisions.process(cfg, "reviews", p1["batch"])
-        assert (res["done"], res["failed"]) == (3, 0)
+        res = decisions.process(cfg, "reviews", rtype="album")
+        assert (res["done"], res["failed"]) == (1, 0)
         # one project for the batch, the page approved automatically and its two photos fetched
         assert len(ss.projects) == 1 and next(iter(ss.projects.values()))["name"].endswith(p1["batch"])
         photos = sorted((stack / "sorted" / "images" / "album-pages").rglob("*.jpg"))
