@@ -144,7 +144,9 @@ def test_features_unit():
 
 @needs_exiftool
 def test_dry_run_then_real_run_and_review(tmp_path, monkeypatch):
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    # 0.13.0 (A): the image model alone never makes a screenshot - Ollama agrees here
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high",
+                                                            "why": "status bar"})
     try:
         img = stack / "sorted" / "images" / "s"
         save(picture(1), img / "beach.jpg")
@@ -467,12 +469,15 @@ def test_album_pages_staged_choices_and_scansplitter(tmp_path, monkeypatch, fake
         st = decisions.status(cfg, "reviews", p1["batch"])
         assert (st["total"], st["decided"], st["undecided_pages"]) == (3, 2, [1])
         assert list_reviews(cfg, "pending", undecided=True)["total"] == 1
-        with pytest.raises(decisions.NotReady, match="1 of 3"):
-            decisions.process(cfg, "reviews", p1["batch"])
-        assert len(list((stack / "imagepipe" / "processing").rglob("*.jpg"))) == 3      # nothing moved
+        # 0.13.0: one type at a time, and only the chosen cards - the undecided one stays waiting
+        assert decisions.status(cfg, "reviews", rtype="album")["decided"] == 2
+        assert decisions.status(cfg, "reviews", rtype="screenshot")["total"] == 0
+        res = decisions.process(cfg, "reviews", rtype="album")
+        assert (res["done"], res["failed"]) == (2, 0)
+        assert [i["id"] for i in list_reviews(cfg, "pending", rtype="album")["items"]] == [p3["id"]]
         decisions.save(cfg, "reviews", [{"id": p3["id"], "choice": "document"}])
-        res = decisions.process(cfg, "reviews", p1["batch"])
-        assert (res["done"], res["failed"]) == (3, 0)
+        res = decisions.process(cfg, "reviews", rtype="album")
+        assert (res["done"], res["failed"]) == (1, 0)
         # one project for the batch, the page approved automatically and its two photos fetched
         assert len(ss.projects) == 1 and next(iter(ss.projects.values()))["name"].endswith(p1["batch"])
         photos = sorted((stack / "sorted" / "images" / "album-pages").rglob("*.jpg"))
@@ -817,11 +822,14 @@ def test_camera_photo_is_not_a_screenshot_unless_ollama_agrees(tmp_path, monkeyp
     try:
         img = stack / "sorted" / "images" / "c"
         save(picture(81, mark=(255, 0, 0)), img / "screen-ish.jpg", model="Canon EOS 5D")   # model says screenshot
-        save(picture(82, mark=(255, 0, 0)), img / "chat.jpg", model="")                     # a real screenshot
+        save(picture(82, mark=(255, 0, 0)), img / "chat.jpg", model="")                     # model only, no camera
+        save(picture(83, mark=(255, 0, 0)), img / "Screenshot_20150614.jpg", model="")      # named: enough alone
         run_phase2(cfg)
         res = run_phase3(cfg)
-        assert res["stats"]["camera-kept-as-photo"] == 1 and res["stats"]["excluded:06-screenshot"] == 1
-        assert fake.calls["ollama"] == 1                                    # asked about the camera photo only
+        # 0.13.0 (A): the model alone never makes a screenshot - Ollama (here: "photo") must agree; a name is enough
+        assert res["stats"]["camera-kept-as-photo"] == 1 and res["stats"]["screenshot-not-confirmed"] == 1
+        assert res["stats"]["excluded:06-screenshot"] == 1
+        assert fake.calls["ollama"] == 2                                    # not asked about the named one
     finally:
         fake.close()
 
@@ -833,7 +841,7 @@ def test_bad_photo_doesnt_stop_the_run_and_rerun_makes_no_second_cards(tmp_path,
     from imagepipe.phase3 import run as p3run
     from PIL import ImageOps
 
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high", "why": "x"})
     try:
         img = stack / "sorted" / "images" / "b"
         save(picture(91), img / "ok.jpg")
@@ -1006,7 +1014,7 @@ def test_move_to_any_endpoint_and_ignore(tmp_path, monkeypatch):
     from imagepipe import endpoints
     from imagepipe.phase3 import decisions
 
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high", "why": "x"})
     try:
         keys = [e.key for e in endpoints.move_list(cfg)]
         assert "sorted/documents" in keys and "excluded/18-junk" in keys and "quarantine/uncertain" in keys
@@ -1410,3 +1418,122 @@ def test_pages_dont_wait_while_a_job_writes(tmp_path, monkeypatch):
     finally:
         job.rollback()
         job.close()
+
+
+def test_pad_square_unit():
+    tall = Image.new("RGB", (100, 220), (255, 0, 0))
+    assert ft.needs_pad(tall) and not ft.needs_pad(Image.new("RGB", (120, 90)))       # 4:3 isn't padded
+    sq = ft.pad_square(tall)
+    assert sq.size == (220, 220) and sq.getpixel((2, 2)) == (128, 128, 128) and sq.getpixel((110, 110)) == (255, 0, 0)
+    assert "taskbar" in ft.OLLAMA_PROMPT and "OF a TV" in ft.OLLAMA_PROMPT
+
+
+@needs_exiftool
+def test_screenshot_rules_0_13(tmp_path, monkeypatch):
+    """0.13.0: a scanner's picture is never a screenshot (C); a Screenshots folder is enough on its own; a screen
+    size only supports (G); tall pictures are scored padded to a square (D)."""
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "photo", "confidence": "high", "why": "x"})
+    try:
+        img = stack / "sorted" / "images"
+        save(picture(141, mark=(255, 0, 0)), img / "scans" / "page.jpg", model="Epson Perfection V600")
+        save(picture(142, mark=(255, 0, 0)), img / "Phone" / "Screenshots" / "IMG_0001.jpg", model="")
+        save(picture(143, size=(1080, 1920), mark=(255, 0, 0)), img / "Phone" / "tall.jpg", model="")
+        run_phase2(cfg)
+        res = run_phase3(cfg)
+        s = res["stats"]
+        assert s["excluded:06-screenshot"] == 1                         # the Screenshots folder one, no Ollama
+        assert fake.calls["ollama"] == 0                                # scan: not a screenshot; tall: scored padded
+        how = {Path(r["rel_path"]).name: r["cls_how"] for r in _p3_rows(cfg)}
+        assert "scanned - not a screenshot" in how["page.jpg"] and "Screenshots folder" in how["IMG_0001.jpg"]
+    finally:
+        fake.close()
+
+
+def _p3_rows(cfg):
+    m = Manifest(cfg.manifest, cfg.tz)
+    try:
+        return m.db.execute("SELECT f.rel_path, p.cls_how FROM files f JOIN p3_files p ON p.file_id=f.id").fetchall()
+    finally:
+        m.close()
+
+
+@needs_exiftool
+def test_setaside_camera_photos_come_back_as_cards(tmp_path, monkeypatch):
+    """0.13.0 (I): camera photos in excluded/06-screenshot get a Review card; Bring it back returns the photo."""
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3.run import review_actor
+    from imagepipe.phase3.setaside import make_cards
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "sa"
+        save(picture(151), img / "canon.jpg", model="Canon EOS 5D")
+        save(picture(152), img / "scan.jpg", model="Epson Perfection V600")
+        save(picture(153), img / "nocam.jpg", model="")
+        run_phase2(cfg)
+        p = review_actor(cfg)
+        try:
+            for r in p.m.db.execute("SELECT * FROM files").fetchall():
+                p.exclude(r, "06-screenshot", "set aside by an older rule")
+            p.m.db.commit()
+        finally:
+            p.close()
+        assert make_cards(cfg)["cards"] == 1 and make_cards(cfg)["cards"] == 0     # the camera one, once
+        items = list_reviews(cfg, "pending", rtype="setaside")["items"]
+        assert len(items) == 1 and items[0]["kind"] == "setaside" and "Canon" in items[0]["detail"]["camera"]
+        decisions.save(cfg, "reviews", [{"id": items[0]["id"], "choice": "reject"}])
+        res = decisions.process(cfg, "reviews", rtype="setaside")
+        assert (res["done"], res["failed"]) == (1, 0)
+        m = Manifest(cfg.manifest, cfg.tz)
+        f = m.db.execute("SELECT * FROM files WHERE id=?", (items[0]["file"]["id"],)).fetchone()
+        m.close()
+        assert f["status"] == "processed" and "/processing/" in f["current_path"] and Path(f["current_path"]).is_file()
+    finally:
+        fake.close()
+
+
+@needs_exiftool
+def test_ollama_recheck_changes_recommendations_only(tmp_path, monkeypatch):
+    """0.13.0: the Ollama re-check changes Cur8's recommendation (never a choice), records every answer, and a
+    stopped run carries on where it left off."""
+    import csv as _csv
+
+    from imagepipe.phase3 import ollamacheck as oc
+    from imagepipe.phase3.run import p3_schema
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "photo", "confidence": "high", "why": "scenery"})
+    try:
+        img = stack / "sorted" / "images" / "oc"
+        for n in range(4):
+            save(picture(160 + n), img / f"p{n}.jpg")
+        run_phase2(cfg)
+        m = Manifest(cfg.manifest, cfg.tz)
+        p3_schema(m.db)
+        ids_ = [r[0] for r in m.db.execute("SELECT id FROM files ORDER BY id")]
+        ins = "INSERT INTO reviews (kind, file_id, other_id, proposal, detail, status, batch) VALUES (?, ?, ?, ?, '{}', 'pending', 'b')"
+        m.db.execute(ins, ("classify", ids_[0], None, "06-screenshot"))
+        m.db.execute(ins, ("duplicate", ids_[1], ids_[2], "08-size-dup"))
+        m.db.execute(ins, ("classify", ids_[3], None, "06-screenshot"))
+        m.db.execute("UPDATE reviews SET choice='reject' WHERE file_id=?", (ids_[3],))      # chosen: left alone
+        m.db.commit()
+        m.close()
+        monkeypatch.setattr(oc, "_ask", lambda url, model, prompt, im: {"same": "different", "keep": 2,
+                                                                          "confidence": "high", "why": "other day"})
+        res = oc.run_ollama_recheck(cfg)
+        assert (res["checked"], res["changed"]) == (2, 2)
+        cards = {i["kind"]: i for i in list_reviews(cfg, "pending")["items"] if not i["choice"]}
+        assert cards["classify"]["detail"]["recommend"] == "reject" and cards["classify"]["choice"] is None
+        assert cards["duplicate"]["detail"]["recommend"] == "reject"
+        assert cards["duplicate"]["detail"]["ollama_check"]["changed"] is True
+        rows = list(_csv.DictReader(open(res["report"], encoding="utf-8")))
+        assert {r["before"] for r in rows} == {"move:excluded/06-screenshot", "accept"} and all(r["changed"] == "yes" for r in rows)
+        # a stopped run carries on: only the card not yet checked is asked
+        m = Manifest(cfg.manifest, cfg.tz)
+        rid = m.db.execute("INSERT INTO ollama_check_runs (rtype, started_at) VALUES ('', 'x')").lastrowid
+        first = m.db.execute("SELECT id FROM reviews WHERE kind='classify' AND choice IS NULL").fetchone()[0]
+        m.db.execute("INSERT INTO ollama_checks (run_id, card_id) VALUES (?, ?)", (rid, first))
+        m.db.commit()
+        m.close()
+        assert oc.run_ollama_recheck(cfg)["checked"] == 1
+    finally:
+        fake.close()

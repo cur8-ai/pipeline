@@ -27,7 +27,10 @@ LABELS = [
     ("photo", "a photograph of people, places, animals or things"),
     ("photo", "a scanned old printed photograph"),
     ("photo", "a page of a photo album with photographs and handwritten captions"),
-    ("screenshot", "a screenshot of a phone or computer screen"),
+    ("photo", "a landscape or nature photograph"),           # 0.13.0: scenery from phones was called a screenshot
+    ("photo", "a photo taken with a phone camera"),
+    ("screenshot", "a screenshot of a phone or computer screen showing apps, menus, buttons, a status bar or a "
+                   "taskbar"),
     ("meme", "a meme: a picture with large caption text over it"),
     ("meme", "a graphic design, logo, illustration, cartoon or clip art"),
     ("document", "a scanned document, letter, form, receipt or page of text"),
@@ -86,6 +89,25 @@ def load(path: str, edge: int = THUMB) -> Image.Image:
         im = im.convert("RGB")
         im.thumbnail((edge, edge))
         return im
+
+
+PAD_ASPECT = 1.6   # longer side / shorter side from which a picture is padded to a square for the class scores
+
+
+def pad_square(im: Image.Image) -> Image.Image:
+    """The picture centred on a grey square (0.13.0): the image model squashes everything to a square, and a tall
+    phone picture squashed thin looks like a phone screen. Used for the photo/screenshot/meme/document scores only;
+    the fingerprint keeps the usual picture so old and new batches still compare."""
+    w, h = im.size
+    side = max(w, h)
+    out = Image.new("RGB", (side, side), (128, 128, 128))
+    out.paste(im, ((side - w) // 2, (side - h) // 2))
+    return out
+
+
+def needs_pad(im: Image.Image) -> bool:
+    w, h = im.size
+    return min(w, h) > 0 and max(w, h) / min(w, h) >= PAD_ASPECT
 
 
 def jpeg_b64(im: Image.Image) -> str:
@@ -472,8 +494,12 @@ OLLAMA_PROMPT = (
     '{"category": one of "photo", "screenshot", "meme", "document", "confidence": one of "high", "medium", "low", '
     '"why": a few words}. '
     "photo = a real photograph, including scans of old printed photos and photo-album pages with handwritten "
-    "captions. screenshot = a capture of a phone or computer screen. meme = a meme, graphic, logo, illustration or "
-    "cartoon. document = a letter, form, receipt, page of text, ID card or passport."
+    "captions. A photograph taken OF a TV, monitor, projector or phone screen is a photo. "
+    "screenshot = a capture made by a phone or computer of its own screen: it shows the screen's own parts - a "
+    "status bar or navigation bar, a taskbar, a menu bar or dock, a desktop panel, window title bars, or app "
+    "buttons and menus (phone, Windows, macOS or Linux). Scenery, people or objects with none of those parts are a "
+    "photo. meme = a meme, graphic, logo, illustration or cartoon. document = a letter, form, receipt, page of "
+    "text, ID card or passport."
 )
 
 

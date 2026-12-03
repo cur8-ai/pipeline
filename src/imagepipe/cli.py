@@ -456,15 +456,39 @@ def cmd_phase3_process(cfg, args) -> int:
     if cfg.triage is not None:
         _triage_cfg(cfg)
     try:
-        res = process(cfg, args.scope, args.batch or "", args.field or "")
+        res = process(cfg, args.scope, args.batch or "", args.field or "", getattr(args, "type", None) or "")
     except (NotReady, Phase2Error) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     body = f"{res['done']:,} done, {res['failed']:,} couldn't be done"
-    title = f"ImagePipe {args.scope} processed" + (f" ({args.batch})" if args.batch else "")
+    title = f"Cur8 {args.scope} processed" + (f" ({args.type})" if getattr(args, "type", None) else
+                                             f" ({args.batch})" if args.batch else "")
     notify.send(cfg.notify, "finished" if res["status"] == "finished" else "error", title, body,
                 "success" if not res["failed"] and res["status"] == "finished" else "warning")
     return 0 if res["status"] == "finished" else 130
+
+
+def cmd_phase3_setaside_cards(cfg, args) -> int:
+    from imagepipe.phase3.setaside import make_cards
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    make_cards(cfg)
+    return 0
+
+
+def cmd_phase3_ollama_recheck(cfg, args) -> int:
+    from imagepipe.phase3.ollamacheck import run_ollama_recheck
+
+    try:
+        res = run_ollama_recheck(cfg, args.type or "")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    notify.send(cfg.notify, "finished" if res["status"] == "finished" else "error", "Cur8 Ollama re-check",
+                f"{res['checked']:,} checked, {res['changed']:,} recommendation(s) changed",
+                "success" if res["status"] == "finished" else "warning")
+    return {"finished": 0, "interrupted": 130}.get(res["status"], 1)
 
 
 def cmd_phase4_run(cfg, args) -> int:
@@ -733,11 +757,14 @@ def build_parser() -> argparse.ArgumentParser:
     many.add_argument("--count", type=int, help="this many batches (default 1)")
     many.add_argument("--all", action="store_true", help="every batch waiting")
     p3r.set_defaults(func=cmd_phase3_run)
-    p3p = p3sub.add_parser("process", help="do the choices saved on the Review or Conflicts tab, one batch at a "
-                           "time (refused while any card has no choice)")
+    p3p = p3sub.add_parser("process", help="do the choices saved on the Review or Conflicts tab (Review: one type, "
+                           "the chosen cards only; Conflicts: refused while any card has no choice)")
     p3p.add_argument("--scope", choices=("reviews", "conflicts"), required=True)
     p3p.add_argument("--batch", help="this batch only (default: every batch)")
     p3p.add_argument("--field", choices=("date", "gps", "write"), help="conflicts: only this kind")
+    from imagepipe.phase3.run import REVIEW_TYPES
+
+    p3p.add_argument("--type", choices=tuple(REVIEW_TYPES), help="reviews: only this type of card (0.13.0)")
     p3p.set_defaults(func=cmd_phase3_process)
     p3f = p3sub.add_parser("fetch-albums", help="export album pages approved in ScanSplitter into sorted/images")
     p3f.set_defaults(func=cmd_phase3_fetch_albums)
@@ -745,6 +772,13 @@ def build_parser() -> argparse.ArgumentParser:
     p3r.add_argument("--scope", choices=("reviews", "conflicts"), default="reviews")
     p3r.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     p3r.set_defaults(func=cmd_phase3_recheck)
+    p3sa = p3sub.add_parser("setaside-cards", help="a Review card for each camera photo in excluded/06-screenshot "
+                            "(nothing moves until you choose)")
+    p3sa.set_defaults(func=cmd_phase3_setaside_cards)
+    p3o = p3sub.add_parser("ollama-recheck", help="show every waiting Review card without a choice to Ollama again; "
+                           "only Cur8's recommendation can change (0.13.0)")
+    p3o.add_argument("--type", choices=tuple(REVIEW_TYPES), help="only this type of card (default: every type)")
+    p3o.set_defaults(func=cmd_phase3_ollama_recheck)
     p3s = p3sub.add_parser("status", help="batches done, reviews waiting")
     p3s.set_defaults(func=cmd_phase3_status)
 

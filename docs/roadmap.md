@@ -11,9 +11,15 @@ then on a small real drop, before the next begins.
 | 2 | Feeder (copies from read-only sources, throttled by free space; extracts image files from zip archives, recording `<zip> → <member>` as the source), Google Takeout JSON reader (restores dates and GPS kept only in Takeout's `.json` files), stages 1-4 (inbox, ID check + fingerprint, PDFs via ScanSplitter, exact dupes), excluded folders + CSV log, cross-dataset copy-verify-remove, status web page | In progress (0.5): stages 1, 2 and 4, Takeout dates/GPS, excluded folders + CSV log, conflict review, decode/orientation/burst/low-res flags and the ready check are built; PDFs moved to triage (`check-pdfs`). Not yet: feeder from read-only sources, cross-dataset copy |
 | 3 | Stage 5 classify (SigLIP/CLIP, OCR, vision tiebreak), stage 6 similar dupes (rotation/crop aware, keeper scoring, metadata merge), RAW working copies, small-image recheck | Done (0.9.x): plus album pages via ScanSplitter, the Review tab |
 | 4 | Stage 7 dates, stage 8 location (time neighbours, GeoCLIP, vision guess) | Built (0.10.0) - see [Phase 4](stages/phase4.md) |
-| 5 | Stage 9 A-Eye (with sidecar merge), stage 10 digiKam pause and release | Planned |
+| 5 | Stage 10 digiKam pause and release | Planned |
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
+
+**0.13.0** - Review cards by type (a button per type with its count), each with its own Process that does the
+chosen cards and leaves the rest waiting; screenshot rules (Ollama must agree unless a screenshot name or folder
+says so; a system-bar question; scans are never screenshots; tall pictures padded, not squashed; better image-model
+descriptions; screen size only supports); Tools: re-check waiting Review cards with Ollama (recommendations only,
+recorded for a better model later) and Review set-aside camera photos; A-Eye dropped from the roadmap.
 
 **0.12.2** - the Review cards list really is quick now: the hide-duplicates check was one query that re-read every
 waiting card for each duplicate card (13,000 cards: about a minute per call); it is now two plain reads (0.02 s).

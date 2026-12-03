@@ -33,6 +33,28 @@ Signals, cheapest first:
    (#95) - it still goes to review if it carries your work.
 4. Ollama, for calls below **Not a photo: unsure below** (`classify_review`).
 
+**Screenshots, 0.13.0** (the image model alone was calling phone scenery screenshots):
+
+1. A **screenshot file name** or a **Screenshots folder** (the photo's own folder) is enough on its own (95 %).
+2. Otherwise the image model's screenshot call, with or without an exact screen size, **needs Ollama to agree**;
+   if Ollama doesn't agree, or isn't set up, it stays a photo (counted `screenshot-not-confirmed`, or
+   `camera-kept-as-photo` when it has camera details).
+3. Ollama's question asks for a screen's own parts: a phone status or navigation bar, a Windows taskbar, a
+   macOS menu bar or Dock, a Linux desktop panel, window title bars, app buttons or menus. A photo taken **of**
+   a TV, monitor, projector or phone screen is a photo.
+4. A **scanner's** picture is never a screenshot: the next most likely kind is used instead.
+5. An exact screen size only supports (it no longer adds 30 %).
+6. Pictures 1.6:1 or longer (tall phone shapes) are scored on a copy padded to a square, not squashed; the
+   fingerprint for duplicates is unchanged, so old and new batches still compare.
+7. The image model has two more photo descriptions (a landscape or nature photograph, a photo taken with a phone
+   camera) and a screenshot description that names apps, menus, buttons, a status bar or a taskbar.
+
+**Tools, 0.13.0:** *Re-check waiting Review cards with Ollama* shows every waiting card without a choice (one type
+or all) to Ollama again and can change Cur8's recommendation - never a choice; duplicates and crops side by side,
+groups as a numbered grid; every answer in the `ollama_checks` table and a CSV on the Logs tab; a stopped run
+carries on. *Review set-aside camera photos* makes a card for each picture in `excluded/06-screenshot` with camera
+details (Bring it back / Leave it set aside).
+
 | Call | Goes to | When |
 |---|---|---|
 | photo | stays | |

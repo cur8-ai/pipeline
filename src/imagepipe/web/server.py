@@ -59,9 +59,11 @@ JOBS = {
     "phase4-dry": "Phase 4 dates and location (dry run)",
     "phase4-run": "Phase 4 dates and location (writes into the photos)",
     "phase4-geotest": "Phase 4: GeoCLIP test",
-    "process-reviews": "Review: process batch",
+    "process-reviews": "Review: process chosen cards",
     "process-conflicts": "Conflicts: process batch",
     "album-fetch": "Fetch split photos (album pages)",
+    "setaside-cards": "Review set-aside camera photos (makes Review cards)",
+    "ollama-recheck": "Re-check waiting Review cards with Ollama",
     "recheck-reviews-dry": "Review tab: re-check cards made under older rules (dry run)",
     "recheck-reviews": "Review tab: re-check cards made under older rules",
     "recheck-conflicts-dry": "Conflicts tab: re-check cards made under older rules (dry run)",
@@ -154,9 +156,27 @@ def build_argv(job: str, opts: dict) -> list[str]:
             if field not in ("date", "gps", "write"):
                 raise ValueError("Unknown conflict kind")
             argv += ["--field", field]
+        rtype = str(opts.get("rtype") or "").strip()
+        if rtype and job == "process-reviews":
+            from imagepipe.phase3.run import REVIEW_TYPES
+
+            if rtype not in REVIEW_TYPES:
+                raise ValueError("Unknown Review type")
+            argv += ["--type", rtype]
         return argv
     if job == "album-fetch":
         return ["phase3", "fetch-albums"]
+    if job == "setaside-cards":
+        return ["phase3", "setaside-cards"]
+    if job == "ollama-recheck":
+        rtype = str(opts.get("rtype") or "").strip()
+        if rtype:
+            from imagepipe.phase3.run import REVIEW_TYPES
+
+            if rtype not in REVIEW_TYPES:
+                raise ValueError("Unknown Review type")
+            return ["phase3", "ollama-recheck", "--type", rtype]
+        return ["phase3", "ollama-recheck"]
     if job in ("recheck-reviews-dry", "recheck-reviews", "recheck-conflicts-dry", "recheck-conflicts"):
         return ["phase3", "recheck", "--scope", job.split("-")[1]] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-fix-boxes-dry", "ss-fix-boxes"):
@@ -942,12 +962,13 @@ def make_handler(app: App):
 
                     self._json(list_reviews(app.cfg(), q.get("which") or "pending",
                                             min(int(q.get("limit") or 100), 500), int(q.get("offset") or 0),
-                                            q.get("batch") or "", q.get("undecided") in ("1", "true")))
+                                            q.get("batch") or "", q.get("undecided") in ("1", "true"),
+                                            q.get("rtype") or ""))
                 elif url.path == "/api/decisions/status":
                     from imagepipe.phase3.decisions import status
 
                     self._json(status(app.cfg(), q.get("scope") or "", q.get("batch") or "", q.get("field") or "",
-                                      int(q.get("page_size") or 25)))
+                                      int(q.get("page_size") or 25), q.get("rtype") or ""))
                 elif url.path == "/api/thumb":
                     size = {"1080": 1080, "2048": 2048}.get(q.get("size") or "", 360)
                     body = app.pdf_thumb(int(q.get("card") or 0), size) if q.get("card") else \
