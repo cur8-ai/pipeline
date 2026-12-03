@@ -277,22 +277,31 @@ class Phase3(Phase2):
         def prep(r):
             try:
                 im = ft.load(r["current_path"])
-                return r, ft.jpeg_b64(im), ft.hashes8(im), None
+                pad = ft.jpeg_b64(ft.pad_square(im)) if ft.needs_pad(im) else None  # 0.13.0 (D)
+                return r, ft.jpeg_b64(im), ft.hashes8(im), None, pad
             except Exception as exc:  # noqa: BLE001 - recorded, the run carries on
-                return r, None, None, f"{type(exc).__name__}: {exc}"
+                return r, None, None, f"{type(exc).__name__}: {exc}", None
 
         with ThreadPoolExecutor(self.p3.workers) as pool, \
                 Progress(f"Stage 5/6 image model {self.batch}", total=len(todo)) as prog:
             for start in range(0, len(todo), self.p3.ml_batch):
                 chunk = list(pool.map(prep, todo[start:start + self.p3.ml_batch]))
                 ok = [c for c in chunk if c[1] is not None]
-                for r, _b, _h, err in chunk:
+                for r, _b, _h, err, _p in chunk:
                     if err:
                         self.m.event(self.run_id, r["id"], STAGE, "unreadable", err)
                         self.stats["unreadable"] += 1
                 if ok:
                     embs, logits = self.with_service("cur8-ml", lambda: self.ml.embed([c[1] for c in ok]))
-                    for (r, _b, hs, _e), emb, lg in zip(ok, embs, logits):
+                    padded = [c for c in ok if c[4]]
+                    if padded:  # tall or wide pictures: class scores from the padded square, not the squashed one
+                        labels = [t for _c, t in ft.LABELS]
+                        plg = self.with_service("cur8-ml", lambda: self.ml.scores([c[4] for c in padded], labels))
+                        by_id = {c[0]["id"]: lg for c, lg in zip(padded, plg)}
+                        logits = [list(by_id[c[0]["id"]])[:len(labels)] + list(lg[len(labels):]) if c[0]["id"] in by_id
+                                  else lg
+                                  for c, lg in zip(ok, logits)]
+                    for (r, _b, hs, _e, _p), emb, lg in zip(ok, embs, logits):
                         self.m.db.execute(
                             "INSERT INTO p3_files (file_id, emb, hashes, scores, album, updated_at) "
                             "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(file_id) DO UPDATE SET emb=excluded.emb, "
@@ -319,28 +328,36 @@ class Phase3(Phase2):
         make, model = md.get("make") or r["camera_make"], md.get("model") or r["camera_model"]
         scanner = ft.is_scanner(make, model)
         camera = bool((make or model or "").strip()) and not scanner  # a scanner isn't a camera (#96)
+        orig = Path(self.original_path(r["id"]) or r["current_path"])
         named = bool(ft.SCREENSHOT_NAME.search(name))
-        if named:
+        in_folder = bool(ft.SCREENSHOT_NAME.search(orig.parent.name))   # 0.13.0: a Screenshots folder counts too
+        if scanner and cls == "screenshot" and not (named or in_folder):
+            # C (0.13.0): nobody scans a screenshot - the next most likely kind instead
+            rest = {k: v for k, v in scores.items() if k != "screenshot"}
+            cls = max(rest, key=rest.get)
+            conf = rest[cls]
+            how.append("scanned - not a screenshot")
+        if named or in_folder:
             cls, conf = "screenshot", max(conf if cls == "screenshot" else 0.0, 95.0)
-            how.append("name says screenshot")
-        elif (w, h) in ft.SCREEN_SIZES and not camera and extension(name) in ("png", "jpg", "jpeg", "heic", "webp"):
-            if cls in ("screenshot", "photo"):
-                cls, conf = "screenshot", max(scores.get("screenshot", 0.0) + 30.0, conf if cls == "screenshot" else 0)
-                conf = min(conf, 97.0)
-                how.append(f"exact screen size {w}x{h}, no camera")
+            how.append("name says screenshot" if named else "in a Screenshots folder")
+        elif (w, h) in ft.SCREEN_SIZES and not camera and cls == "screenshot":
+            how.append(f"exact screen size {w}x{h}, no camera (supporting only)")   # G (0.13.0): no +30 any more
         asked = False
         decided_by_ollama = False
-        if camera and cls in ("screenshot", "meme") and not named:
-            # a photo with camera EXIF is only a screenshot/meme if Ollama agrees (#114)
-            how.append("has camera EXIF")
+        if (cls == "screenshot" and not (named or in_folder)) or (camera and cls == "meme"):
+            # A (0.13.0): the image model alone (or with a screen size) never makes a screenshot - Ollama must agree.
+            # A photo with camera EXIF is only a meme if Ollama agrees too (#114).
+            if camera:
+                how.append("has camera EXIF")
+            want = cls
             ans = self.ask_ollama_class(r, how) if self.ollama else None
             asked = self.ollama is not None
-            if ans and ans["category"] in ("screenshot", "meme") and ans["confidence"] != "low":
-                cls, conf, decided_by_ollama = ans["category"], {"high": 92.0, "medium": 75.0}[ans["confidence"]], True
+            if ans and ans["category"] == want and ans["confidence"] != "low":
+                conf, decided_by_ollama = {"high": 92.0, "medium": 75.0}[ans["confidence"]], True
             else:
                 how.append("kept as a photo: " + ("Ollama doesn't agree" if ans else "no Ollama to confirm"))
                 cls, conf = "photo", 0.0
-                self.stats["camera-kept-as-photo"] += 1
+                self.stats["camera-kept-as-photo" if camera else "screenshot-not-confirmed"] += 1
         elif cls != "photo" and camera:
             conf *= 0.7
             how.append("has camera EXIF")

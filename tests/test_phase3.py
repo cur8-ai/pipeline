@@ -144,7 +144,9 @@ def test_features_unit():
 
 @needs_exiftool
 def test_dry_run_then_real_run_and_review(tmp_path, monkeypatch):
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    # 0.13.0 (A): the image model alone never makes a screenshot - Ollama agrees here
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high",
+                                                            "why": "status bar"})
     try:
         img = stack / "sorted" / "images" / "s"
         save(picture(1), img / "beach.jpg")
@@ -820,11 +822,14 @@ def test_camera_photo_is_not_a_screenshot_unless_ollama_agrees(tmp_path, monkeyp
     try:
         img = stack / "sorted" / "images" / "c"
         save(picture(81, mark=(255, 0, 0)), img / "screen-ish.jpg", model="Canon EOS 5D")   # model says screenshot
-        save(picture(82, mark=(255, 0, 0)), img / "chat.jpg", model="")                     # a real screenshot
+        save(picture(82, mark=(255, 0, 0)), img / "chat.jpg", model="")                     # model only, no camera
+        save(picture(83, mark=(255, 0, 0)), img / "Screenshot_20150614.jpg", model="")      # named: enough alone
         run_phase2(cfg)
         res = run_phase3(cfg)
-        assert res["stats"]["camera-kept-as-photo"] == 1 and res["stats"]["excluded:06-screenshot"] == 1
-        assert fake.calls["ollama"] == 1                                    # asked about the camera photo only
+        # 0.13.0 (A): the model alone never makes a screenshot - Ollama (here: "photo") must agree; a name is enough
+        assert res["stats"]["camera-kept-as-photo"] == 1 and res["stats"]["screenshot-not-confirmed"] == 1
+        assert res["stats"]["excluded:06-screenshot"] == 1
+        assert fake.calls["ollama"] == 2                                    # not asked about the named one
     finally:
         fake.close()
 
@@ -836,7 +841,7 @@ def test_bad_photo_doesnt_stop_the_run_and_rerun_makes_no_second_cards(tmp_path,
     from imagepipe.phase3 import run as p3run
     from PIL import ImageOps
 
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high", "why": "x"})
     try:
         img = stack / "sorted" / "images" / "b"
         save(picture(91), img / "ok.jpg")
@@ -1009,7 +1014,7 @@ def test_move_to_any_endpoint_and_ignore(tmp_path, monkeypatch):
     from imagepipe import endpoints
     from imagepipe.phase3 import decisions
 
-    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "screenshot", "confidence": "high", "why": "x"})
     try:
         keys = [e.key for e in endpoints.move_list(cfg)]
         assert "sorted/documents" in keys and "excluded/18-junk" in keys and "quarantine/uncertain" in keys
@@ -1413,3 +1418,40 @@ def test_pages_dont_wait_while_a_job_writes(tmp_path, monkeypatch):
     finally:
         job.rollback()
         job.close()
+
+
+def test_pad_square_unit():
+    tall = Image.new("RGB", (100, 220), (255, 0, 0))
+    assert ft.needs_pad(tall) and not ft.needs_pad(Image.new("RGB", (120, 90)))       # 4:3 isn't padded
+    sq = ft.pad_square(tall)
+    assert sq.size == (220, 220) and sq.getpixel((2, 2)) == (128, 128, 128) and sq.getpixel((110, 110)) == (255, 0, 0)
+    assert "taskbar" in ft.OLLAMA_PROMPT and "OF a TV" in ft.OLLAMA_PROMPT
+
+
+@needs_exiftool
+def test_screenshot_rules_0_13(tmp_path, monkeypatch):
+    """0.13.0: a scanner's picture is never a screenshot (C); a Screenshots folder is enough on its own; a screen
+    size only supports (G); tall pictures are scored padded to a square (D)."""
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "photo", "confidence": "high", "why": "x"})
+    try:
+        img = stack / "sorted" / "images"
+        save(picture(141, mark=(255, 0, 0)), img / "scans" / "page.jpg", model="Epson Perfection V600")
+        save(picture(142, mark=(255, 0, 0)), img / "Phone" / "Screenshots" / "IMG_0001.jpg", model="")
+        save(picture(143, size=(1080, 1920), mark=(255, 0, 0)), img / "Phone" / "tall.jpg", model="")
+        run_phase2(cfg)
+        res = run_phase3(cfg)
+        s = res["stats"]
+        assert s["excluded:06-screenshot"] == 1                         # the Screenshots folder one, no Ollama
+        assert fake.calls["ollama"] == 0                                # scan: not a screenshot; tall: scored padded
+        how = {Path(r["rel_path"]).name: r["cls_how"] for r in _p3_rows(cfg)}
+        assert "scanned - not a screenshot" in how["page.jpg"] and "Screenshots folder" in how["IMG_0001.jpg"]
+    finally:
+        fake.close()
+
+
+def _p3_rows(cfg):
+    m = Manifest(cfg.manifest, cfg.tz)
+    try:
+        return m.db.execute("SELECT f.rel_path, p.cls_how FROM files f JOIN p3_files p ON p.file_id=f.id").fetchall()
+    finally:
+        m.close()
