@@ -1,0 +1,1611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cur8</title>
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAATrklEQVR42s2bf5RdZXnvP8/77n3OmZkkgCGYZJBYrAWhYgUparlAKEUidLVVM3ah/LhaxSqEglJblzoZFy57RREt2kWXWikl4sRSW70oAUnoleuiNlbLShSpFkgyAyZBksn8OHvv9/3eP959zpkA9ebHjHWvleyzzpm99/s87/Pj+3yfZxvzdgw72GqwPtRf2LJla041i+cS/avMeCFoUGghmAdFwZRJ22W21czfn8ttemz8xh/27rnaz7rfnBw2D5IbrHadhQ4OrjmFyBBwgaSTzbKWmYEiWAQkuv9jYJh5DAO0D+NBM77YLt0dTz758UmQwVqDkfhLqIBh11nY4OAVL1bsez/Sxc7lmVQiVcIIBmAGwpJA9SFTvSIZhpnLnDXAHFLxYxE/tG3HJ/92Lq1hDhWQFrRixWWtUB75p5LebeSLpHYUqpAcZs66G610rk9o/xWZORACYrILn5s5osI9Lgt/8vjjf7kVhjMYqX4JFHB2BvdXy5e/4wSjeZsjOz3ENgalkK83FWEk85+9AuvKb7UfCMAZpp5+MCJCzjXzqLAHV16+ffvNXzlcS/BzYPYZ3FotX37Vy438bsOdGONMuzZy19tcZ4aZWS2xAWZ65oZYZ0tmWYaZpRO4qFA5o89o/OGihadN7Z34wrdg1MN6/TcoYLWHz4Rly951qpfbAPZ8qSgNMuuKksSuz5gIgmBg5pw3nDPMgZwZUSIk/zCrQ0FXGSkumEOKiiF61/eahQtP3bd34roHDlUJ/vAC3mfi4OCaFyN3L3CMCCWYNwzMUC12vbURmczyzFzuQQ542rBdQnuSmL7frOmdOS8CwmLn+q41dF1XiBCcb6xauPD070xMvOdHaU336xcRAwyGbdmy8ZbR+r9m/mWK7RIzb10HrpObACw4y3KcIyhslviyme6vKv2kWqRp8y35n7X7s8yOlzjDyS7CdK4zZyGWpYGfLXo6CUE0yxywy3z58m3bbh4/2BSZHaLpOxgJZld+0FvjZVWYajssl4RwyfhlneVWzjXzSPgB8P6xsSO+st8Cf9r9NAE8CXwbuGnZsmvPlMINzrVeGWO7BPkUQJN31CcnheBc65gYqo+CvTmtbV4tYNjBiJYsuer4POMhoAExrQhXeyr1IhW8a2ZR1RdmFuVrdj98w0RtPR62CkZjbwkChhycZECEkchpb88Hx/puMvw7o8rSiL4OBvulB0BmjqDqN8fHP/3dg8kMh2ABWw2IDe/+xMz3xViUYNl+gpgDKXjXyqLKv9oxftM7Ge9kjJGql7vtmXsR9guwm2+pdmDvWr50zR6zxp9L7dLAS+qI3VFGNMtzR7gSeMt8WoABWrr0qiVpC7W4a5Mp3nc2JjjXyIKq+8bGP3kejDrYooOHrzJY62GkWrr0qjszl/9BjEVSQkIVnUfLMA/sxvtf2779E0/V2vn/BkR3kObvU+pwq8zyo4HKZimxh+3MxRgmzekd6ev1HBp2t4QEAefyq6Ww1xletcl3kaRkIlbmmoslnZuuXX9Ash2kAramwoV4QRffPEPHwoJzTSfiuh07PvVInZ8PA7OPRBj1Y2M3bjPTF82aziDoGQ+WUpolcHb6ZovNtQJSaXva23Ohl0YFq7dIdP9JICcCjubtcwe11ydzMH1JBKBTU2gWnHYmgmF6afpybZhjBaSHHbOt9TzEsXW8qtfRCUrIzLwUd5L1P5QuWj0HZetoBBRj/pAIuzDLkHULaKnOuwqAHcdJqxu9amvOFLDWABoNf4wZi1JBrw7KTbDEkOHBtG37W3l67uqtJOz4+I27JBs384ioZ0Ryq41w4bKfHbWI5/LPw1PA1hrbVQPgHd2KpucAaaEOi9rDyEhMmAExh4eJsmeT6hApsx21abagb/amzZECThJACL5KtUpdrkgd6FPLGhE06gXMqfBJfmXUz6whZ0/HMpCmJ/PdE3UAnes0CFK1W6IN5pR8nm5EFk4KyHjh8351eNGB+uGBoU849thrlgPHiZDYJM2qkpDMHDJ27rn8hXsP9M4HEwMEUAwMPGWmp7rxr2sLqXyVQnD4wQXF5Et7/OBhHw6wSuGVzvIjFVWqS6V1dSzM48x+cDDu5w4uEA27n/3kf+0B+6HhqVnNbjioS9eAeSKsrrPAzzMnQzKGh10dyu3n4A85uYt76qil69mYDCNiDx6MbO4QdgKhb7lEJSglAM2qfJ1XLETQZce+7H2DMNTZjaSq0VHPxuEMyTATZmJkJNbskPb7fRbXODh4zctMXCSVAcl3Tc+l0tAwH1VGZXFj/aw4H8VQumnuvxLK6s/BvLrPqXmLtPDKxJHx6em1wNs4bTzjY8OOlSMVQ0M1QBmBm29ewPNai5rTRatx1NI9Ezt37mVoqOz+Xt/0tNPeno+Ph087XENQpj4C1qPLLJrlXoR/GX/8qH+r64ADUsChlsNx+dI1dzuy86OKEsNbN+1GSJQXLjsiL/p1+ROP/MWtANxyS+4HF5wdVa7Cud/E8StELUDKMDeNy3eR55st6BvNn85smv7sfzzB/SPVssGr/sope4fqQmi2QZqZSaqc688D1VvGxj7+NwfDFh9qOUzM9AkLnD+LpkoOEhSd5blyT7Di9tYj45v61q1b3l6cvUmUbw7enUI+ADFCDBCVPosBKI9mQetEFi56k7V/+qfcP3LDsuOuud6VvCOqXZhZljynR49JCs7yPKr4gfPcUe9+mGdKbLXH1ofly9bc5ZWtipopEhviM/P9yBUPanzy6h27XvdI9v2Jd6kIa+JA82i1C2gXVaK4zTA5nCXooBDJmw2bnt6tBdnbOOeSfzj2V977SYqwJobp0lCXFkvyuxoEu2iukUWrfnvHjpvuO1ia/BApsZOEMDuieXXcW77aKlsE3mLu274IV2//41Nu5bwjL3UPPv21sKh5tKoCJieLZLM4MEeHNgsKtBq5NRZiu/d8PS4r3vrCV/yfRrHiuvtd5c6KcaY0M5+yXkxo11xKutGC8808WPv6HTs+dd+h9AjscNtgx7z4Peflk+4u+eJ7jSdnLnl064W5e3TmrzXQfJWmpyCGAsnPLpy6AVVAfyuzmeoJDfSv4dW/t375se9+JxY+6oIbkKoyER1C6lADaf8NXzrXala0bxsb++Sltd+Hg4XedtgIzUbi0S+47tQVj+95aPN9Z7/T2rpJ/U0oiwLkMWfEulLuMMWRSKuRWwSmZj6n1y69+iV27/KJ45u3WFmujOUkQolit1770AyTokxUPhtoBFfeuf34hW/kfmINe3UoCOswqtSTDcGux659+LubVq0na90kQrCZdmkiQ1i3aDODoEiQo7+V20x4SC238g0XXnbF84+/970TK9xWV5QrY5guMAuGeevsvLpQO5os+ry/ESk+v33bja/nmK3iQEu/ObWA4eGMkZGK0c+eYEcO/KMWtE5g374CmTdkkmqSuIZtMURazcymZiqTPhAvuuwvBpt/doaW+79xRXhJrPZFwwXDvDrcSq2AlPBd5cgbvtlHLPd+4PEnbr6+OfqFle03XL6xC6p+YQoYHfUMDQX+/vOn0vJfo5kvI5QFLktBNdSu6FyCy2Yw0JfZxPR3tKx56StP+dhj/7nitz7ho7/CScTQLpC8Q5Za4TaLYIpBRHOuL6PpxhuT4Y9+svPKB7L//e07w0DjXNs98f74hrd+GI16bCjMvwKU/J6v3vHr5GETLi6mDCWZ93V93Gv/RgWaWVZ//xF+503vO2b5+37P+fLTvoiDimXATIacFLuLSbwnEckZmQ8+Eq36/IId/3LNf/xo7Ulu29SXY8MGmdhbMtCXu10T18bXv+0TbNyYsXJlNX8KGK4x/RknLybTt8l4Ee2ZDjStTb4m6yMVfc3c2u3H5O3SE377+/828ZKBL9h09TrKKRTLwnA+VZBg9XYneOtys0QpRMc92vHke8d05sP+rv6PqJmtid6gLEsLwckskjdyP61V4aKLv9G1znlRQH1zu+u2v9fC/tcxNVVgLiPGlKKsy1dWDPTlTLUfYKZ849JLHsriksb3WkXfkQp7iKqCYg3mFQG8WdYdjQmheEre3U0r/9zYozd8M3/gzjfHp6evjwsaKzQ1XaXGC44YQBZp5p4YthMav8G3tyQqbuTAaHh3sML7r9++mr7G65jcV2BkydetDvMYIQb6WrlNt+9jPLyG3718x+TvLt4XBuK7ysbe2ypnD4usMDMv8FL0QqWMx6O3u6ssXumb7tfHxm66eOwnN3xz9etHPbuLl4SjFq3QVHs6uWF0Ka06cOaoqpK+1gssTF7PyEjk5JNtbi1AyayP+Mo/HLG3f+rfBccSQ8CZ63JRCaBHGg1PCN+lCmfxmksnn2WSGzdmS668d0W+b99CyraVVMobA9NafOS28c0jU/vB7dWrE50wNBRsw5c/pJb/APv2lMlUHDUaps6V4L1oV6/koss3H6grHBgU3rTJs5Jq4hvtSzTQ9wImJpLpd/JzZ9rDOUNxmnb5P3nt5ZMMD2cMDaWgtHq1Zz2wcmW1E378rGc82qW+XOL0LbB+PayXMTrqdf7rh+0bXzxPzcarKMsS8NRypwEaBRa2ctPMVYLL594CzGQb1v2zGtmZtIsqwdu6LZgYyopF/TkT0x/jvDdd93MissHwczz35yC5jvt99bZzQp/7JiFElALBbE6QLPOmMK7STuS1l+w9EHyQHVDkN4vc+9VB2PcbFEWKzd3GZJeazWyyPS3f/2kkY+3a+F93WEYODrQMDQUkC2ab+Pqtm+lrns5MWSFcl3c1jKoKNBvLKGdOB77J+vVu/47zoQTBc+q/iTOvVqOxkKiA6m5Iz4AifU0j6gFW/sGjrF1rBxqFD/jYtNbXGGEDLoP9gUOtBAtqNsDcqwFYsmQu+gLnpFNon5BkVsTsmS0z4T0Q/xUwzjnHMU+HpM1UVUfijgvSLTiiMNyJAOzcOQescOcm0nE1c1OPudXVnfPJd4OQ9EjSyKa5l3znyWkd3nZTlmBy3SkJqaeFGBFaVAfeuaPFzdTXa/7M6ndo1sRnxT7m+wh1bdEdHrP9R001T+WwsKneXMosvN8h551B7pbt5zbz4gPF88nzZII2exPqtaQxpZnUVV8/BzGgF0i24wycUwf00Rn2lqwufU+cN8GXpIEHy/KX4zOwRHtLnTXURLkzUNw++5rDtIDan6N7jCD2y63dRGBGUUCIZ7FxY8Y5K8OcT6JvqhsQ0rmEKtUCs2Jfrz8rED86UEt0B/zgMv4r0zMJAMVIDwRZus9MWZHnJ1HtOhNDjI7OXSYYHfWMjMTsntEzaeRnUBQV4NKum3BOdRzKmG5Hiuo7KXB+Zg6C4MhIRBhF82FkW2jkKQd3LMB1AZEwQSyGQcaSLYbmwAqEsWSJIVlQ9WE55/azwF6TUDRyowo/5IgXfQ8whtbHuQmCm4Y9Q0PBib+jkace5LMAtTwzRclA3zncs26YlSMVm2/JDtMVjM23JEi94Ytr1dd3FjNFifD7z6YBMYpGw5D7EitXVmwc9nPXHa7dIBYz62yqvRfvszSsW9fznVFBZ56pqYo8H2bDurfxiitKNOqQ3CGZ/eio4xVXlNxz+x/Tyj/IzHSJdVpjs2aHTcJnjqnpvWT+s8n953JIamQkolHP7//RGNE+x4IBR5pIosf6qlc4tYsK7/6aDevejQ0FzGItkO91fZ/D1IeHHar/ZmgoMDQUuOf2a8nzz1AVAaIzs8S5zK5xogIL+h0xforzLx5jdNQfKElqB4FBjbVrjTNOXuzy6rvRM0hZhfRuS2dkVXVvNCbv7+vzVlR3qpl/kP+xest+wiLr5uktW/TM2iHbOHpmCOWfKc8upKxC97puf8E6+T/QaORWFFv0RDyDS348DWs19wqYXZZ+7dbzYl/jboUQQK7zSkeXye25ZqS/lVGUbcO+pqgvEeK3WHXJ+HPcu8Hi8AJHPAvcW3DuzJg5mGkns9cs5Vl3SDPinWF+hqL9W1xw6fe7pO28scK1Etxdf/seHbHwBk1NFomcqHenkx57+g9ARl/LiAGK4imwRzAbM7N9QFPSUZgdC1phrWY/AooiSMS6rUbPdbo7HzHEwIKMvZOXsurNt3V7FfPeF9g4nLFypLK7/+7DWjTwPib2Vb2YUisgdvrX1nm7Ida9gpw8T5N2HVMRECKEChOlErbw3QEwExZl3egRFXDmrdUyTc1cwwWX3NRZ0y+uM1Q3ItyGdcPqb67VzExqhGJZVwF0B8lnP1EIGSbNGnWtX5gyyTpvmyTlxdh7t85MRAX6GjmhmqZdXcGqy2471KbI4fUGbSgyOurj+RePaKr9RnM8yUBfA6JQDJj2h0G92GCAE/KAx8yTPrt0hZLQUb2Xpjq1JjiOGMgJ4XvMtM9m1WW3sXE4O1Th52aOtcO+/tOtx9mC7CMiXkwjh8l2xCwtGnPPfmSngJmVQbrjH3Verd8VxMjp78Pa7X1SvJEd4x/l0usmD2fn5/bFydkU9IZbz7bMX4t0oQb6Pe0CilJAQL2XiZ4hbGfmReCS7ZvzNBvQyGBiai/O7mC6/DgXXvajZz3zl+LV2c6cX12m5v+87pSqCH+I40KkE8kbDTmXdroKKeh1croZOJ8Co3Pp96raa8b3DftqLNt3cMFbtnVjD6vjoXaD5//t8dFRz+ot6ubiW27JeVH/Sx2cLuwU4FeJcalgsaEmOJNZgbTTTONEfijTZowH+Z16tzv3fQ7AdLjH/wPjEyZNINIJAgAAAABJRU5ErkJggg==">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --muted:#677085; --line:#dde1e8; --accent:#2f5bd3;
+          --warn:#b4471a; --ok:#227a4b; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171d; --card:#1c2028; --ink:#e4e7ee; --muted:#9aa3b5; --line:#2e3440; --accent:#7d9cf0;
+            --warn:#f08a5d; --ok:#5fc48c; }
+  }
+  * { box-sizing: border-box; } [hidden] { display:none !important; }
+  body { margin:0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; gap:24px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line);
+           position:sticky; top:0; z-index:5; flex-wrap:wrap; }
+  header h1 { font-size:17px; margin:0; letter-spacing:.2px; }
+  header h1.brand { display:flex; align-items:center; gap:4px; } header h1.brand img { height:30px; width:auto; display:block; }
+  @media (prefers-color-scheme: dark) { header h1.brand img { background:#fff; border-radius:6px; padding:2px 6px; } }
+  header .ver { color:var(--muted); font-size:12px; margin-left:6px; font-weight:400; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { background:none; border:0; padding:7px 12px; border-radius:6px; color:var(--muted); font:inherit; cursor:pointer; }
+  nav button.on { background:var(--bg); color:var(--ink); font-weight:600; }
+  #jobchip { margin-left:auto; font-size:12px; color:var(--muted); }
+  #jobchip.running { color:var(--accent); font-weight:600; }
+  main { padding:20px; max-width:1300px; margin:0 auto; }
+  section.tab { display:none; } section.tab.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 4px; } .card p.sub { margin:0 0 12px; color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap:16px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0; }
+  button.b { font:inherit; padding:7px 13px; border-radius:6px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+  button.b:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { border-color:var(--warn); color:var(--warn); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input[type=text], input[type=password], input[type=number], select, textarea { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px;
+           background:var(--bg); color:var(--ink); }
+  input[type=text], input[type=password] { min-width:260px; } textarea { width:100%; }
+  label.inline { display:inline-flex; gap:6px; align-items:center; margin-right:12px; }
+  pre { font: 12.5px/1.45 var(--mono); background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:10px 12px;
+        overflow:auto; white-space:pre-wrap; word-break:break-word; margin:0; }
+  #log { height:150px; margin-top:10px; white-space:pre; } #log-big { height:480px; white-space:pre; }
+  .bar { height:12px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; margin:8px 0; }
+  .bar div { height:100%; width:0; background:var(--accent); transition:width .4s; }
+  .steps { display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:16px; align-items:start; }
+  .step { margin-bottom:0; display:flex; flex-direction:column; gap:4px; }
+  .step h2 { font-size:17px; display:flex; align-items:center; gap:10px; } .step .hi { margin:0; }
+  .stepno { font-size:11px; font-weight:600; color:var(--muted); letter-spacing:.04em; }
+  .big { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1; }
+  .big:empty { display:none; }
+  .runrow { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px; margin-top:6px; }
+  .runrow .inline, .do .inline { font-weight:600; }
+  button.runbtn { font-weight:600; border-color:var(--accent); color:var(--accent); }
+  button.runbtn.real { border-color:var(--warn); color:var(--warn); }
+  .foot { margin:4px 0 0 !important; } .foot:empty { display:none; }
+  label.stack { display:inline-flex; flex-direction:column; gap:2px; font-size:12px; color:var(--muted); }
+  .tool { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .tool .what { flex:1 1 420px; min-width:0; } .tool .what .sub { margin:2px 0 0; }
+  .tool .when { font-size:12px; color:var(--accent); margin-top:3px; }
+  .tool .do { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; }
+  .journey { display:flex; flex-wrap:wrap; gap:8px; } .jbox { flex:1 1 150px; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:var(--bg); font-size:12px; }
+  .linkbtn { background:none; border:0; padding:0; color:var(--accent); font:inherit; font-weight:600; cursor:pointer; text-align:left; }
+  tr.sel td { background:rgba(47,91,211,.08); }
+  .sub-card h3 { font-size:14px; margin:14px 0 6px; } .sub-card table { margin-bottom:6px; }
+  .spread { display:flex; height:12px; border-radius:3px; overflow:hidden; background:var(--bg); }
+  .sw { display:inline-block; width:10px; height:10px; margin:0 3px 0 8px; vertical-align:middle; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--card); }
+  td.path { font-family:var(--mono); font-size:12px; word-break:break-all; }
+  .muted { color:var(--muted); } .warn { color:var(--warn); } .ok { color:var(--ok); }
+  .pill { display:inline-block; padding:1px 8px; border-radius:20px; background:var(--bg); border:1px solid var(--line); font-size:12px; }
+  .field { display:grid; grid-template-columns: 240px 1fr; gap:10px; padding:8px 0; border-bottom:1px dashed var(--line); align-items:start; }
+  .field .help { color:var(--muted); font-size:12px; margin-top:3px; }
+  .field input[type=text], .field input[type=password] { width:100%; }
+  .rec { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; }
+  .rec .field { grid-template-columns: 180px 1fr; border-bottom:0; padding:4px 0; }
+  .msg { padding:8px 12px; border-radius:6px; margin:8px 0; display:none; }
+  .ready { margin:0 0 6px; font-size:12.5px; color:var(--muted); }
+  .ready:empty { display:none; }
+  .warn-banner { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 12px; border-radius:6px; margin:8px 0; background:rgba(180,71,26,.12); }
+  .warn-banner[hidden] { display:none; }
+  .msg.on { display:block; } .msg.err { background:rgba(180,71,26,.12); color:var(--warn); } .msg.good { background:rgba(34,122,75,.12); color:var(--ok); }
+  .scroll { max-height:560px; overflow:auto; border:1px solid var(--line); border-radius:8px; }
+  .pager { display:flex; gap:8px; align-items:center; margin-top:8px; }
+  .conf { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:12px; }
+  .conf .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+  .conf .thumbs figure { margin:0; font-size:11px; color:var(--muted); text-align:center; }
+  .conf .thumbs img { max-width:180px; max-height:180px; border:1px solid var(--line); border-radius:6px; display:block; }
+  .conf table td { vertical-align:middle; } .conf tr.recrow td { background:rgba(47,91,211,.08); }
+  a { color:var(--accent); }
+  button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .conf.decided { border-color:var(--ok); } .conf.unsaved { border-color:var(--accent); border-style:dashed; }
+  .hi { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%;
+        border:1px solid var(--line); color:var(--muted); font-size:11px; cursor:help; margin:0 8px 0 -4px; user-select:none; }
+  .hi:hover { border-color:var(--accent); color:var(--accent); }
+  .conf .thumbs img.zoomable { cursor:zoom-in; }
+  #zoom { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center;
+          gap:16px; z-index:50; cursor:zoom-out; flex-wrap:wrap; padding:20px; }
+  #zoom.on { display:flex; }
+  #zoom figure { margin:0; color:#eee; font-size:12px; text-align:center; }
+  #zoom img { max-width:90vw; max-height:85vh; border-radius:6px; background:#222; display:block; }
+  #zoom.pair { flex-wrap:nowrap; }
+  #zoom.pair img { max-width:46vw; max-height:85vh; }
+  #zoom.many { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; }
+  #zoom.many figure { flex:0 0 auto; }
+  #zoom.many img { max-width:540px; max-height:80vh; }
+  .batchbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--line);
+              border-radius:8px; margin:8px 0; background:var(--bg); }
+  .pagelinks a, [data-goto] { margin-right:6px; cursor:pointer; }
+  .conf .thumbs figure { position:relative; }
+  .conf .thumbs figure .tag { display:inline-block; margin-top:3px; padding:0 6px; border-radius:10px; font-size:11px; font-weight:600; }
+  .conf .thumbs figure.keep img { outline:4px solid var(--ok); outline-offset:-1px; }
+  .conf .thumbs figure.keep .tag { background:rgba(34,122,75,.15); color:var(--ok); }
+  .conf .thumbs figure.moves img { opacity:.45; outline:3px dashed var(--warn); outline-offset:-1px; }
+  .conf .thumbs figure.moves .tag { background:rgba(180,71,26,.12); color:var(--warn); }
+  .conf .thumbs figure .rec { color:var(--accent); font-weight:600; }
+  .conf .thumbs figure button.b { padding:2px 8px; font-size:12px; margin-top:4px; }
+  .conf .thumbs figure.ns img { outline:4px solid var(--accent); outline-offset:-1px; }
+  .conf .thumbs figure .nsbox { margin:4px 0 0; font-size:12px; color:var(--ink); }
+  .conf tr.nsrow td { background:rgba(47,91,211,.14); text-decoration:line-through; }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKIAAABACAYAAACZfqySAAApPElEQVR42u19eZRdVZn93t+5972qzEiA1BAUxQmcEJufy6YFBGWQbseknbFRoX8iBByW/bN1Vb1era10K7MKraIiihUVtVVQWxIcmkbFdgBEQTFQQyKEQJKqeu/de87+/XHufe++SgIRKt1rNbkLliFW3Xffud/5hr339x1i77X3iheBMQNW+/IvDjzw7MfnuT8a4lEUnihiJcFlgmoAAoA2FDaBuJ1wP4TZuomJn/0UuD6Pd1jlgLUBgHbjw/dee69VDljrAWC//d66IkmSVxJ6GcTDSNuHtGh3EsAQjUqAABKEYDBzgHwO2i8hfCVXfsXU1IV3zb3/XkPce+3i/a8yYK3fb7+3LkpdugbCGnPpfkIOhRyAchBgNBUCYudXJYAUABEmEgmZkkwR1HoAwIV5mP7g1NRlMw9ljG7vu3i0XiMGXC/gVg0NnfEKh/Qqs2Q16BdK7TZCCIWbMgIUQJKECJBFsC2MkyAJg4Ag74U8J7CQTI4ikpctXnLEH7Ztu/y3xWfu9Yh7r6oRNgIOPy0dnuq7BHBvkTwk3yboQLGT1XWMrmsyLPxiJUqj9JoqfgWgIHkyqZGGoPx945MX/GPFo2qvIe41wjAwcNoCon+ts/Qk72czQCRpRe4HgGS0LkBStBsrjUdAtDoyGpbUtaaOQcZfDgBhVk+C2leMTy47NSacDVWLmL2h+VF1icDRGB7e2k+5rxvT40OYbRFIYtjtRloU8ZZCAOAFwGgJaUbQABgpSPBl5C4Sxx4XR0b/GEKWO9f/7CWLpg/euu1DXwbGHLB2b4746CxMbjVgLRcvXLCWTE8ModkCmEbPR6jrA0FCEALpElrNEWaCtgHcDGILiAxgH62WEM4B3gTkhZEWnrTHSZpCu22u/7DFiw7D1m3vWlcYo/aG5kchRDMwcOa5zvre5fPpFo1pNBZGJwipcGiBtIRWR1B2l6CrTe4aON28zYXpZHvN12q+bpYPytthgk4y4iRjsiiolUOFZVc9Y4H4EAy0JA1oHzsxcfF15XPtNcRHlRGedaSjfT+EPAdgQCBgZMcfEYJyY5qK2hqIDzTrtY9v+f2HHnioTxgePudgBI0A9jqpHaSYdHaSR6oswj2ZpEHZr5Pa1mdv2PC4NtDQ3tD86DBEAtdjyaIjPke6xwohEHJVI4wporxjLRX0czp/8uTEBVc3t/yoBYwkwP4EbgHQYAVPNOAMA2Bbt35y89Zt/3n14iVHbERwJ5T5YgeC7BYzJoTcWDvAe3fXtu3/fBMwkuz1iI8eb/hCg31Hyj0JU09NYUU4Th3gfxGYHTs5eclm4LQUuCzfHYouVuMwoJEPDLztpZT7MuADSUpiWUcXcFCgOReU3TL5pOWH4fqGt70v6n/7dUhRDOj0wuyCVEXvCCDEMIqwmYl/RTTCkQS4LNs9IwSARgAaOXBaOjV18VcD8neTtQQKIjX3Jib54Kz2tANvv+8IANpriP+7LwMa4cDlZw9AOBbIFUPyXNtiAFIL8u+9++6Lfhc9YSN/eB95WQ6schs3XvIvYn4TLU0g+i66o4j2CJ5I4WEvAYBkfuEBVDZQJ+prrz3MFwa4unAch8xJqUb9XKaiCl7nLn8+WVsmtTMIrgMZFkZIuiQguyOt7/Pp4nfyR/Kg5fOZ6TwG+5zmmkksYBgUwMDnPUJDLHOCWxXdfyPsnKwRgbUG3MICUQ8PP9c55CFy2lv1UCqPP+3Fj+5OMbeL7zQfz1uuccfQdvGzjYeyjOcUr18ljNKpkSVv1ucM7S9v2NBoxpCM/JGt3aiPzzRzTQgL7gVtOSUfqcMyHYBJOQA9fmDg7cuTh6lZKxe/8wIOPviEert90IIs63dkS2m63QNobtjA5pwFLBUf4U/zlvNlYLv9VfXIXsgjed5VDhgLMWQiAA0MDp6xL4AnAbacQUs9wkKzpCm5rbW8dcOGez66sQvXVQ0dAPFkQOxWsIpVclTPGBAQ4H5UgN6an7UTx8d53+DAWb80Ji+QsgDBRYdIRIv0Emy5WT6Y/KlyoVI4ufKAsw+Vw9GSDhfCQbPbNQhqKdFOESxk7SVtQDODA2dOAnYbiBsA3DA5ecFvui9pt4STBIChFW97GcgnB9AXZV6ggoepoNhZC3B3Tk1dcNUjSwliOBsePudg78MrqNxLzkqlU0z1KToFB6t7hOsmJy+5oSMkAAiMcPCAe1cDyUowxOc1o7xY7l0663fSz++euuhrPXgvRgk0PEAMD5/z9BDCyyAdjYCnw7icMNDKUCbQ6vCpRqNbHHGVsMpynUk7IC5HyZ0IggCaCFlQ5s0ldxZhdZ5SqVEHwEO8EzQIUgfFKUU7QgBZQx72TXZfNLnWDw+f8xhAr5b010F6rjFN4/fyEHxcGEZMqsyVCTsYdM8HdJr3eWto4OwbSX3GkvbVd931sS0PIZwkAB188JlLZqftE8b6PkQO0uLXYsmbC7QU8M17DzjgdV/ftOlz0zt6hz8lwUcIuX9J4hZ/UGEaMNe9nYUuW+AWgPnWtQBuAG5laYwH7b9l/yb4Kedq/VFQGuOiWddhGOvwYfo2AF+LNz4qAZgD0PDAmuNFnhN8eEFcY4+oDwxe8KFbgyo3s1oIrD3Y+5PQX758xU1b4d/MIE2Tzfv2SGJLtdnxDCrygiq0SHjDkmR3vOC++566eEHfkjND0FudpUNCQEA7hNBslx5LgpUpcIfhkSR4QZkgkGSNTJ9P2PN9zpHBwXMuNsPF4+PnzT6YcDLLzAhOS83FAcFTpKSSREJE8XMXoK0hLJkXbFRSO4TZHMhbClnak3HFDMuDTAU25/6u7zNjpm1BM6kCcyBYuaKUA4gg+kTEdGUj5gMDb19uCBeB7lXxZzPfXWNZdCZ0lRcpAI7Ug2y4sQCsCaWIQQroId3iFknItG+PlFhCqpJVKYiWrjZHlIJA3We7TtQhYK0fWnHGK/r7lvwETN9PYiiEVhbUzmPlgwSCk+Ci+zPrqDCkcvEciASkAxmkLA9qZZAONLhzg8dPhleseX40wqOSHdJsAN6bBSgBLSEsAZCQSAAkEpOi6EoYwCTJw3wsoBkciURCGu+v4nO7zwAp6errqoufEmICMSGVkkyMTAxMSBXPWzz34aelwFq/cuBtf2H0N9DSV0lZptDOIjWLBJDrbviY3/WIXah05zXKiEVuTVtIouNK2dlQlORJV5eSg4u8cp5IjkbpVJ4qBAiy0gmr3AA0A7E9M9toO8+RKOCoZHDFmvPN1b9E6MnBN9tQ8IAcJesw2mRPNJbAOUqgIi0SijTBADnI+xCabQMOldl1g4Nr3hibbkZ28NIhtMlCk95xgd0koEOriwrOLdQ87WTrbgbtuD2068AfAg1EsUbquYvKVCL+24ebLsuGVrxtVaD7dwgHBz/TBoKj5ICAXmcXvVrPZ5MQrL6LqrxwRJyoyAgpFZZMUEAgHUIIf7FzaOhhIypYseIdjyVwGEIuKIoZuzpFiDCAHL936T4bbEdPGEWTwwPPuNq5+pqgPAvB54xegcVGKrYku/ZYcpZgJ2Zqx5dV/ZKMHifPIA+Du3x4cM27YrI95nq9U60wb/Voi1BlCNShquaxcO6mmd2dVvwfla+/oxHnhGJJEJ1al8VQx4oNArevWHHmCUJypUJIBZ+RTOI3FaQqI9Exa0mI/8S7y3aKIXaNiuJPizfUe7uoIrSgDABedvjhl6aF29jFFysi3chITNIlPkieLef8y8naAkFZ7/opguhMBOEXuLXRtl4jWW2HHLKqRvR9idZ3cggzLUKONAPAQqfLUrQrBUAMkOVB8EUCUAgnGbmjCIGoYpXFjuw8lIMCFPKMTM8dGljzlliZr3LlejgXAqJ/77wgQhBLD9PdDd5Pc55sMFSEoqg4ps7uIwiEnRtBByvpwfWLPSpSygVpgOC/gkqJ4Cm4aHwlkGCC6CXmxV8SMEfCGc0ZmZJG2C53YAAAn+Q/jI1QdIyf3vESBE0hZIbk0E1bfr8qVv4jXUegEcO6kQQasejGKTQaAWT8s0YM69YlGBmxiu5Rw8Pn9CvoDCgrv0h0Ud1KFqQRwLo5gHYs/e+/720fd67vxBBmWiTTcieoN2wVtJBAOkcmTghQ/NBWDABWB5MkisXbkJBBciwFwCiBrNJXy0Jo52Dy0aGhNb+cmLjgxhimG7lzfcrQLEy7m+L0eEMTKJgPi+fFEAMo18kx2FkAVaKHUKioduIR2eNVSjZBhW5UBZxhg9HHBQ/S1LF2U4QhlJI1Z3SQPIKyAIStIFvxriZB+0ratmv+FxzaP/vF1KT9kkieLmWegHX2k4oayrcC2hwZOHzkq1M3jc5i5OgEWB/ACl58+eV9WBgW1zMsdqnNzGDhA+Dq2V5A/7QEuCzzYc37Hd0TpCwD4MpUmqX5g4kP7fsz3/+1iiGucoVq4m3G+ptDmG0TTNFtIew69ohBeTJJCIOY/1oK3wwIPyTTu8ziojDXMjF/YoCOFniSWTIMZRCRx/wH6gkA0c0HEmkI/MQBB7zjuZs2YRYA8nyrQUmvoqjs4IFQsRLOH0krktYNyYUnq7ZsFH/ciTfqBzDD7sKr1Fl1X3z8xh6xii2jhCR6Eom5ugshy0R/g6jrPP3PEuKuPK9PtVtJC9iCxYud5Vbbf9ZqG+cUCNV8zd10UyNbMXj2xxK5j0lZkSKi0mwSKOXtJCx5kr93+lMAX41GBPPTr33+GR75i+VwJByfCoWlbakPYItsbcV3xm6l+N3kgea32x+auR03nZ6tGDzrFILnhNDKCDh2G/5UqG9yWr0m5F/+4x//aROwyiUl9jU4eMaTCPchKfOAXMVrdYSNMa+Rp9UTKP9dYHjP5LJ9vopbG+1dvM+fAvjC8PA5j/FZeIvRvcfAJQFZTtKqZFMZWkNozzq35Glg851Ao+CuloKcrgRioouKlRFeEODy3OYnUezcpmwu30mCFTfGTj5vtoJR7wQY7Wy+wLJJKdaR9I5J6uVnvfzHXJJePj7+4Zt39YhbIgq7ZQeYYcfqlbOprlrQar/PYCuAECLKQUDyFFOm/S5P2jfVxqcvHT7nw32TLxp+qVx4Qx78cervTyAB3sdfDQKkBYD2QV2P1eD+J/K3U/+Gm07/q/1Xrvkry/UJKMuLOFVNtSPUBjOFfEaGc+OSHKKkqKwCgo2YpQsCmhnJRIp1arn3C1zcO9efhJB9KTD/28nJSzZjEogh9NadoPKxahsfP+8+AB8aHj7rm8r1GbP02SHkWdG6WOYyIlxKS5Kg2VsB/axoWiztrPBO6oHzKtUSIJnUnB+vGMraRx0XXM1PqqDsLjziXKYfHcFyJanteHXAO+tLA/P1ztxZ4+Pn/ar7cyOuu76j6q0lRji3I25HGGfMPbBh9f39K9f8g/nax0OYzossGOYWpsHl93Bb811h9fK14289+gTc0/yx+pOnKQRg1gc0m+0OOGwqLSsHXZ3bZ6E77my0XnLq6OBB7z6V7exSKWPlCxZimzJbUW7WV/NsvXdy4rzfFtHYJ8BaP7z/GU8PsFcGtTxJ1ymGVN3B8mb9SVD2xfHJ815VLEISd9xDqjUIjLjx8cbNj33smmN9W9ebJc8IIWtFQXlSIx0E/2uF7CJL7NMT4+fPAkutd4F7MPrqf7OndJ9fQLbCFGHHGnanFevsji6KBQaI2KQU/9wxau+sngRkl08+cdlpuL5Rwlihq/PblcChsRtw1eoArHIbT132rwOX3//KJKsfF3xLTPsZLHyifvfd7/z9b978FNuw5fuYDoeHGoDZ2ax4+w5C0ulvFj2cOSxeWrfN234T6N+86sQ33fCjA995qct5mhRCUUmypJSKXBoQcsd6zWP22onn/fm/YO14SfHGHDGYO8ssrSm0MoEJS6lGxT8QqQuhfTMd/6bCiea7Lw2Ki7thQ+P+wcEzVlHJj421paBByn8b4M+TZj47tfGymS4WNSqggTzfZjFWlkhcNWetqozD/KnOJKqoLFXIRjs9vjE1VFyjHVkNMpFCLihUnrXIFrttlqW39Wb1JCD/+sTUBadiSgRudY9QirUzaZbQGJWe9Z7X+Hvy78HZY9GaPXXit8d9jzcd8c+cmn5L6E+AmZms+KauxHciViIhKKBWS5n7oGb7H8KJr24M7/P2v/jhgWff5jwODmE6J62C+aqLMUgZWa958z+fqfe9CmtXh+pGtoGB05aDOBnKAMKhF6rodQBBZ0Y6btQ9PDlXNMbJyUt+CwtnwuznAdkZAcsOm5w8/+PdGSlg7/0XFxhcoQtQN/fVf6fgUd3SqMxPqZ0bIip/r7nVs0o0kMHoLCibELNT4w+Mcs8ojRoBGOXGn//TPdPL7a+S8W1PmVh/9Dh/tO1m9aVvUTabo9nMYXRRkdPzvT1oDosXppxu36ADcOgLj7r63JVPGLkIS2rrXaaDg59pS8GkAs8iQbiyrzl37K/J4TYuwMmxGWuE1WiSmGrHkG6FkPsuFqKqTMKTtUSh/e8Tmy5cX1bYj2BBcmDEJiYaVwC4osKJuhhCdnwJSYKQtwvghkV4K0DhagwlQGkB94wF9hQojLFH2BmkS2YK5XbWXNybnX8kBDB1VPaeiY48f1494ZyvMSqMwh5oNP6w7T++/i5ONc9VzcDt29syJiCKOqYA60MQgoQFfSlnsy2aab1Pf/mGSw4YeMfqWw4aui7J8gH52Tx6fUtQwXg7GWJgniT9tWDZj/vuvu2Fd+DarVg15rB2te9FKYhjymb8CKZWmly6wCNk7pNFhcP52Z0lADpWeMDVHjutMQFyNqIdFSSFlSbIivqBS8I8FSvlLI2SnlcnyPY+Hrlzj1hCFYX2Q9VnjUxnMEsTr9btSx+z7KoCvdhzmsuREQMpDA46XnPlFaLOVchyBOQAEoSAbigkEBTgnGNfX8JtM1fpRYOPf9Jx6784eND7rk7T2hfZnB3w+bZ2EbstOoXS4wdA8hCR1pekSsNXx+8+//+Mf/uNzzrqqJEEa1f7uayMxe6aULJFPaxokaonITS3A80fFX8Z5i9UADs3wN6gJvWzO3qqyhIRrHCJIvJtLoR59IMd8LnaCFEtlWwXFB87gYednqWOHoyShECmIOzLt0b4y/ZYliERjYbw9UsXcLD2NfWlr9MD97dBEY7WMYkO/6gcC/oSet2nkL1SL37jqw9Y+W+v3bpy6e2W5S8N2UymOLUpQaiqriPXJMkTLkXiApC9e8Od//Ly5FufP7/d767/4TmPuxJnnlkHRnsowkTAcAmqdnr9SwEtFECagu6a3PTRceBju1mlze+V59sMtA5VWlaemCsIgLI0rc2zV6loVjvq5u6TaNcgepdw7xhxsfIFdi95OHJdj5p6TxghRomxsQRJ+ytakB6P6ekWzKWRNCwZHyBytgFYsKCG2da1emH/6wbrP97XP+HdP3CtcCTyFgLaGSGnSvoIOBEWJJJIEyQOmWU/SMY3vukPOm2b+96Xvq9lC4/U1i0t7LtwNY99Zi6++bVYhwREDkWqZ3EVm+uKO0KHByBxfydH/59qhlIFwi4Bqrn9WnvmQyv2KGjH1shdyMCqnPOcHyNFMyfmWVar3V1t+5z3a+1aAxsBi/3HsHTR8ZhttuEs7YKlodQJBSSJA0jbOns2jnvtiQNP+dXpGHa/Sls6ElEX6Qm5rqYQAWJOBSMtNetLlKQ3Y7r5yk3jFx6z6dqTj7NvT/4m1Hmkpre2KabYPtPS8mWvsW989r04ppHji1Hg0tXTFUoPxi0e1YQqQREF/A9eZjVJXl1auiulKpekUP9aCLPzkyP6ADg3h9GrZokdXocPPnmSFZFGd/sw6re2Wzb9x/hzEaqa33005sDVHt+88g1YVDsV09vacElS0HrVWXIe9VoCHzZjWq8OL3nDd/d78nu+k7STFyKbhtT2FJMoKPIiZGRC0hnh4H27Jfgfos8+PXHyyrXJ6U9+po0feb3vd3+uVguYaWZF4gyACWZbWViQjuLbn/0ujl99I8bGXFI2Nqlnrl0nNBcCEi76n2wN9Z4WOzV28EYdIKog0xPv3bxQfLJCziBV9QFdwKHjjB8C0O7hQcpKv6vUNKtpjxUnWBXwjbEVtPa5as74KFQuvIvvfIMAlzgG3aO2PwEvecPPMHJ5X/jGbR/It2+5meKRyN0TaVjGUErTFIy4B+ZuDwzX5Y5f3HT3+bcAAC4C7KirVvp90z9X1m4jiKBcTAMsrlwQkNIh+IsxNvZcrLpFCYnNkK2IHVUdUquoDBwLqdfKgYG3L5+a+si9Vdpt/hKwhzLE3JnRStKS6DFJkZ0ujL56Pa3tIEx4WH1oNjg38rJ3ZG/pEPOdAtrIdtAxssqwFK0UZk3tkZmphx5KkIHfvvL96us7ANunM7gOpRqZDjBKNqimvH8xTnz9z/DTS1M852+am4H1ANaDwGOe8Z4h98Ds8rTdtLZrw7m+Nhf2b5y47YObd+i7HluF9itXf9l960sv9n21fwO8h7wAiylArKodZpoZlix6DjT7RrDxyUTgH4zu0MgCVEQmsYAyAZ5M9qXPnwnguqLJ28+fET50J5+ZQik7q8qyKk1EFBRItxTMVgK4NwLDD8eDly2YYagYH8mdhtwS6jI1d00NokvlsQoG7eHwMjJiWL3a168dO7hN/xo0Zz2MDtXRrlYkiQv6E2ybfi+OP+Un0QhPz3p6qtXI7/vFByYATOyKui3EeQGAx+q1wLp1iT/mmG/xmi9coAV952Bmuo1C8NuD2OS5mPBtGhn5jAH6STGHu3etu+LrQDrA4Q3zuHYVI1nruwY51y3E/9y4sXW/gAcqDhuVKeKlXNqTiUPgMx4EWdmd7D4chZFE0jMgX4rzK/KKznx9FZLZjXMl9iHQSFi3wu9q1KogOPeUIR59tAFAloSXaEG9LwZiVjHXKHTpqyVotn6BF/VfgLExh8NPz3ecZVMa5dx/yyDUyHdg2davDxgZMdH9I2ebG5G4tKOwL5EOM6LZBoxPS577+D8zQN8R8pykq0rauzWpnNQOhL1ieL9zDo6Gs8o9fAMcSQBoaGDNp4cG3n7j0Io1L49fbKcGWWzfyzJCGyPzRHWlaRbT2cqQU0Cr4u89HDhklQOg2/e77wiae3KIhLF1780uhlkmCIEbdv1l1WGCdqIIi9Uz90COePT6okuIL0AIFZFSRRQTIKQ1gOnF4GqP/fYjuCtH0wg7/vsg6VmjEXA0DCesvk8BY+jrJwCP0KOmBwCvWpp4w/E2OXnzTyDdXAwP9d2isGRZQCgE0i1UEi7q7v4RexhGmAKNfGjorL9zVj+FDEeYuS8PD95/4+Dg2afE4T+lQZb3L2Tr5C2xI7cADzoivs76uqDc05ITBwfPPi7eZ8dGrAd/vn3iZzqNkOa67HKF1onZkAglUA5L/c1zccCYI6rjA3coePZkaJYINgK+8pl9FcJz0G6xO2yreB6j4CzhtuntmG1d2/Fie+BZnEuuZZYDPlgFcKjQiILI5xtwfQ5nV9LS2GOioJ6NEc/VcCG0cjI5YXjw7A923fFIsnsRZpUrdHPtoaE1qyj3/hCaGeQzKcsJ9xxj8umhgQU/Hho653XFNKqC9DxUxWOsLxQPMRiXu2ouri2QsEsHBt6+vByT9tDPOGKlxH1wxZnvNKu/KOoli0Gmc5UVRAATE/gHIP1VGdKrVTOrHqOr42UPHrpHrtH4aWl9GN7vh9yHKppZFAtCmgCG23HS68c7Xmw+r/UIIOUzf6uarRmQSSd4Veo/5B4UnlgYEj/lQ/MdpO0v+SCpmBhFVKZ7m5RlZO3dQwPnLG3nrXfdc09je1eXOJcdKHOmRl4KGYYG1pyNwHOFHPGAGBXlbpZH5a57FsArhgcXvRP2jrPGxz/8g67wof0dnyV/pLn9FLvEO1hTLF6KNj55T6aPN/hvrtz3jJfdvfmSyd6hSOUzdnK6zhyf4cE1p0r2obg5irMc5la9KFQzlkKh9fXx8QtnK2IF9m7gjnqXxYSBonVJsZVSorqDEOYJwD60MPtsGGlCZMGDsE6h71zsejPn5LM/RLp/zGH16vllpEZHhUYDSGrboOb9cLagZPBihCiOyvABEhYlwJiNj6++b3DFGQ2zvo9JPgfhhCrcEHuEJLkQWrlZ/W/TpPb84YGzPwDHr4yPN2Yf7JkGBs5+kRHvI9yRUjsvdABkOa6nCB1Cnssjd8miZ8q3hosmfwBj7q67Vm8ZHjr7c4ba271mfenbpa4crLicQjs3pkeEenrD0Iqz/r5/kdbeccdFrV0938qVZx+q3L2TwBul3HcFhKpiqx2EFaKTsiwHP17tluthVpAXg/l7O3nLnJHqaYzdAyHa98PVgHYFAO3SokKcvRQnTex3y557jnoa0GppzmlVlRAT/zcp1buTG5dfNrDinlXO+l6gkGWIEwli8VnR/ZGwEFoZ6Q4B7XMhz24fGljzXUm/IriB8psFLpTjgQg8BNQLCDwnOsB2Vih+2PscxSuRhSTp7wt+5rPjUxd+vqtIOcQKMuIjUvsU0i2LTIuIHepoAKAF5RnBA2nJFbPT+XuGBs5a78VfJMSmQJczhH0CcTCJ54c8PM+Y1ILaedkYH22GlTOSOsN+vbm+WgjNj2/ceOGvS6n7TmdlzEXcWaGgKezIFs4nHZVMQwGwwM4pZqosUwig4/4qw+i8ZwgFfNa8fxlky2CM2uagOacDGQC1ku4EqIaS9IzXhzy7iWYrJJ8DdAXb3KGECmN0Up5LFGlPJNMnRkmC7+TlZAI6xjbIkJUKG8ci82dX7KGiR8s7q9dCaN+0JM/PqMADRdW2yo2PnzcxNHTO3zurfdz7mXZn1FpJPndklAEQnQAf+2rtqYB7qrPoowwAXIKkJDCVwYdmXhQo5bi2rs3EnwIjplrzoX3ndI3vrUwA20GPWCrk57YZVNvttesG9Yd/rbqlOKAiTKKt+KZZScxU9A8GD5GPx6WXpjj99GzedQSjhxKjIq757CHo61uIrJ0jjgWr7GkCiQFZVo4caQRghHfffckkzL9UwFYyScCSNagy+CoPpTTG0SF5CM12CM1MynIh91KeK7SyEJptKcsj8UFX7MwKP1KiLsyd1VPB/94S/OWt93x0e0y6qxDB2gCMuYmJ8y4NvvVpZ/214tCZHgUTO51OpdwfJvk8hHZboZUpZPE5QzuLz51lisx/bG5X5RClIkIXCLeHWRIUmqB/3QMbLrh/V8UvIy1bOW2EhT0UoX3uxIp59UTlQ/RtgnA/zBGseDwWAtN2FuDsIDxh6dMhEWNj8zsmY/0tjOIOdyzSpPAOhX6zM3+BAc6BAbdbL1a0yk1MfPTGIH8SyXuNaSqEHOXwC6k70kydEGOkEjE4IBhLgE9wcXCRbA6/WggUQsE6Mjfrr0nhl7DW8Xfddf7ULjyNYhoxYn0L/d96ta41W1AXmIMI7E4WKq+ihI6tO0YkpFwxQ9rIOGQpDnMSVRmkUoU6iv/OjUkKcUbIXjo5edF/FCE57FxTm3TPNI5Nb90eYoWeED3vV6MRIBEnr95I8jakCeKUiNArBxJy1OoO0mtACvvtx3lldtYjYN3Vy+D4ajSbgrrzCmAUSmmNBPnwA9txyulIMjV18Y+Qt46W/I3O+lOBJhWjQ7gTpZS6srYeY+up06udbwjxfubM+lIov2pb2jx6fPyjdzzYC46/PKo77rionaT3vyyo/UmzWgokTlBOaKfz2broS9XTqTNIBhV0pTrTSVIk4K2/FoDbEXTs1NQl345Ty3bdVyLlvfo0xZsVCHeXHtxTLN/69a6QM1yHJAHk1dFbWCGoJhymZwKgN+HbYwfhmGNyjI3Nz7k7fzno0GgEtmf/Tn19Awgh71J1lRZao0OzvR1tftN23lOyyt296aO3WHrf0T5kDdDNONdfo5mTkDPyitrBLtlbfHRn8QUAIUjKJeSkcy7pT0FuAFpvunvqI69+4K6PbakwLA81FhcbNnymOTF5/psh/1oa73KuLwXpomYOvhNU4+DGrkyhI5s2dmnfUlYGxUMOkUMys1oCcwrILzaH505suuDG2Npwff7gOG5eEo9x8BvLrd8ZAKRiWJV/YE8wKyU4Hfzn2Gy2AEtikzqr2zIm8LV0GZ3/LC69NMUtt6gyw+bhXSVf/Z0rj1eavAszs3nnzMeOmknROPr7ANh1ePkbf2e7nv88Yhs2fKY5MXXeKK393KDs86Cbdq6/RqZJcXMPKY+Dlugl+vh38MWplXkcIERF71dLzdVTgX/wyt9H47PHJy/4VJe73F1QtaxDR2x86rzPB7WeHUL2D4JNOKunZn0p6QpmBMXzwQP0EH1J0JfPCFlO0AM0Y5qY9aUAMyG/mobnTUx+5Mw4JGDEytHND64W8g5gHUrIOCfRAXSgOcIcmSSko8Q65htH7IZnw8mn/Bq5vocFfQbCd3jGDkUKh2YzUz09Eo9f/Gk0GgGNRsC6keRhheOOEV71XCTJVR3ccIfJaWXBJEK8aHcSlcrsbGDlyjOfEIL7awW8FMqfZkz6QeuEXPWMXzDE+XcA5BEQpiB9X3RfbbWSb27e/M/bHmJs8Z90shIADA6esa8pPQHASyA9V9TKCOhbT7dJR87FijZCAVI2Ldp/gfiW9+GrGzde8Os/YdZ3B/QZGDhtOdn/AwStAEMmwXVRISpqTKwWhN+FcM9fPMJRyzu/CpA6+daVR/kF6Xpl7ayTpxFVKT4A5ejvr6HVXovMvxknvX4rJGL9qMN6BDR2MUlCItaujQtYAuLf+8KLYPZ5APsiy3KARnbHFhdtyR4L+1Nsn/keTnzDcejM29ytwYu39vTbrtzvzCf4NBxK4VDAhgU8lgpLCJjIXLL7AdxJ8k4D/yvtr//y9z2HC5bto/Ox+OURGl1v9ZjHnLmkry8cSrmnSzqEZgcCWASFeiHw8AKmBUwQGKfs5znCf01NXXjX3IGTD6eHe999T11cqyV15xYG76dNqpNMRbZikhzMvPez99zz0e17DEssjNFde8Vnw5KFr9e27W2gaBstwe3uEFWPhf0pM3+zqL/DC17zzd4lHrEOa7PqFhVTwrrXui89haF9hhT+L2gOQQVcEzpNbh24Lg4WbsK3/wwvPOU2rB0zPryzVR5u7+0qB6zC/Bngrs5GeUTnrVQ0dvPMv/53XxIxOkr82ZOWMtUNSt2TkWUZCry0R5aFAgiuJSmMYOb/kwifD4bvYHP9jp1SgN+4fAUW1A93wusFviT01fowO+ML2IvdMqJIzmOx5tHXX8PW7afgxW/4bLlZ+MjG097KXs52VHPId6scbBP+m1sNirSi+nxlb0gZBec+Y/Xgovn4fO3OYV17dk00YmAjpN/6zGF5vX69FBbBew+jdfvjeh41ACLqNQfngJnZJsg7INzFxO5DgBO0FMAKEI9jmj5GSQI2m50ZmN07FSfllhNWiQxLl9Zx39aLceLrzsS6dQmOOSbfe3D4o+UqQ/Q1Vx4X+tzXJfUjz2KY7pn1qOpktYA4NTdFLY2H1FensQUBeQ4G5YrIl6E8hBQCg1jpl45jcJcuTrht5tP61/TNMTB2I+NeQ3y0XIX3cd+64tjQV1urxPbB7Gw7zjsydsM051pFBSlWr8o7cicUK2NZCqSqAufldJaqngKzs+fiRae8uzgkp0cNt/d00kfLdcwxOdaNJP6k138vbefPY5b/CEsW1uKxI5E969UK9pylG0+CgCIMFXWa1tFtKBRQTFXqAQ9BWNSfirwXM9mroxGOGHYiydxriI8qY2zkGBtz7RNee5s2u6Os2fx/IO7Hwr4aiDioO6r0VW326h1koEqbRIjG16l3FMDi/MIF9YS1xNBqfQ7btx+B4197FcbGHFgMgsdDTCnYez0KrpER6yiyr/nC41DzZ1N6vRb2PwY+AM1WMUSpo88rQjfZM4GIsY2xuKtDLSX6asD2mQDhGkAfxnGvW7c74tu9hvjovaLipjSOa64YsLp7uYJfBeowJOkSuSSKNEIAcl/V2UVtoXNxVHsQ0Gq3Qfs1iW8L7vM49lW/KAoVw+joQ7Yi7DXEvd7RMHoowYq3+s6VTzTD4RKeBYRDIK0QsD/IfkpOpAe4BdAEYXcK4WcI/kb8x52/QKPAmEsAfDdbEP4/jVmL4ePv/68AAAAASUVORK5CYII=" alt="Cur8" height="30"><span class="ver" id="ver"></span></h1>
+  <nav id="nav">
+    <button data-tab="run" class="on">Run</button>
+    <button data-tab="tools">Tools</button>
+    <button data-tab="status">Status</button>
+    <button data-tab="plan">Plan review</button>
+    <button data-tab="actions">Actions</button>
+    <button data-tab="files">Files</button>
+    <button data-tab="conflicts">Conflicts <span id="conf-count" class="pill" hidden></span></button>
+    <button data-tab="review">Review</button>
+    <button data-tab="reports">Logs</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+  <span id="jobchip">idle</span>
+</header>
+<main>
+  <div class="msg err" id="cfgerr"></div>
+
+  <!-- RUNNING JOB (Run and Tools tabs) -->
+  <div class="card" id="jobbox">
+    <div id="job-idle" class="muted">No job running.</div>
+    <div id="job-live" hidden>
+      <div class="row" style="justify-content:space-between;margin-top:0">
+        <div class="row" style="margin:0"><span class="pill" id="job-state">Running</span><b id="job-title"></b>
+          <span class="muted" style="font-size:12px" id="job-cmd"></span></div>
+        <span><button class="b" id="pause" disabled>Pause</button>
+        <button class="b danger" id="stop" disabled>Stop</button></span>
+      </div>
+      <div class="bar"><div id="job-bar"></div></div>
+      <div class="row" style="gap:6px 20px;font-size:13px" id="job-nums"></div>
+    </div>
+    <pre id="log" class="log-small"></pre>
+    <div class="muted" style="font-size:12px;margin-top:4px">Whole-job lines hidden here. Bigger log: <a href="#" data-goto-tab="reports">Logs tab</a></div>
+  </div>
+
+  <!-- RUN -->
+  <section class="tab on" id="tab-run">
+    <div class="steps">
+      <div class="card step">
+        <div class="stepno">STEP 1</div>
+        <h2>Triage <span class="hi" title="Sorts every file in the triage sources by what it really is. Scan reads the sources (read-only). The dry run is the plan: it decides where every file goes and how it is named, moving nothing (check it on the Plan review tab). The real run (apply) moves the planned files, extracting archives and deleting each one only after its contents are checked.">?</span></h2>
+        <p class="sub">Sorts every file by what it really is.</p>
+        <div class="big" data-big="triage"></div><p class="ready" data-ready="triage"></p>
+        <div class="row"><label class="stack">Source<select id="t-source"></select></label>
+          <label class="stack">Scan reads<select id="t-reread">
+            <option value="">new and changed files</option>
+            <option value="problems">also problem files</option>
+            <option value="ext">also these file types:</option>
+            <option value="all">everything again</option>
+          </select></label><input id="t-reread-ext" placeholder="e.g. eml" style="width:110px" hidden>
+          <label class="stack">Limit<input type="number" id="t-limit" min="1" placeholder="all" style="width:90px"></label></div>
+        <div class="row"><button class="b" data-job="triage-scan">Scan sources (read-only)</button></div>
+        <div class="row muted" id="planned"></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-plan" data-real="triage-apply"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 2</div>
+        <h2>Fingerprinting <span class="hi" title="Takes one batch at a time into processing: gives every photo its pipeline ID (written into the file, which is renamed to its ID), works out its fingerprint, and sets exact and pixel-identical copies aside in excluded/ (details on a copy are merged into the kept photo; disagreeing dates or places go to the Conflicts tab). Photos that don't open go to excluded/10-corrupt. Find photos looks for new photos and makes batches; it moves nothing.">?</span></h2>
+        <p class="sub" id="p2-state">Gives every photo an ID and a fingerprint, and sets exact copies aside.</p>
+        <div class="big" data-big="phase2"></div><p class="ready" data-ready="phase2"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p2-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p2-count" placeholder="1" title="a number, or all" style="width:70px;min-width:70px"></label></div>
+        <div class="row"><button class="b" data-job="phase2-find">Find photos, make batches</button></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase2-dry" data-real="phase2-run"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 3</div>
+        <h2>Cleanup <span class="hi" title="For batches Fingerprinting has finished: sets aside screenshots, memes and documents, finds near-copies (similar photos and crops - the better copy is kept, the other merged into it and set aside) and makes working copies of RAW files. Unsure calls wait on the Review tab. Needs cur8-ml (Settings > External tools). The dry run lists every decision on the Review tab, marked automatic or review, and moves nothing.">?</span></h2>
+        <p class="sub">Sets aside screenshots, memes, near-copies and RAW originals.</p>
+        <div class="big" data-big="phase3"></div><p class="ready" data-ready="phase3"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p3-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p3-count" placeholder="1" style="width:70px;min-width:70px"></label></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase3-dry" data-real="phase3-run"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+      <div class="card step">
+        <div class="stepno">STEP 4</div>
+        <h2>Enrich <span class="hi" title="For batches Cleanup has finished: dates come from the best source (set by hand, camera, Google Takeout, XMP sidecar, file name, then folder/album/caption as a guess) - never the file's modified time; wrong and future dates are removed. Photos without GPS get the place of same-camera photos taken just before and after; anything less certain, and place guesses, go to the Conflicts tab. The dry run writes nothing (report on the Logs tab).">?</span></h2>
+        <p class="sub">Adds the right date and place to each photo.</p>
+        <div class="big" data-big="phase4"></div><p class="ready" data-ready="phase4"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p4-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p4-count" placeholder="1" style="width:70px;min-width:70px"></label></div>
+        <div class="runrow"><label class="inline"><input type="checkbox" class="dry" checked data-dry="phase4-dry" data-real="phase4-run" data-real-label="Writes into photos"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+        <p class="sub foot"></p>
+      </div>
+    </div>
+    <p class="muted" style="font-size:12px">One-off and fix-up jobs for each step are on the <a href="#" data-goto-tab="tools">Tools tab</a>.</p>
+  </section>
+
+  <!-- TOOLS -->
+  <section class="tab" id="tab-tools">
+    <p class="muted">One job at a time: while a job runs, every Run button waits. Tools with a dry run start with it ticked.</p>
+    <div class="card">
+      <h2>Inventory and import</h2><p class="sub">Not part of the everyday run.</p>
+      <div class="tool">
+        <div class="what"><b>Catalogue (inventory)</b>
+          <div class="sub">Makes a list of every file in a folder: what kind of file it really is, how big it is, and for photos when and with what camera they were taken. It only looks. Nothing is moved or changed.</div>
+          <div class="when">When: you have a new drive or folder and want to see what is on it before sorting it. Settings, Sources, Inventory this source brings you here.</div></div>
+        <div class="do"><label class="stack">Source<select id="c-source"></select></label>
+          <label class="inline"><input type="checkbox" id="c-retry"> re-read files that failed</label>
+          <button class="b" data-job="catalogue">Run inventory</button>
+          <button class="b" data-job="report">Rebuild reports</button>
+          <button class="b" data-job="export-csv">Export CSV</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>PhotoPrism export</b>
+          <div class="sub">Takes a copy of every photo already in PhotoPrism, together with the albums, people's names, favourites and captions you added there, so those photos get cleaned up too. PhotoPrism itself is not changed. Fingerprinting takes these photos first.</div>
+          <div class="when">When: once, or after you have changed photos in PhotoPrism.</div></div>
+        <div class="do"><label class="stack">Limit<input type="number" id="pp-limit" min="1" placeholder="all" style="width:80px"></label>
+          <label class="inline"><input type="checkbox" class="dry" checked data-dry="ppexport-dry" data-real="ppexport" data-real-label="Copies files"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 1 · Triage tools</h2><p class="sub">For files Triage has sorted.</p>
+      <div class="tool">
+        <div class="what"><b>Duplicates</b>
+          <div class="sub">Finds files that are exactly the same, keeps the copy in the most sensible folder, and puts the other copies aside in sorted/excluded/triage-duplicate. Nothing is deleted.</div>
+          <div class="when">When: after a Triage dry run, before the real run.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-dedupe-dry" data-real="triage-dedupe"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Check PDFs</b>
+          <div class="sub">Looks inside each PDF. Ordinary documents stay where they are. PDFs that are really scanned photos go to ScanSplitter to be cut into separate photos. Any it cannot decide on are put aside in sorted/quarantine/pdf-uncertain for you to look at.</div>
+          <div class="when">When: Triage has sorted new PDFs.</div></div>
+        <div class="do"><label class="stack">Limit<input type="number" id="pdf-limit" min="1" placeholder="all" style="width:80px"></label>
+          <button class="b" data-job="triage-check-pdfs">Check PDFs</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Redo a ScanSplitter project</b>
+          <div class="sub">If you went back into ScanSplitter and changed pages you had already approved, this makes the photos again from your new version and puts the old ones aside in sorted/excluded/pdf-reprocessed.</div>
+          <div class="when">When: after you change and approve pages a second time.</div></div>
+        <div class="do"><select id="pdf-project" style="min-width:240px"><option value="">(load projects)</option></select>
+          <button class="b" id="pdf-projects-load">Load projects</button>
+          <label class="inline"><input type="checkbox" class="dry" checked data-dry="triage-reprocess-dry" data-real="triage-reprocess"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Export list of files</b>
+          <div class="sub">A spreadsheet (CSV) of every file Triage knows about and where it went. It appears on the Logs tab.</div>
+          <div class="when">When: any time.</div></div>
+        <div class="do"><button class="b" data-job="triage-export-csv">Export</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 2 · Fingerprinting tools</h2><p class="sub">For photos that have been fingerprinted.</p>
+      <div class="tool">
+        <div class="what"><b>Ready check</b>
+          <div class="sub">Checks each photo in a batch can be opened, is the right way up and has its ID, and lists anything that would stop it going into the library. It only checks.</div>
+          <div class="when">When: any time.</div></div>
+        <div class="do"><label class="stack">Batch<input type="text" id="rc-batch" placeholder="all" style="width:120px;min-width:120px"></label>
+          <button class="b" data-job="phase2-ready-check">Check</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 3 · Cleanup tools</h2><p class="sub">For album pages and photo PDFs cut up by ScanSplitter.</p>
+      <div class="tool">
+        <div class="what"><b>Fetch split photos</b>
+          <div class="sub">Brings in the photos ScanSplitter cut out of album pages and PDFs, once you have approved them in ScanSplitter, with the page's albums, caption, date, place and named faces. Fingerprinting also does this at the start of every run.</div>
+          <div class="when">When: after you approve pages in ScanSplitter.</div></div>
+        <div class="do"><button class="b danger" data-job="album-fetch">Fetch</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>Resize boxes to the current setting</b>
+          <div class="sub">Makes the boxes the AI drew around each photo on an album page match Settings, Phase 3, Shrink Ollama's photo boxes, so the cut photos don't include bits of the page or border. Always worked out from the AI's original box, so you can change the setting up or down and run it again. Pages you have already approved, and boxes you moved or resized by hand, are left alone.</div>
+          <div class="when">When: after changing the box setting, before you approve pages in ScanSplitter.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="ss-fix-boxes-dry" data-real="ss-fix-boxes" data-real-label="Changes boxes"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>ScanSplitter clean-up</b>
+          <div class="sub">Removes finished projects from ScanSplitter so its list stays short. Your photos and Cur8's records are kept. Projects deleted in ScanSplitter before they were finished send their pages back to the Review tab.</div>
+          <div class="when">When: after the photos have been fetched and the wait time in Settings has passed. It also runs by itself after fetching when Delete finished ImagePipe projects is ticked.</div></div>
+        <div class="do"><label class="inline"><input type="checkbox" class="dry" checked data-dry="ss-cleanup-dry" data-real="ss-cleanup" data-real-label="Deletes projects"> Dry run</label>
+          <button class="b runbtn" data-run>Dry run</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 4 · Enrich tools</h2><p class="sub">For dates and places.</p>
+      <div class="tool">
+        <div class="what"><b>Location guessing test</b>
+          <div class="sub">Shows how good the place guessing is: it guesses places for photos that already have GPS (and scans whose place is known) and compares each guess with the real place. Nothing is changed; the report is on the Logs tab.</div>
+          <div class="when">When: any time, for example after changing the location settings.</div></div>
+        <div class="do"><button class="b" data-job="phase4-geotest">Run test</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATUS -->
+  <section class="tab" id="tab-status">
+    <div class="row" style="justify-content:space-between;margin-top:0">
+      <div><h2 style="margin:0;font-size:20px">Status</h2><div class="muted" id="st-when">Loading...</div></div>
+      <div class="row" style="margin:0"><button class="b" id="status-refresh">Refresh</button>
+        <button class="b" id="status-save">Save report (Markdown + CSV)</button></div>
+    </div>
+    <div class="msg" id="st-msg"></div>
+    <div class="card"><h2>The whole journey</h2><div class="journey" id="st-journey"></div></div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><h2>Steps</h2>
+        <span class="muted" style="font-size:12px">Ended up: total / since the last report. Click a step for where its files ended up.</span></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Step</th><th>Processed</th><th>Ready</th><th>In progress</th>
+        <th>Waiting on you</th><th>Errors</th><th>Last run</th><th>Time left</th></tr></thead><tbody id="st-steps"></tbody></table></div>
+      <div class="sub-card" id="st-detail"></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><h2>Services</h2>
+        <span class="muted" style="font-size:12px" id="st-legend"></span></div>
+      <div style="overflow-x:auto"><table><thead><tr><th>Service</th><th>State</th><th>Used for</th><th>Processed OK</th>
+        <th>Errors</th><th>Top error</th><th style="min-width:180px">Confidence spread</th><th>Average</th><th>You agreed</th></tr></thead>
+        <tbody id="st-services"></tbody></table></div>
+      <p class="muted" style="font-size:12px">You agreed = of the answers that went to the Review or Conflicts tab, how many you accepted as suggested.</p>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>File types</h2><table><thead><tr><th>Category</th><th>Files</th><th>Size</th><th>Picked up by</th></tr></thead>
+        <tbody id="st-types"></tbody></table></div>
+      <div class="card"><h2>Space</h2><div id="st-space"></div></div>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section class="tab" id="tab-plan">
+    <div class="card">
+      <h2>Plan review</h2>
+      <p class="sub">Every file the last plan placed, before apply. Nothing here has moved yet.</p>
+      <div class="row">
+        <select id="p-bucket"><option value="">all buckets</option></select>
+        <select id="p-rule"><option value="">all rules</option></select>
+        <input type="text" id="p-q" placeholder="search paths">
+        <button class="b" id="p-go">Filter</button>
+        <span class="muted" id="p-count"></span>
+      </div>
+      <div class="scroll"><table><thead><tr><th>From</th><th>To</th><th>Bucket / rule</th><th>Date</th><th>Smartname</th></tr></thead>
+        <tbody id="p-rows"></tbody></table></div>
+      <div class="pager"><button class="b" id="p-prev">Previous</button><button class="b" id="p-next">Next</button></div>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <section class="tab" id="tab-actions">
+    <div class="card">
+      <h2>Actions</h2>
+      <p class="sub">Everything triage has done, newest first (also in actions.csv).</p>
+      <div class="row">
+        <select id="a-kind"><option value="">all actions</option></select>
+        <input type="text" id="a-q" placeholder="search paths, IDs, details">
+        <button class="b" id="a-go">Filter</button>
+        <span class="muted" id="a-count"></span>
+      </div>
+      <div class="scroll"><table><thead><tr><th>Time</th><th>Action</th><th>ID</th><th>From</th><th>To</th><th>Detail</th></tr></thead>
+        <tbody id="a-rows"></tbody></table></div>
+      <div class="pager"><button class="b" id="a-prev">Previous</button><button class="b" id="a-next">Next</button></div>
+    </div>
+  </section>
+
+  <!-- FILES -->
+  <section class="tab" id="tab-files">
+    <div class="card">
+      <h2>Files</h2>
+      <p class="sub">Search every file in the flow: what triage has placed (below, can be moved) and what's inside Cur8
+        (further down: processing, excluded by Cur8, later the library - shown, not moved). Triage files keep their
+        original sub-folders, companions (sidecars, Live Photo clips) go with them, the triage database and the Actions
+        tab are updated, and a PDF you move is left alone by Check PDFs. Nothing is overwritten or deleted.</p>
+      <div class="row">
+        <input type="text" id="fl-q" placeholder="name or folder words" style="min-width:280px">
+        <select id="fl-in"><option value="">everywhere</option></select>
+        <button class="b primary" id="fl-search">Search</button>
+        <span class="muted" id="fl-count"></span>
+      </div>
+      <div class="row">
+        <label class="inline"><input type="checkbox" id="fl-all"> select all on this page</label>
+        <span class="muted">Move selected to</span><select id="fl-dest"></select>
+        <button class="b danger" id="fl-move">Move</button><span class="msg" id="fl-msg"></span>
+      </div>
+      <table><thead><tr><th></th><th>Name</th><th>In</th><th>Original place</th><th class="num">Size</th></tr></thead>
+        <tbody id="fl-rows"></tbody></table>
+      <div class="pager"><button class="b" id="fl-prev">Previous</button><button class="b" id="fl-next">Next</button></div>
+      <h3 style="margin-top:18px">In Cur8 <span class="muted" id="pf-count" style="font-weight:400;font-size:13px"></span></h3>
+      <table><thead><tr><th></th><th>ID / name</th><th>Where it is now</th><th>Stage</th><th>Waiting on</th><th>First place</th></tr></thead>
+        <tbody id="pf-rows"></tbody></table>
+      <div class="pager"><button class="b" id="pf-prev">Previous</button><button class="b" id="pf-next">Next</button></div>
+    </div>
+  </section>
+
+  <!-- CONFLICTS -->
+  <section class="tab" id="tab-conflicts">
+    <div class="card">
+      <h2>Conflicts</h2>
+      <p class="sub">Dates and locations that disagree between copies of a photo, or between a photo and its Google
+        Takeout file, and photos whose ID couldn't be written into the file. Clicking an option only <b>chooses</b> it;
+        Previous, Next and the page list save the page's choices. Nothing is written or moved until you press
+        <b>Process batch</b>, which checks every conflict in the batch has a choice first. The photo waits as pending
+        meanwhile. A location recommendation is only ever a suggestion.</p>
+      <div class="row">
+        <select id="cf-field"><option value="">everything</option><option value="date">dates</option><option value="gps">locations</option><option value="place">place guesses</option><option value="write">write failed</option></select>
+        <select id="cf-status"><option value="pending">waiting</option><option value="resolved">resolved</option></select>
+        <select id="cf-batch"><option value="">all batches</option></select>
+        <label class="inline"><input type="checkbox" id="cf-undecided"> undecided only</label>
+        <span class="muted" id="cf-count"></span>
+      </div>
+      <div class="batchbar" id="cf-bar"><span id="cf-progress"></span>
+        <button class="b" id="cf-next-undecided">Go to next undecided</button>
+        <span class="muted">Conflicts without a choice on this page:</span>
+        <select id="cf-bulk"><option value="recommended">recommended value</option></select>
+        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every conflict on this page that has no choice yet the option picked here, where that conflict has it: the recommended value, or a source / write-failed option. Conflicts you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process batch.">?</span>
+        <button class="b danger" id="cf-process">Process batch</button><span class="hi" title="Saves this page, then checks every conflict in the chosen batch (or every batch) has a choice. If any hasn't, it lists the pages to look at and does nothing. Otherwise it runs as a job: the chosen dates and locations are written into the photos, and write failures are acted on. One that can't be done keeps its choice and stays waiting.">?</span></div>
+      <div class="warn-banner" id="cf-outdated" hidden><span id="cf-outdated-text"></span>
+        <button class="b" data-recheck="cf" data-dry="1">Re-check (dry run)</button>
+        <button class="b" data-recheck="cf">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
+      <div class="msg" id="cf-msg"></div>
+      <div id="cf-list"></div>
+      <div class="pager"><button class="b" id="cf-prev">Previous</button>
+        <span class="muted">Page</span><select id="cf-page"></select><span class="muted" id="cf-pages"></span>
+        <button class="b" id="cf-next">Next</button></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-review">
+    <div class="card">
+      <h2>Review (phase 3)</h2>
+      <p class="sub">Phase 3's calls that need you: screenshots, memes, documents and uncertain images it isn't sure
+        about (or that carry your work), possible duplicates and crops, small photos with your work, and album pages
+        (several photos on one scan). Duplicates and crops show <b>Image 1</b> and <b>Image 2</b> (the one Cur8
+        recommends keeping is marked); three or more linked copies are one <b>group</b> card where you pick the photo(s) to
+        keep. <b>Corrupt</b> on any card moves the whole file to excluded/10-corrupt. Clicking a button only <b>chooses</b>
+        it - hover over each <b>?</b> to see what it will do; the bar can give every card on the page without a choice the
+        recommended choice at once. Previous, Next and the page list save the page's choices, so you can stop and come back. Nothing moves
+        until you press <b>Process batch</b>, which checks every card in the batch has a choice first. Click a picture to
+        see it bigger. A dry run's list is shown read-only, each marked automatic or review.</p>
+      <div class="row">
+        <select id="rv-which"><option value="pending">waiting for you</option><option value="dry">last dry run (preview)</option>
+          <option value="done">decided</option></select>
+        <select id="rv-batch"><option value="">all batches</option></select>
+        <label class="inline"><input type="checkbox" id="rv-undecided"> undecided only</label>
+        <span class="muted" id="rv-count"></span>
+      </div>
+      <div class="batchbar" id="rv-bar"><span id="rv-progress"></span>
+        <button class="b" id="rv-next-undecided">Go to next undecided</button>
+        <span class="muted">Cards without a choice on this page:</span>
+        <select id="rv-bulk"><option value="recommended">recommended choice</option>
+          <option value="keep">move nothing (keep / keep both / ignore)</option><option value="scansplitter">ScanSplitter (album pages)</option>
+          <option value="document">Document (album pages)</option><option value="corrupt">Corrupt</option></select>
+        <button class="b" id="rv-bulk-go">Apply</button><span class="hi" title="Gives every card on this page that has no choice yet the choice picked here, where that card has it (for example ScanSplitter only for album pages). Cards you have already chosen for are left alone. Recommended: what Cur8 proposes - Accept for screenshots, documents, small photos, duplicates and crops (keep the copy marked recommended), ScanSplitter for album pages, and for a group the recommended photo only. You can still change any card afterwards. Nothing moves until Process batch.">?</span>
+        <button class="b danger" id="rv-process">Process batch</button><span class="hi" title="Saves this page, then checks every card in the chosen batch (or every batch) has a choice and that no two choices clash (one photo moved by two cards, or moved by one and kept by another). If anything is missing it lists the pages to look at and does nothing. Otherwise it runs as a job: photos are moved as chosen, duplicates merged into the kept copy, and album pages for ScanSplitter are sent last, one ScanSplitter project per batch. A card that can't be done keeps its choice and stays waiting.">?</span></div>
+      <div class="warn-banner" id="rv-outdated" hidden><span id="rv-outdated-text"></span>
+        <button class="b" data-recheck="rv" data-dry="1">Re-check (dry run)</button>
+        <button class="b" data-recheck="rv">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
+      <div class="msg" id="rv-msg"></div>
+      <div id="rv-list"></div>
+      <div class="pager"><button class="b" id="rv-prev">Previous</button>
+        <span class="muted">Page</span><select id="rv-page"></select><span class="muted" id="rv-pages"></span>
+        <button class="b" id="rv-next">Next</button></div>
+    </div>
+  </section>
+
+  <div id="zoom" title="Click or press Esc to close"></div>
+
+  <!-- REPORTS -->
+  <section class="tab" id="tab-reports">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-top:0"><div class="row" style="margin:0"><h2>Live log</h2>
+        <span class="muted" id="biglog-job"></span></div>
+        <label class="inline"><input type="checkbox" id="hide-whole"> Hide whole-job lines</label></div>
+      <pre id="log-big"></pre>
+    </div>
+    <div class="card">
+      <h2>Recent jobs</h2>
+      <table><thead><tr><th>Started</th><th>Job</th><th>Command</th><th>Result</th><th>Finished</th></tr></thead>
+        <tbody id="history"></tbody></table>
+    </div>
+    <div class="card">
+      <div class="row"><h2>Reports and logs</h2><button class="b" id="r-refresh">Refresh</button>
+        <button class="b" id="r-delete-all">Delete all logs</button><span class="msg" id="r-msg"></span></div>
+      <div class="scroll" style="max-height:300px"><table><thead><tr><th>File</th><th>Folder</th><th>Size</th><th>Changed</th><th></th></tr></thead>
+        <tbody id="r-rows"></tbody></table></div>
+    </div>
+    <div class="card"><h2 id="r-title">Select a report</h2><pre id="r-view" style="max-height:600px"></pre>
+      <img id="r-img" alt="" style="max-width:100%; display:none; border:1px solid var(--line)"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section class="tab" id="tab-settings">
+    <div class="card">
+      <h2>Sources</h2><p class="sub">The folders Cur8 reads (edit them in the form below). Sources are only ever read, never changed.
+        Inventory this source opens the Tools tab with it chosen; you start the run there.</p>
+      <table><thead><tr><th>Name</th><th></th></tr></thead><tbody id="src-rows"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Notifications</h2><p class="sub">Sent through Apprise when jobs finish, stop or fail (set up in the form below, under Notify).</p>
+      <div class="row"><button class="b" data-job="notify-test">Send test notification</button></div>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <div><h2>Settings</h2><p class="sub" id="s-path"></p></div>
+        <div class="row">
+          <button class="b" id="s-mode-form">Form</button>
+          <button class="b" id="s-mode-raw">Raw YAML</button>
+          <button class="b primary" id="s-save">Check and save</button>
+        </div>
+      </div>
+      <div class="msg" id="s-msg"></div>
+      <p class="sub">Saving checks every value first and keeps the previous file as a dated .bak copy.
+        The form writes a clean file (comments are not kept); use Raw YAML to keep them.
+        Changes apply to the next job you run.</p>
+      <div id="s-form"></div>
+      <textarea id="s-raw" rows="40" style="display:none; font-family:var(--mono); font-size:12.5px"></textarea>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtBytes = n => { const u = ["B","KB","MB","GB","TB"]; let i = 0; n = Number(n) || 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; } return (i ? n.toFixed(1) : n) + " " + u[i]; };
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({error: r.statusText}));
+  if (!r.ok && j.error) throw new Error(j.error);
+  return j;
+}
+function showMsg(el, text, good) { el.textContent = text; el.className = "msg on " + (good ? "good" : "err"); }
+
+// ---------- tabs
+function showJobBox() { const t = $("#nav button.on")?.dataset.tab; $("#jobbox").hidden = !["run", "tools"].includes(t); }
+function gotoTab(name) { $(`#nav button[data-tab="${name}"]`)?.click(); }
+document.addEventListener("click", e => { const a = e.target.closest("[data-goto-tab]");
+  if (a) { e.preventDefault(); gotoTab(a.dataset.gotoTab); } });
+$$("#nav button").forEach(b => b.onclick = async () => {
+  await saveChoices("reviews"); await saveChoices("conflicts");
+  $$("#nav button").forEach(x => x.classList.toggle("on", x === b));
+  $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  showJobBox();
+  ({status: loadStatus, plan: () => loadPlan(0), actions: () => loadActions(0), conflicts: () => loadConflicts(0), review: () => loadReviews(0),
+    files: loadFileDests,
+    reports: loadReports, settings: loadSettings, run: loadReady})[b.dataset.tab]?.();
+});
+
+// ---------- meta
+let META = {};
+async function loadMeta() {
+  META = await api("/api/meta");
+  $("#ver").textContent = "v" + META.version;
+  const err = $("#cfgerr");
+  if (META.config_error) { err.textContent = "Config problem: " + META.config_error + " - fix it in Settings."; err.classList.add("on"); }
+  else err.classList.remove("on");
+  const fill = (sel, names, allLabel) => { const cur = sel.value;
+    sel.innerHTML = (allLabel ? `<option value="">${allLabel}</option>` : "") + names.map(n => `<option>${esc(n)}</option>`).join("");
+    if (names.includes(cur)) sel.value = cur; };
+  fill($("#t-source"), META.triage_sources, "all triage sources");
+  fill($("#c-source"), META.sources, null);
+  $("#src-rows").innerHTML = META.sources.map(n => `<tr><td><b>${esc(n)}</b></td><td style="text-align:right">
+    <button class="b" data-inventory="${esc(n)}">Inventory this source</button></td></tr>`).join("")
+    || `<tr><td colspan="2" class="muted">No sources yet - add one in the form below.</td></tr>`;
+  $$("[data-inventory]").forEach(b => b.onclick = () => { gotoTab("tools"); $("#c-source").value = b.dataset.inventory;
+    $("#c-source").scrollIntoView({block: "center"}); });
+  $("#p2-state").textContent = META.phase2_enabled ? "Gives every photo an ID and a fingerprint, and sets exact copies aside."
+    : "Switched off (Settings > Phase 2). It stays off until the PhotoPrism export exists.";
+  $("#conf-count").hidden = !META.conflicts_pending; $("#conf-count").textContent = META.conflicts_pending || "";
+  $("#planned").textContent = META.planned ? `Planned and waiting: ${META.planned.files.toLocaleString()} files (${fmtBytes(META.planned.bytes)})` : "";
+}
+
+// ---------- jobs
+let lineCount = 0, lastJobId = null, RUNNING = null;
+// one Run button with a Dry run tick box (#144): the label says what the click will do
+function runLabel(box) { return box.checked ? "Dry run" : (box.dataset.realLabel || "Moves files"); }
+$$("input.dry").forEach(box => {
+  const btn = box.closest(".runrow, .do").querySelector("[data-run]");
+  const sync = () => { btn.textContent = runLabel(box); btn.classList.toggle("real", !box.checked); };
+  box.onchange = sync; sync();
+  btn.onclick = () => startJob(box.checked ? box.dataset.dry : box.dataset.real);
+});
+$$("[data-job]").forEach(b => b.onclick = () => startJob(b.dataset.job));
+async function startJob(kind) {
+  const options = {};
+  if (kind.startsWith("triage-scan")) { options.source = $("#t-source").value; options.reread = $("#t-reread").value; options.reread_ext = $("#t-reread-ext").value; }
+  if (["catalogue", "report", "export-csv"].includes(kind)) options.source = $("#c-source").value;
+  if (kind === "catalogue") options.retry_errors = $("#c-retry").checked;
+  if (kind === "phase2-find" || kind === "phase2-run" || kind === "phase2-dry") options.batch = $("#p2-batch").value.trim();
+  if (kind === "phase2-dry") options.count = $("#p2-count").value.trim();
+  if (kind === "phase2-ready-check") options.batch = $("#rc-batch").value.trim();
+  if (kind.startsWith("phase3")) { options.batch = $("#p3-batch").value.trim(); options.count = $("#p3-count").value.trim(); }
+  if (kind === "phase4-dry" || kind === "phase4-run") { options.batch = $("#p4-batch").value.trim(); options.count = $("#p4-count").value.trim(); }
+  if (kind === "phase4-run" && !confirm("Run phase 4 (writes into the photos)?\n\nDates and locations are WRITTEN into the photos: dates from the best source, wrong and future dates removed, GPS from same-camera photos before and after. Disagreements and place guesses go to the Conflicts tab.")) return;
+  if (kind === "phase3-run" && !confirm("Run phase 3 (moves files)?\n\nSure calls are applied: screenshots, memes and " +
+      "documents move out, similar duplicates are merged into the better copy and moved to excluded/08-size-dup, small " +
+      "photos with no bigger copy to 09-small-no-match, RAW files to raw-processed after a working copy is made. " +
+      "Everything else waits on the Review tab. Nothing is deleted.")) return;
+  if (kind === "phase2-run" && !options.batch) options.count = $("#p2-count").value.trim();
+  if (kind === "triage-check-pdfs") options.limit = $("#pdf-limit").value;
+  if (kind.startsWith("ppexport")) options.limit = $("#pp-limit").value;
+  if (kind === "ppexport" && !confirm("Export from PhotoPrism " + (options.limit ? `(the first ${options.limit} photos)` : "(every photo)") +
+      "?\n\nIt COPIES PhotoPrism's originals into imagepipe/intake/photoprism (other files into triage/intake/photoprism) " +
+      "and writes your PhotoPrism work into the copies. The originals are not changed. A stopped run carries on next time.")) return;
+  if (kind.startsWith("triage-reprocess")) options.project = $("#pdf-project").value;
+  if (kind === "triage-reprocess" && !confirm("Reprocess this project?\n\nPages approved again since they were exported " +
+      "are exported again; their earlier photos MOVE to sorted/excluded/pdf-reprocessed.")) return;
+  if (kind === "triage-dedupe" && !confirm("Remove duplicates?\n\nIt MOVES every copy but one of each set of identical " +
+      "files to sorted/excluded/triage-duplicate (nothing is deleted), and takes duplicate PDFs' pages out of ScanSplitter.")) return;
+  const p2what = options.batch || (options.count && options.count !== "1" ?
+      (options.count.toLowerCase() === "all" ? "every waiting batch, one after another" : `the next ${options.count} batches, one after another`)
+      : "the next waiting batch");
+  if (kind === "phase2-run" && !confirm("Run phase 2 on " + p2what +
+      "?\n\nIt MOVES that batch's photos from sorted/ into imagepipe/processing/, writes the ID into each kept file " +
+      "(a checked copy is swapped in; RAW files get a sidecar), and moves exact duplicates and photos that don't decode " +
+      "to sorted/excluded/.")) return;
+  if (kind === "ss-fix-boxes" && !confirm("Resize boxes?\n\nCur8's boxes on pages NOT approved yet are resized in ScanSplitter to the current setting. Boxes you moved or resized by hand are left alone. Run the dry run first.")) return;
+  if (kind === "ss-cleanup" && !confirm("Delete finished ImagePipe projects from ScanSplitter?\n\nOnly finished projects go; your photos and Cur8's records stay. Run the dry run first.")) return;
+  if (kind === "triage-apply") {
+    await loadMeta();
+    options.limit = $("#t-limit").value;
+    const n = META.planned ? META.planned.files : 0;
+    const what = options.limit ? `up to ${options.limit} of ${n.toLocaleString()} planned files` : `all ${n.toLocaleString()} planned files`;
+    if (!confirm(`Apply will MOVE ${what} out of the triage sources (and extract archives, deleting each one only after its contents are checked).\n\nHave you reviewed the plan? Continue?`)) return;
+  }
+  try { await api("/api/job/start", {kind, options}); lineCount = 0; LINES = []; poll(); }
+  catch (e) { alert(e.message); }
+}
+$("#stop").onclick = async () => { if (confirm("Stop the running job? It stops cleanly and keeps everything done so far.")) await api("/api/job/stop", {}); };
+$("#pause").onclick = async () => {
+  try { await api($("#pause").dataset.paused === "1" ? "/api/job/resume" : "/api/job/pause", {}); }
+  catch (e) { alert(e.message); }
+  poll();
+};
+
+let readyFor = null, LINES = [];
+const WHOLE = /^\[Whole job\]/;
+function drawLogs() {
+  const put = (el, lines) => { const atEnd = el.scrollTop + el.clientHeight >= el.scrollHeight - 30;
+    el.textContent = lines.join("\n"); if (atEnd) el.scrollTop = el.scrollHeight; };
+  const noWhole = LINES.filter(l => !WHOLE.test(l));
+  put($("#log"), noWhole);
+  put($("#log-big"), $("#hide-whole").checked ? noWhole : LINES);
+}
+$("#hide-whole").onchange = drawLogs;
+async function poll() {
+  let s;
+  try { s = await api("/api/job?since=" + lineCount); } catch { return; }
+  const j = s.job, running = j && ["running", "paused", "stopping"].includes(j.status);
+  RUNNING = running ? j : null;
+  if (j && !running && j.id !== readyFor) { readyFor = j.id; loadReady(); }
+  $$("[data-job], [data-run]").forEach(b => b.disabled = running);
+  $$(".step .foot").forEach(p => p.textContent = running ? `Waiting: ${j.label} is running. One job at a time.` : "");
+  $("#stop").disabled = !running || j.status === "stopping";
+  const paused = j && j.status === "paused";
+  $("#pause").disabled = !j || !["running", "paused"].includes(j.status);
+  $("#pause").textContent = paused ? "Resume" : "Pause";
+  $("#pause").dataset.paused = paused ? "1" : "0";
+  const chip = $("#jobchip");
+  chip.textContent = running ? `${paused ? "paused" : "running"}: ${j.label}` : "idle"; chip.className = running ? "running" : "";
+  $("#job-live").hidden = !running; $("#job-idle").hidden = running;
+  if (j) {
+    if (j.id !== lastJobId) { lastJobId = j.id; lineCount = 0; LINES = []; return poll(); }
+    $("#job-idle").textContent = `No job running. Last: ${j.label}, ${j.status}.`;
+    $("#job-title").textContent = j.label; $("#job-cmd").textContent = "cur8 " + j.argv.join(" ");
+    $("#job-state").textContent = paused ? "Paused" : j.status === "stopping" ? "Stopping" : "Running";
+    $("#biglog-job").textContent = `${j.label} - ${j.status}`;
+    const rows = running ? (j.progress_rows || []) : [];
+    const r = rows.find(x => x.phase === "Whole job") || rows[rows.length - 1];
+    const cur = rows.filter(x => x.phase !== "Whole job").pop();
+    $("#job-bar").style.width = r && r.pct ? r.pct.replace(/[^0-9.]/g, "") + "%" : "0";
+    $("#job-nums").innerHTML = r ? [`<b>${esc(r.done)}</b>${r.pct ? ` (${esc(r.pct)})` : ""}`, esc(r.rate), r.data ? esc(r.data) : "",
+      `elapsed ${esc(r.elapsed)}`, r.eta ? `<b>ETA ${esc(r.eta)}</b>` : "",
+      cur && cur !== r ? `<span class="muted">now: ${esc(cur.phase)} ${esc(cur.done)} ${esc(cur.detail || "")}</span>`
+        : (r.detail ? `<span class="muted">now: ${esc(r.detail)}</span>` : "")].filter(Boolean).map(x => `<span>${x}</span>`).join("")
+      : `<span class="muted">Starting...</span>`;
+    if (j.lines.length) { LINES = LINES.concat(j.lines).slice(-5000); drawLogs(); }
+    lineCount = j.line_count;
+    if (!running && j.status !== "running") loadMeta();
+  }
+  $("#history").innerHTML = s.history.map(h => `<tr><td>${esc(h.started)}</td><td>${esc(h.label)}</td>
+    <td class="path">cur8 ${esc(h.argv.join(" "))}</td>
+    <td class="${h.status === "finished" ? "ok" : "warn"}">${esc(h.status)}</td><td>${esc(h.finished)}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">None yet</td></tr>`;
+}
+setInterval(poll, 1000);
+
+// ---------- status (#141)
+let STATUS = null, ST_OPEN = null;
+const BAND_COL = ["#e8a0a0", "#f0b070", "#6f9be8", "#2f5bd3"];
+const fmtSecs = s => !s ? "" : s >= 3600 ? `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}m` : `${Math.floor(s / 60)}m ${String(Math.floor(s % 60)).padStart(2, "0")}s`;
+const kv = o => Object.entries(o || {}).map(([k, v]) => `${esc(k)} ${Number(v).toLocaleString()}`).join("<br>") || "-";
+const num = v => v === null || v === undefined ? "-" : Number(v).toLocaleString();
+async function loadStatus() {
+  $("#st-when").textContent = "Loading...";
+  try { STATUS = await api("/api/status"); } catch (e) { $("#st-when").textContent = e.message; return; }
+  const st = STATUS;
+  $("#st-when").textContent = `Updated ${st.at} (Australia/Brisbane) - last report saved ${st.last_report || "never"}`;
+  $("#st-journey").innerHTML = st.journey.map(([a, b, c]) => `<div class="jbox"><div class="muted">${esc(a)}</div><div class="big">${num(b)}</div><div class="muted">${esc(c)}</div></div>`).join("");
+  $("#st-steps").innerHTML = st.steps.map((s, i) => !s.built ? `<tr class="muted"><td><b>${esc(s.name)}</b><div>${esc(s.sub)}</div></td><td colspan="7">not built yet</td></tr>` :
+    `<tr${ST_OPEN === i ? ' class="sel"' : ""}><td><button class="linkbtn" data-step="${i}">${esc(s.name)}</button><div class="muted">${esc(s.sub)}</div></td>
+      <td>${num(s.processed)}</td><td>${num(s.ready)}</td><td>${kv(s.in_progress)}</td>
+      <td>${Object.keys(s.waiting || {}).length ? kv(s.waiting) : "-"}</td><td>${num(s.errors)}</td>
+      <td>${s.last_run ? esc((s.last_run.finished || s.last_run.started || "").slice(0, 16)) + "<br><span class=muted>" + esc(s.last_run.status) + " " + fmtSecs(s.last_run.seconds) + "</span>" : "-"}</td>
+      <td>${s.time_left ? "about " + fmtSecs(s.time_left) : "-"}</td></tr>`).join("");
+  $$("[data-step]").forEach(b => b.onclick = () => { ST_OPEN = Number(b.dataset.step); drawStepDetail(); loadStatusRows(); });
+  drawStepDetail();
+  $("#st-legend").innerHTML = "Confidence: " + ["under 60%", "60-80%", "80-90%", "90%+"].map((t, i) => `<span class="sw" style="background:${BAND_COL[i]}"></span>${t}`).join(" ");
+  $("#st-services").innerHTML = st.services.map(v => {
+    const tot = (v.spread || []).reduce((a, b) => a + b, 0);
+    const bar = v.spread && tot ? `<div class="spread">${v.spread.map((n, i) => n ? `<div title="${n.toLocaleString()}" style="width:${100 * n / tot}%;background:${BAND_COL[i]}"></div>` : "").join("")}</div>
+      <div class="muted" style="font-size:11px">${v.spread.map(n => n.toLocaleString()).join(" / ")}</div>` : `<span class="muted">${esc(v.note || "-")}</span>`;
+    const ag = v.agreed ? `${Math.round(100 * v.agreed[0] / v.agreed[1])}%<div class="muted" style="font-size:11px">${v.agreed[0]} of ${v.agreed[1]}</div>` : "-";
+    return `<tr><td><b>${esc(v.name)}</b></td><td>${esc(v.state || "-")}</td><td>${esc(v.use)}</td>
+      <td>${num(v.ok)}${v.ok_since !== null && v.ok_since !== undefined ? `<div class="muted" style="font-size:11px">+${num(v.ok_since)} since report</div>` : ""}</td>
+      <td>${num(v.errors)}</td><td style="font-size:12px">${esc(v.top_error || "-")}</td><td>${bar}</td><td>${v.average ?? "-"}</td><td>${ag}</td></tr>`; }).join("");
+  $("#st-types").innerHTML = st.other_types.map(o => `<tr><td>${esc(o.category)}</td><td>${num(o.files)}</td><td>${fmtBytes(o.bytes)}</td><td>${esc(o.picked_up_by)}</td></tr>`).join("")
+    || `<tr><td colspan="4" class="muted">Nothing sorted yet.</td></tr>`;
+  $("#st-space").innerHTML = st.space.map(p => { const used = 100 * (p.total - p.free) / p.total;
+    return `<div style="margin:8px 0"><div class="row" style="justify-content:space-between;margin:0"><b>${esc(p.place)}</b>
+      <span>${fmtBytes(p.free)} free of ${fmtBytes(p.total)}</span></div><div class="bar"><div style="width:${used}%;${used > 85 ? "background:var(--warn)" : ""}"></div></div>
+      <div class="muted path">${esc(p.path)}</div></div>`; }).join("");
+}
+function loadStatusRows() { $$("#st-steps tr").forEach(r => r.classList.toggle("sel", !!r.querySelector(`[data-step="${ST_OPEN}"]`))); }
+function drawStepDetail() {
+  const s = STATUS && ST_OPEN !== null ? STATUS.steps[ST_OPEN] : null, el = $("#st-detail");
+  if (!s) { el.innerHTML = ""; return; }
+  const ended = Object.entries(s.ended || {});
+  el.innerHTML = `<h3>${esc(s.name)}: where files ended up</h3><div class="grid">
+    <table><thead><tr><th>Ended up</th><th>Total</th><th>Since last report</th></tr></thead><tbody>${ended.map(([k, v]) =>
+      `<tr><td>${esc(k)}</td><td>${num(v)}</td><td>${s.ended_since && k in s.ended_since ? num(s.ended_since[k]) : "-"}</td></tr>`).join("")
+      || `<tr><td colspan="3" class="muted">Nothing yet.</td></tr>`}</tbody></table>
+    <table><thead><tr><th>Top error reasons</th><th>Files</th></tr></thead><tbody>${(s.error_reasons || []).map(([w, n]) =>
+      `<tr><td>${esc(w)}</td><td>${num(n)}</td></tr>`).join("") || `<tr><td colspan="2" class="muted">No errors.</td></tr>`}</tbody></table></div>`;
+}
+$("#status-refresh").onclick = loadStatus;
+$("#status-save").onclick = async () => {
+  try { const r = await api("/api/status/save", {}); showMsg($("#st-msg"), `Report saved: ${r.markdown} (and the CSV beside it) - on the Logs tab.`, true); loadStatus(); }
+  catch (e) { showMsg($("#st-msg"), e.message, false); }
+};
+
+// ---------- plan
+let pOff = 0; const PAGE = 200;
+async function loadPlan(off) {
+  pOff = Math.max(0, off);
+  const q = new URLSearchParams({bucket: $("#p-bucket").value, rule: $("#p-rule").value, q: $("#p-q").value, offset: pOff, limit: PAGE});
+  const r = await api("/api/plan?" + q);
+  const buckets = [...new Set(r.facets.map(f => f.bucket))];
+  const keepB = $("#p-bucket").value, keepR = $("#p-rule").value;
+  $("#p-bucket").innerHTML = `<option value="">all buckets</option>` + buckets.map(b => `<option>${esc(b)}</option>`).join("");
+  $("#p-bucket").value = keepB;
+  const rules = r.facets.filter(f => !keepB || f.bucket === keepB);
+  $("#p-rule").innerHTML = `<option value="">all rules</option>` + rules.map(f => `<option value="${esc(f.rule)}">${esc(f.rule)} (${f.n.toLocaleString()})</option>`).join("");
+  $("#p-rule").value = keepR;
+  $("#p-count").textContent = `${r.total.toLocaleString()} files` + (r.total ? ` - showing ${pOff + 1}-${Math.min(pOff + PAGE, r.total)}` : "");
+  $("#p-rows").innerHTML = r.rows.map(x => `<tr><td class="path">${esc(x.origin)}</td><td class="path">${esc(x.dest_path ?? "(extracted during apply)")}</td>
+    <td>${esc(x.bucket)}<div class="muted">${esc(x.rule)}${x.companion_of ? " - with " + esc(x.companion_of) : ""}</div></td>
+    <td>${esc(x.name_date)}<div class="muted">${esc(x.date_source)}</div></td>
+    <td>${esc(x.smartname)}<div class="muted">${esc(x.smartname_source)}</div></td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Nothing planned. Run Triage: Scan, then Plan.</td></tr>`;
+  $("#p-prev").disabled = pOff === 0; $("#p-next").disabled = pOff + PAGE >= r.total;
+}
+$("#p-go").onclick = () => loadPlan(0);
+$("#p-bucket").onchange = () => { $("#p-rule").value = ""; loadPlan(0); };
+$("#p-rule").onchange = () => loadPlan(0);
+$("#p-q").onkeydown = e => { if (e.key === "Enter") loadPlan(0); };
+$("#p-prev").onclick = () => loadPlan(pOff - PAGE); $("#p-next").onclick = () => loadPlan(pOff + PAGE);
+
+// ---------- actions
+let aOff = 0;
+async function loadActions(off) {
+  aOff = Math.max(0, off);
+  const q = new URLSearchParams({action: $("#a-kind").value, q: $("#a-q").value, offset: aOff, limit: PAGE});
+  const r = await api("/api/actions?" + q);
+  const keep = $("#a-kind").value;
+  $("#a-kind").innerHTML = `<option value="">all actions</option>` + r.kinds.map(k => `<option>${esc(k)}</option>`).join("");
+  $("#a-kind").value = keep;
+  $("#a-count").textContent = `${r.total.toLocaleString()} actions`;
+  $("#a-rows").innerHTML = r.rows.map(x => `<tr><td>${esc(x.ts)}</td><td>${esc(x.action)}</td><td class="path">${esc(x.triage_id)}</td>
+    <td class="path">${esc(x.from_path)}</td><td class="path">${esc(x.to_path)}</td><td>${esc(x.detail)}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="muted">No actions yet.</td></tr>`;
+  $("#a-prev").disabled = aOff === 0; $("#a-next").disabled = aOff + PAGE >= r.total;
+}
+$("#a-go").onclick = () => loadActions(0); $("#a-kind").onchange = () => loadActions(0);
+$("#a-q").onkeydown = e => { if (e.key === "Enter") loadActions(0); };
+$("#a-prev").onclick = () => loadActions(aOff - PAGE); $("#a-next").onclick = () => loadActions(aOff + PAGE);
+
+// ---------- files (search and move)
+let flOff = 0; const FL_PAGE = 100;
+async function loadFileDests() {
+  if ($("#fl-dest").options.length) return;
+  try {
+    const r = await api("/api/files?destinations=1");
+    $("#fl-in").innerHTML = `<option value="">everywhere</option>` + r.destinations.map(d => `<option>${esc(d)}</option>`).join("");
+    $("#fl-dest").innerHTML = r.destinations.map(d => `<option>${esc(d)}</option>`).join("");
+  } catch (e) { showMsg($("#fl-msg"), e.message, false); }
+}
+async function searchFiles(off) {
+  flOff = Math.max(0, off);
+  const q = new URLSearchParams({q: $("#fl-q").value, dest: $("#fl-in").value, offset: flOff, limit: FL_PAGE});
+  $("#fl-count").textContent = "searching...";
+  try {
+    const r = await api("/api/files?" + q);
+    $("#fl-count").textContent = `${r.total.toLocaleString()} file(s)`;
+    $("#fl-rows").innerHTML = r.rows.map(f => `<tr><td><input type="checkbox" data-fid="${f.id}"></td>
+      <td class="path" title="${esc(f.path)}">${esc(f.name)}</td><td>${esc(f.where)}</td>
+      <td class="path">${esc(f.origin || "")}</td><td class="num">${fmtBytes(f.size)}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="muted">Nothing found.</td></tr>`;
+    $("#fl-all").checked = false;
+    $("#fl-prev").disabled = flOff === 0; $("#fl-next").disabled = flOff + FL_PAGE >= r.total;
+  } catch (e) { $("#fl-count").textContent = ""; showMsg($("#fl-msg"), e.message, false); }
+}
+let pfOff = 0; const PF_PAGE = 50;
+async function searchPipeline(off) {
+  pfOff = Math.max(0, off);
+  $("#pf-count").textContent = "searching...";
+  try {
+    const r = await api("/api/pipeline-files?" + new URLSearchParams({q: $("#fl-q").value, offset: pfOff, limit: PF_PAGE}));
+    $("#pf-count").textContent = `${r.total.toLocaleString()} file(s)`;
+    $("#pf-rows").innerHTML = r.rows.map(f => `<tr><td><img class="zoomable" loading="lazy" style="max-width:72px;max-height:72px" src="/api/thumb?file_id=${f.id}" data-file="${f.id}" data-label="${esc(f.pipeline_id || "")}" alt="" onerror="this.remove()"></td>
+      <td><b>${esc(f.pipeline_id || "")}</b><div class="muted">${esc(f.name)}${f.date ? " - " + esc(f.date) : ""}</div></td>
+      <td class="path">${esc(f.path)}</td><td>${esc(f.stage)}</td><td>${esc(f.waits || "")}</td>
+      <td class="path">${esc(f.original || "")}</td></tr>`).join("") || `<tr><td colspan="6" class="muted">Nothing found.</td></tr>`;
+    $("#pf-prev").disabled = pfOff === 0; $("#pf-next").disabled = pfOff + PF_PAGE >= r.total;
+  } catch (e) { $("#pf-count").textContent = ""; showMsg($("#fl-msg"), e.message, false); }
+}
+$("#pf-prev").onclick = () => searchPipeline(pfOff - PF_PAGE); $("#pf-next").onclick = () => searchPipeline(pfOff + PF_PAGE);
+$("#fl-search").onclick = () => { searchFiles(0); searchPipeline(0); };
+$("#fl-q").onkeydown = e => { if (e.key === "Enter") { searchFiles(0); searchPipeline(0); } };
+$("#fl-prev").onclick = () => searchFiles(flOff - FL_PAGE); $("#fl-next").onclick = () => searchFiles(flOff + FL_PAGE);
+$("#fl-all").onchange = () => $$("[data-fid]").forEach(c => { c.checked = $("#fl-all").checked; });
+$("#fl-move").onclick = async () => {
+  const ids = $$("[data-fid]").filter(c => c.checked).map(c => Number(c.dataset.fid));
+  const dest = $("#fl-dest").value;
+  if (!ids.length) return showMsg($("#fl-msg"), "Tick the files to move first", false);
+  if (!confirm(`Move ${ids.length} file(s) to ${dest}?\n\nThey keep their original sub-folders; companions go with them.`)) return;
+  try {
+    const r = await api("/api/files/move", {ids, dest});
+    showMsg($("#fl-msg"), `Moved ${r.moved}` + (r.skipped.length ? `, skipped ${r.skipped.length} (${r.skipped.map(s => s.why).slice(0, 3).join("; ")})` : "") +
+      (r.failed.length ? `, failed ${r.failed.length}: ${r.failed.map(f => f.why).slice(0, 3).join("; ")}` : ""), !r.failed.length);
+  } catch (e) { showMsg($("#fl-msg"), e.message, false); }
+  searchFiles(flOff);
+};
+
+// ---------- PDF projects (reprocess)
+$("#pdf-projects-load").onclick = async () => {
+  const sel = $("#pdf-project");
+  sel.innerHTML = `<option value="">loading...</option>`;
+  try {
+    const r = await api("/api/pdf-projects");
+    sel.innerHTML = r.projects.length ? r.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name || p.id)} - ` +
+      `${p.pdfs.toLocaleString()} PDFs, ${p.pages.toLocaleString()} pages, ${p.waiting.toLocaleString()} waiting</option>`).join("")
+      : `<option value="">no projects recorded</option>`;
+  } catch (e) { sel.innerHTML = `<option value="">${esc(e.message)}</option>`; }
+};
+
+// ---------- saved choices (Review and Conflicts tabs, 0.9.6)
+const DIRTY = {reviews: {}, conflicts: {}};   // card id -> {choice, similar}; saved on Previous/Next/page/Process
+const dirtyCount = scope => Object.keys(DIRTY[scope]).length;
+async function saveChoices(scope) {
+  const items = Object.entries(DIRTY[scope]).map(([id, v]) => v.group ? {group: v.group, keep: v.keep, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to} :
+    ({id: Number(id), choice: v.choice, similar: !!v.similar, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to,
+      notsame: v.notsame}));
+  if (!items.length) return true;
+  try { await api("/api/decisions/save", {scope, items}); DIRTY[scope] = {}; return true; }
+  catch (e) { showMsg($(scope === "reviews" ? "#rv-msg" : "#cf-msg"), "Choices not saved: " + e.message, false); return false; }
+}
+window.addEventListener("beforeunload", e => {
+  if (dirtyCount("reviews") || dirtyCount("conflicts")) { e.preventDefault(); e.returnValue = ""; } });
+const HELP = t => `<span class="hi" title="${esc(t)}">?</span>`;
+document.addEventListener("click", e => { const h = e.target.closest(".hi"); if (h) alert(h.title); });
+function showHtml(el, html, good) { el.innerHTML = html; el.className = "msg on " + (good ? "good" : "err"); }
+function fillPager(prefix, total, off, size) {
+  const pages = Math.max(1, Math.ceil(total / size)), cur = Math.floor(off / size) + 1, sel = $(`#${prefix}-page`);
+  sel.innerHTML = Array.from({length: pages}, (_, i) => `<option value="${i + 1}"${i + 1 === cur ? " selected" : ""}>${i + 1}</option>`).join("");
+  $(`#${prefix}-pages`).textContent = `of ${pages.toLocaleString()}`;
+  $(`#${prefix}-prev`).disabled = off === 0; $(`#${prefix}-next`).disabled = off + size >= total;
+}
+function fillBatches(sel, batches) {
+  const cur = sel.value;
+  sel.innerHTML = `<option value="">all batches</option>` + batches.map(b =>
+    `<option value="${esc(b.name)}">${esc(b.name || "(no batch)")} - ${b.decided}/${b.total} decided</option>`).join("");
+  if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
+}
+const STAT = {reviews: null, conflicts: null};
+async function loadBar(scope, prefix, field) {
+  const st = await api("/api/decisions/status?" + new URLSearchParams({scope, batch: $(`#${prefix}-batch`).value,
+    field: field || "", page_size: 25}));
+  STAT[scope] = st;
+  fillBatches($(`#${prefix}-batch`), st.batches);
+  const unsaved = dirtyCount(scope);
+  $(`#${prefix}-progress`).innerHTML = `<b>${st.decided.toLocaleString()} of ${st.total.toLocaleString()} decided</b>` +
+    ` ${$(`#${prefix}-batch`).value ? "in batch " + esc($(`#${prefix}-batch`).value) : "in every batch"}` +
+    (unsaved ? ` <span class="muted">(+${unsaved} chosen on this page, saved when you leave it)</span>` : "") +
+    (st.clashes && st.clashes.length ? ` <span class="warn">- ${st.clashes.length} clash(es)</span>` : "");
+  $(`#${prefix}-next-undecided`).disabled = !st.undecided;
+}
+function pageLinks(prefix, pages) {
+  return `<span class="pagelinks">` + pages.slice(0, 60).map(n => `<a data-goto="${prefix}" data-page="${n}">${n}</a>`).join("") +
+    (pages.length > 60 ? "..." : "") + `</span>`;
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-goto]"); if (!a) return;
+  const prefix = a.dataset.goto, page = Number(a.dataset.page);
+  $(`#${prefix}-undecided`).checked = false;
+  (prefix === "rv" ? goReviews : goConflicts)((page - 1) * 25);
+});
+async function processBatch(scope, prefix, kind, field) {
+  if (!await saveChoices(scope)) return;
+  await (scope === "reviews" ? loadReviews(rvOff) : loadConflicts(cfOff));
+  await loadBar(scope, prefix, field);
+  const st = STAT[scope], batch = $(`#${prefix}-batch`).value, what = batch ? `batch ${batch}` : "every batch";
+  if (!st.total) return showMsg($(`#${prefix}-msg`), `Nothing waiting for ${what}.`, true);
+  if (st.undecided) return showHtml($(`#${prefix}-msg`), `${st.undecided.toLocaleString()} of ${st.total.toLocaleString()} ` +
+    `card(s) in ${esc(what)} have no choice yet - nothing was done. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
+  const clash = st.clashes.length ? `\n\n${st.clashes.length} photo(s) have clashing choices: those cards are put back here to choose again (with a note), and everything else is done.` : "";
+  if (!confirm(`Process ${st.total.toLocaleString()} choice(s) for ${what}?${clash}\n\n` + (scope === "reviews" ?
+      "Photos MOVE as chosen, duplicates are merged into the kept copy, and album pages chosen for ScanSplitter are sent there." :
+      "Chosen dates and locations are WRITTEN into the photos, and write failures are acted on (files may MOVE)."))) return;
+  try { await api("/api/job/start", {kind, options: {batch, field: field || ""}}); lineCount = 0; $("#log").textContent = "";
+    showMsg($(`#${prefix}-msg`), "Started - follow it on the Run tab. Come back here when it has finished.", true); poll(); }
+  catch (e) { showMsg($(`#${prefix}-msg`), e.message, false); }
+}
+// what each Run tab step has waiting (#139)
+async function loadReady() {
+  try { const r = await api("/api/ready"); $$("[data-ready]").forEach(p => p.textContent = r[p.dataset.ready] || "");
+    $$("[data-big]").forEach(d => { const n = (r.n || {})[d.dataset.big]; d.textContent = n === undefined ? "" : n.toLocaleString(); }); }
+  catch (e) { /* the counts are a convenience - never stop the page */ }
+}
+loadReady();
+// cards made under older rules (#124): a banner with Re-check
+function showOutdated(prefix, n) {
+  $(`#${prefix}-outdated`).hidden = !n;
+  if (n) $(`#${prefix}-outdated-text`).textContent = `${n.toLocaleString()} waiting card(s) without a choice were made under older rules.`;
+}
+$$("[data-recheck]").forEach(b => b.onclick = async () => {
+  const prefix = b.dataset.recheck, dry = !!b.dataset.dry, scope = prefix === "rv" ? "reviews" : "conflicts";
+  if (!dry && !confirm("Re-check the waiting cards made under older rules?\n\nCards today's rules wouldn't make are CLOSED (the photo stays where it is); changed proposals are updated. Cards you have chosen for are left alone.")) return;
+  try { await api("/api/job/start", {kind: `recheck-${scope}${dry ? "-dry" : ""}`, options: {}}); lineCount = 0; $("#log").textContent = "";
+    showMsg($(`#${prefix}-msg`), "Started - follow it on the Run tab. Come back here when it has finished.", true); poll(); }
+  catch (e) { showMsg($(`#${prefix}-msg`), e.message, false); }
+});
+function chooseButtons(scope, id, current) {
+  $$(`[data-${scope === "reviews" ? "rv" : "pick"}="${id}"]`).forEach(b => b.classList.toggle("chosen", b.dataset.act === current || b.dataset.key === current));
+}
+function markCard(el, saved, chosen) {
+  const card = el.closest(".conf"); if (!card) return;
+  card.classList.toggle("unsaved", chosen !== saved); card.classList.toggle("decided", !!chosen && chosen === saved);
+}
+
+// ---------- picture zoom (about 3 times the card size)
+document.addEventListener("click", e => {
+  const img = e.target.closest("img.zoomable"); if (!img) return;
+  const imgs = $$("img.zoomable", img.closest(".thumbs") || img.parentElement), z = $("#zoom");
+  // 1-2 pictures as big as the window allows; 3 or more at 3x the card size in a row that scrolls (#121)
+  z.classList.toggle("pair", imgs.length === 2); z.classList.toggle("many", imgs.length > 2);
+  const size = imgs.length > 2 ? 1080 : 2048;
+  z.innerHTML = imgs.map(i => `<figure><img src="/api/thumb?${i.dataset.pdfcard ? "card=" + i.dataset.pdfcard : "file_id=" + i.dataset.file}&size=${size}" alt="">${esc(i.dataset.label || "")}</figure>`).join("");
+  z.classList.add("on");
+});
+$("#zoom").onclick = e => { if (e.target.tagName !== "IMG") $("#zoom").classList.remove("on"); };  // scrolling doesn't close it
+document.addEventListener("keydown", e => { if (e.key === "Escape") $("#zoom").classList.remove("on"); });
+const thumbImg = (id, label) => `<img class="zoomable" loading="lazy" src="/api/thumb?file_id=${id}" data-file="${id}" data-label="${esc(label)}" alt=""
+  onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">`;
+
+// ---------- conflicts
+let cfOff = 0; const CF_PAGE = 25;
+const valText = c => c.note !== undefined ? c.note : c.date ? c.date + (c.offset || "") : (c.lat !== undefined ? `${Number(c.lat).toFixed(6)}, ${Number(c.lon).toFixed(6)}` : "");
+const CF_TITLE = {date: "Date / time", gps: "Location", write: "Write failed"};
+const mapLink = c => c.lat !== undefined ? ` <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lon}#map=15/${c.lat}/${c.lon}">map</a>` : "";
+const CF_SAVED = {};
+// with "undecided only", cards given a choice drop out of the list: moving on starts that much earlier
+const shift = (scope, box, off, cur) => $(box).checked && off > cur ?
+  off - Object.values(DIRTY[scope]).filter(v => v.choice || (v.keep && v.keep.length)).length : off;  // picks alone don't decide
+async function goConflicts(off) { off = shift("conflicts", "#cf-undecided", off, cfOff); if (await saveChoices("conflicts")) { await loadConflicts(off); toTop("#tab-conflicts"); } }
+async function loadConflicts(off) {
+  cfOff = Math.max(0, off);
+  const pendingView = $("#cf-status").value === "pending";
+  const q = new URLSearchParams({field: $("#cf-field").value, status: $("#cf-status").value, offset: cfOff, limit: CF_PAGE,
+    batch: $("#cf-batch").value, undecided: pendingView && $("#cf-undecided").checked ? 1 : ""});
+  const r = await api("/api/conflicts?" + q);
+  if (cfOff && cfOff >= r.total) return loadConflicts(Math.max(0, Math.floor((r.total - 1) / CF_PAGE) * CF_PAGE));
+  const p = r.pending || {};
+  $("#cf-count").textContent = `${r.total.toLocaleString()} shown - waiting: ${(p.date || 0).toLocaleString()} dates, ${(p.gps || 0).toLocaleString()} locations, ${(p.write || 0).toLocaleString()} write failed`;
+  $("#cf-bar").hidden = !pendingView; showOutdated("cf", pendingView ? r.outdated : 0);
+  Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]);
+  $("#cf-list").innerHTML = r.rows.map(c => {
+    CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
+    const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
+    const ids = [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])];
+    const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+    const canNs = pending ? (c.notsame_copies || []) : [];
+    const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
+      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}</figure>`).join("");
+    const rec = c.recommended;
+    const pending = c.status === "pending";
+    const write = c.field === "write";
+    const help = x => write ? `${x.source}: ${x.note || ""} - done when the batch is processed.` :
+      (x.none ? "Nothing is written: the photo stays without a location." :
+      `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when the batch is processed.`);
+    const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
+    const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
+      <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
+      <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When the batch is processed: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This conflict closes, and the two are never matched again.")}</td></tr>` : "";
+    const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
+      (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
+      rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
+        <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
+        <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
+    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined;
+    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length) ? " decided" : "";
+    return `<div class="conf${cls}"><div class="row" style="justify-content:space-between">
+        <b>${CF_TITLE[c.field] || c.field} - ${esc(c.pipeline_id || "")}</b>
+        <span class="muted">card ${c.id} - batch ${esc(c.batch || "")}</span></div>
+      <div class="path muted">${esc(c.current_path || "")}</div>
+      ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+      <div class="thumbs">${thumbs}</div>
+      ${canNs.length > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
+      <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
+      ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
+        give all ${c.similar.toLocaleString()} similar conflict(s) the same choice</label>${HELP("When this page is saved, every similar waiting conflict (same kind, same cause) gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
+        : `<div class="muted" style="margin-top:6px">No similar conflicts.</div>`)
+        : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+    </div>`;
+  }).join("") || `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
+  $$("[data-ns]").forEach(x => x.onchange = () => {   // per-copy Not the same photo (#135)
+    const id = Number(x.dataset.ns), c = CF_ROWS[id], d = DIRTY.conflicts[id] || {};
+    const ticked = $$(`[data-ns="${id}"]`).filter(b => b.checked).map(b => Number(b.dataset.nsfile));
+    let choice = d.choice ?? CF_SAVED[id] ?? "";
+    const val = choice && choice !== "notsame" ? (choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice)) : null;
+    if (choice === "notsame" || (val && ticked.includes(val.file_id) && val.file_id !== c.file_id)) choice = "";  // that value leaves with its copy
+    DIRTY.conflicts[id] = {...d, choice, notsame: ticked};
+    $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
+    $$(`[data-nsrow^="${id}:"]`).forEach(r => { const fid = Number(r.dataset.nsrow.split(":")[1]);
+      r.classList.toggle("nsrow", !!fid && fid !== c.file_id && ticked.includes(fid)); });
+    chooseButtons("conflicts", id, choice); markCard(x, "", "x");
+    loadBar("conflicts", "cf", $("#cf-field").value);
+  });
+  $$("[data-pick]").forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.pick), cur = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
+    const choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
+    const prev = DIRTY.conflicts[id] || {};
+    DIRTY.conflicts[id] = {...prev, choice, similar};
+    if (choice === "notsame") { DIRTY.conflicts[id].notsame = []; $$(`[data-ns="${id}"]`).forEach(x => { x.checked = false; });
+      $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.remove("ns")); $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
+    else { const c = CF_ROWS[id], ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
+      const val = choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice);
+      if (val && ns.includes(val.file_id) && val.file_id !== c.file_id) {
+        delete DIRTY.conflicts[id].choice; return showMsg($("#cf-msg"), "That value comes from a copy ticked Not the same photo - untick it first, or choose another value.", false); } }
+    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined) delete DIRTY.conflicts[id];
+    chooseButtons("conflicts", id, choice); markCard(b, CF_SAVED[id] || "", choice);
+    loadBar("conflicts", "cf", $("#cf-field").value);
+  });
+  $$("[data-similar]").forEach(x => x.onchange = () => {
+    const id = Number(x.dataset.similar), choice = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
+    if (choice) DIRTY.conflicts[id] = {choice, similar: x.checked};
+  });
+  fillPager("cf", r.total, cfOff, CF_PAGE);
+  // the page's bulk choices (#105): the recommendation, or any option the conflicts on this page have
+  const opts = new Map();
+  r.rows.forEach(c => { CF_ROWS[c.id] = c; c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
+  $("#cf-bulk").innerHTML = `<option value="recommended">recommended value</option>` +
+    [...opts].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
+  if (pendingView) loadBar("conflicts", "cf", $("#cf-field").value);
+}
+const CF_ROWS = {};
+$("#cf-bulk-go").onclick = () => {
+  const key = $("#cf-bulk").value; let n = 0;
+  Object.values(CF_ROWS).forEach(c => {
+    if (c.status !== "pending" || ((DIRTY.conflicts[c.id] || {}).choice ?? c.choice) || !$(`[data-pick="${c.id}"]`)) return;
+    const ok = key === "recommended" ? c.field !== "write" && !!c.recommended : c.candidates.some(x => x.key === key);
+    if (!ok) return;
+    DIRTY.conflicts[c.id] = {choice: key, similar: false};
+    chooseButtons("conflicts", c.id, key); markCard($(`[data-pick="${c.id}"]`), c.choice || "", key); n++;
+  });
+  loadBar("conflicts", "cf", $("#cf-field").value);
+  showMsg($("#cf-msg"), `${n} conflict(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
+};
+$("#cf-field").onchange = () => goConflicts(0); $("#cf-status").onchange = () => goConflicts(0);
+$("#cf-batch").onchange = () => goConflicts(0); $("#cf-undecided").onchange = () => goConflicts(0);
+$("#cf-prev").onclick = () => goConflicts(cfOff - CF_PAGE); $("#cf-next").onclick = () => goConflicts(cfOff + CF_PAGE);
+$("#cf-page").onchange = () => goConflicts((Number($("#cf-page").value) - 1) * CF_PAGE);
+$("#cf-next-undecided").onclick = async () => {
+  if (!await saveChoices("conflicts")) return;
+  await loadBar("conflicts", "cf", $("#cf-field").value);
+  if ($("#cf-undecided").checked) { await loadConflicts(0); return toTop("#tab-conflicts"); }
+  const cur = Math.floor(cfOff / CF_PAGE) + 1, pages = STAT.conflicts.undecided_pages;
+  const next = pages.find(n => n > cur) || pages[0]; if (next) { await loadConflicts((next - 1) * CF_PAGE); toTop("#tab-conflicts"); }
+};
+$("#cf-process").onclick = () => processBatch("conflicts", "cf", "process-conflicts", $("#cf-field").value);
+
+// ---------- review (phase 3)
+let rvOff = 0; const RV_PAGE = 25;
+const KIND = {classify: "Not a photo?", duplicate: "Possible duplicate", crop: "Possible crop", small: "Small, no bigger copy",
+  album: "Album page?", pdf: "PDF - send to ScanSplitter again?"};
+const RV_SAVED = {}, RV_ITEMS = {};
+const CORRUPT_HELP = "The whole file is corrupt: when the batch is processed it moves to sorted/excluded/10-corrupt. (For an album page where only one photo is damaged, use ScanSplitter and leave that photo out there.)";
+function rvButtons(it, chosen) {
+  const b = (act, label, help) => `<button class="b${chosen === act ? " chosen" : ""}" data-rv="${it.id}" data-act="${act}">${label}</button>${HELP(help)}`;
+  const where = it.proposal === "documents" ? "sorted/documents (for Paperless)" : it.proposal === "quarantine/uncertain" ?
+    "sorted/quarantine/uncertain" : "sorted/excluded/" + it.proposal;
+  const corrupt = b("corrupt", "Corrupt", CORRUPT_HELP);
+  if (it.kind === "album") return b("scansplitter", "ScanSplitter", "Sends the page to ScanSplitter when the batch is processed (one project per batch, with your ScanSplitter settings). With Ollama set up, Ollama marks where each photo is (ScanSplitter often sees touching prints as one) and the page waits for you to check it in ScanSplitter. Once approved, Fetch split photos (Run tab, and the start of every phase 2 run) puts each photo into sorted/images/album-pages/ with the page's keywords, albums, caption, date, location and scanner, and moves the page to sorted/excluded/album-page-split.") +
+    b("document", "Document", "Moves the page to sorted/documents (for Paperless) when the batch is processed.") +
+    b("ignore", "Ignore", "Keeps it as one photo: it carries on to the library and is never asked about as an album page again.") + corrupt;
+  if (it.kind === "pdf") return b("scansplitter", "ScanSplitter", "Checks the PDF again and sends it into a new ScanSplitter project when the batch is processed, with your ScanSplitter settings. Pages fetched before the old project was deleted keep their photos and aren't sent for review again.") +
+    b("document", "Document", "It stays in sorted/documents (for Paperless) as a document and is never checked for photos again.") +
+    b("ignore", "Ignore", "Leaves the PDF where it is (sorted/documents); it isn't sent to ScanSplitter again.") +
+    b("corrupt", "Corrupt", "The PDF moves to sorted/quarantine/corrupt.");
+  if (it.kind === "duplicate" || it.kind === "crop") return dupToSel(it, [it.file, it.other]) + b("swap", "Keep image 1", `Image 1 stays: image 2's metadata (dates, places, keywords, faces) is merged into it and image 2 moves to ${where}.`) +
+    b("accept", "Keep image 2", `Image 2 stays: image 1's metadata (dates, places, keywords, faces) is merged into it and image 1 moves to ${where}.`) +
+    b("reject", "Keep both", "Not a duplicate: both pictures stay and carry on to the library, and they are recorded as different photos - never matched as duplicates again.") +
+    b("corrupt", "Corrupt", "Image 1's whole file is corrupt: it moves to sorted/excluded/10-corrupt; image 2 stays.");
+  if (it.kind === "small") return b("accept", `Accept: move to ${esc(it.proposal)}`, `Moves it to ${where}. It is checked again against later batches; a bigger copy found later moves it to 08-size-dup.`) +
+    b("reject", "Reject - keep it", "Keeps the small photo; it carries on to the library.") + corrupt;
+  // Move to [endpoint] (#119): preset to Cur8's proposal, any endpoint ticked in Settings > Endpoints
+  const cur = chosen && chosen.startsWith("move:") ? chosen.slice(5) : chosen === "accept" ? it.proposal_key : it.proposal_key;
+  const keys = MOVE_LIST.some(e => e.key === it.proposal_key) ? MOVE_LIST : [{key: it.proposal_key, label: it.proposal_key + " (proposed)"}, ...MOVE_LIST];
+  const sel = `<select data-movesel="${it.id}">${keys.map(e => `<option value="${esc(e.key)}"${e.key === cur ? " selected" : ""}>${esc(e.label)}${e.key === it.proposal_key ? " - proposed" : ""}</option>`).join("")}</select>`;
+  const moving = chosen === "accept" || (chosen || "").startsWith("move:");
+  return sel + `<button class="b${moving ? " chosen" : ""}" data-rv="${it.id}" data-act="move">Move</button>` +
+    HELP("Moves this file to the place picked in the list when the batch is processed: a sorted category (its pipeline takes it from there - documents go on to Paperless), an excluded folder (06-screenshot, 07-meme-graphic, 10-corrupt, 18-junk for files you just want gone - never deleted) or a quarantine folder. The list starts on what Cur8 proposes. Which places are offered: Settings > Endpoints.") +
+    b("reject", "Ignore", "Leaves it where it is, in the pipeline it is in now (images today), and it carries on there.") + corrupt;
+}
+// where the photos a duplicate/crop/group card moves go (#123): 08-size-dup, or any place in Settings > Endpoints
+const DUP_DEFAULT = "excluded/08-size-dup";
+const dupTo = it => { const d = DIRTY.reviews[rvKey(it)]; return (d && d.move_to !== undefined ? d.move_to : it.move_to) || DUP_DEFAULT; };
+const dupShort = k => k.replace(/^excluded\//, "");
+function dupToSel(it, files) {
+  const own = new Set(files.filter(Boolean).map(f => "sorted/" + (f.category || "images"))), cur = dupTo(it);
+  const keys = [{key: DUP_DEFAULT, label: "excluded: 08-size-dup - merged copies (default)"}, ...MOVE_LIST.filter(e => e.key !== DUP_DEFAULT && !own.has(e.key))];
+  return `<span class="muted">Moves to</span> <select data-dupto="${it.id}">${keys.map(e => `<option value="${esc(e.key)}"${e.key === cur ? " selected" : ""}>${esc(e.label)}</option>`).join("")}</select>` +
+    HELP("Where the picture(s) this card moves go when the batch is processed. Their metadata (dates, places, keywords, faces) is still merged into the kept picture first. 08-size-dup is the usual place for merged copies; pick another (for example 18-junk or documents) when they aren't just copies. Which places are offered: Settings > Endpoints.");
+}
+function setDupTo(it, key) {
+  const k = rvKey(it), prev = DIRTY.reviews[k] || (it.type === "group" ? {group: it.cards, keep: rvChoice(it) || []} : {choice: rvChoice(it) || ""});
+  DIRTY.reviews[k] = {...prev, move_to: key === DUP_DEFAULT ? "" : key};
+  $(`[data-card="${it.id}"]`).classList.add("unsaved");
+  if (it.type === "group") markGroup(it.id, rvChoice(it), it); else markPair(it.id, rvChoice(it), it);
+  loadBar("reviews", "rv");
+}
+// KEEP / MOVES marks on the pictures of a duplicate or crop card (#107)
+function markPair(id, choice, it) {
+  const to = dupShort(it ? dupTo(it) : DUP_DEFAULT);
+  const figs = $$(`[data-card="${id}"] figure[data-img]`); if (figs.length < 2) return;
+  const st = {swap: ["keep", "moves"], accept: ["moves", "keep"], reject: ["keep", "keep"], corrupt: ["moves", "keep"]}[choice] || ["", ""];
+  figs.forEach((f, i) => { f.classList.remove("keep", "moves"); if (st[i]) f.classList.add(st[i]);
+    const t = $(".tag", f); t.textContent = st[i] === "keep" ? "KEEP" : st[i] === "moves" ? (choice === "corrupt" ? "MOVES to 10-corrupt" : "MOVES to " + to) : ""; });
+}
+function markGroup(id, keep, it) {
+  const to = dupShort(it ? dupTo(it) : DUP_DEFAULT), figs = $$(`[data-card="${id}"] figure[data-img]`);
+  const ka = $(`[data-keepall="${id}"]`); if (ka) ka.classList.toggle("chosen", !!keep && figs.every(f => keep.includes(Number(f.dataset.img))));
+  figs.forEach(f => { const k = keep ? keep.includes(Number(f.dataset.img)) : null;
+    f.classList.toggle("keep", k === true); f.classList.toggle("moves", k === false);
+    $(".tag", f).textContent = k === true ? "KEEP" : k === false ? "MOVES to " + to : "";
+    const t = $("[data-toggle]", f); if (t) t.textContent = k === true ? "Move this one" : "Keep this one"; });
+}
+const rvChoice = it => it.type === "group" ? (DIRTY.reviews["g" + it.id] ? DIRTY.reviews["g" + it.id].keep : it.keep) :
+  ((DIRTY.reviews[it.id] || {}).choice ?? it.choice);
+// dates and places of the copies, and "Use this date / place" when they disagree (#116)
+const fmtDate = w => w && w.date ? w.date + (w.offset || "") : "";
+const fmtGps = w => w && w.gps ? `${Number(w.gps[0]).toFixed(5)}, ${Number(w.gps[1]).toFixed(5)}` : "";
+function whenMap(it) {
+  if (it.type === "group") { const m = {}; (it.details || []).forEach(d => Object.assign(m, d.when || {})); return m; }
+  return (it.detail || {}).when || {};
+}
+const rvKey = it => it.type === "group" ? "g" + it.id : it.id;
+function rvPick(it) {
+  const d = DIRTY.reviews[rvKey(it)];
+  return d && ("date_from" in d || "gps_from" in d) ? {date: d.date_from, gps: d.gps_from} : (it.date_pick || {});
+}
+function whenHtml(it, fid) {
+  const m = whenMap(it), w = m[fid]; if (!w) return "";
+  const differ = f => new Set(Object.values(m).map(f).filter(Boolean)).size > 1;
+  const pick = rvPick(it); let h = "";
+  const one = (f, field, label, what) => { if (!f(w)) return "";
+    return `<div class="muted">${what} ${esc(f(w))}</div>` + (differ(f) ? `<button class="b${pick[field] == fid ? " chosen" : ""}" data-use="${field}" data-fid="${fid}" data-it="${it.id}">${label}</button>` : ""); };
+  h += one(fmtDate, "date", "Use this date", "taken");
+  h += one(fmtGps, "gps", "Use this place", "at");
+  return h;
+}
+function setPick(it, field, fid) {
+  const key = rvKey(it), prev = DIRTY.reviews[key], pick = rvPick(it);
+  const entry = prev ? {...prev} : (it.type === "group" ? {group: it.cards, keep: rvChoice(it) || []} : {choice: rvChoice(it) || ""});
+  entry.date_from = pick.date; entry.gps_from = pick.gps;
+  entry[field + "_from"] = pick[field] == fid ? null : fid;
+  DIRTY.reviews[key] = entry;
+  $$(`[data-it="${it.id}"][data-use="${field}"]`).forEach(b => b.classList.toggle("chosen", b.dataset.fid == entry[field + "_from"]));
+  $(`[data-card="${it.id}"]`).classList.add("unsaved");
+  loadBar("reviews", "rv");
+}
+function setGroup(it, keep) {
+  const saved = JSON.stringify(it.keep || null), now = JSON.stringify(keep && keep.length ? keep : null);
+  const prev = DIRTY.reviews["g" + it.id] || {};
+  if (saved === now && !prev.date_from && !prev.gps_from && prev.move_to === undefined) delete DIRTY.reviews["g" + it.id];
+  else DIRTY.reviews["g" + it.id] = {group: it.cards, keep: keep || [], date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to};
+  markGroup(it.id, keep && keep.length ? keep : null, it);
+  const card = $(`[data-card="${it.id}"]`); card.classList.toggle("unsaved", saved !== now); card.classList.toggle("decided", saved === now && !!it.keep);
+  loadBar("reviews", "rv");
+}
+function setCard(it, choice) {
+  const prev = DIRTY.reviews[it.id] || {};
+  if (choice === (RV_SAVED[it.id] || "") && !prev.date_from && !prev.gps_from && prev.move_to === undefined) delete DIRTY.reviews[it.id];
+  else DIRTY.reviews[it.id] = {choice, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to};
+  chooseButtons("reviews", it.id, choice); markCard($(`[data-card="${it.id}"] .row`), RV_SAVED[it.id] || "", choice);
+  const mv = $(`[data-rv="${it.id}"][data-act="move"]`); if (mv) mv.classList.toggle("chosen", (choice || "").startsWith("move:"));
+  if (it.kind === "duplicate" || it.kind === "crop") markPair(it.id, choice, it);
+}
+const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter"};
+let MOVE_LIST = [];
+const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore"},
+  scansplitter: {album: "scansplitter", pdf: "scansplitter"}, document: {album: "document", pdf: "document"},
+  corrupt: {classify: "corrupt", small: "corrupt", duplicate: "corrupt", crop: "corrupt", album: "corrupt", pdf: "corrupt"}};
+function renderGroup(it) {
+  const chosen = rvChoice(it);
+  const figs = it.photos.map((f, i) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, "Image " + (i + 1))}
+      <b>Image ${i + 1}</b>${f.id === it.recommended ? ` <span class="rec">recommended</span>` : ""}
+      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${whenHtml(it, f.id)}<span class="tag"></span>
+      <div><button class="b" data-toggle="${f.id}" data-g="${it.id}">Keep this one</button>
+      <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div></figure>` : "").join("");
+  const pairs = it.details.map(d => `card ${d.card}: ${esc(d.kind)} ${d.emb ?? "?"}% / hash ${d.hash ?? "?"}%`).join(" · ");
+  const cls = chosen ? (DIRTY.reviews["g" + it.id] ? " unsaved" : " decided") : "";
+  const all = JSON.stringify([...(chosen || [])].sort()) === JSON.stringify(it.photos.filter(Boolean).map(f => f.id).sort());
+  return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>Group of ${it.photos.length} similar photos - ${esc(dupShort(dupTo(it)))}</b>
+    <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
+    <div class="thumbs">${figs}</div>
+    <div class="row" style="margin:6px 0"><button class="b${all ? " chosen" : ""}" data-keepall="${it.id}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again. Click again to clear.")}
+      ${dupToSel(it, it.photos)}</div>
+    ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
+    <div>Pick the photo(s) to keep: every other one is merged into the recommended kept photo (or the first kept one) and moves to the place picked above (08-size-dup unless you change it).
+      ${HELP("These cards all share photos, so they are decided together: one choice for the whole group, no clashes. Keep this one / Move this one switches one picture; Keep only this one keeps it and moves all the others. At least one picture is always kept. Nothing moves until Process batch.")}</div>
+    <div class="muted">${pairs}</div></div>`;
+}
+const toTop = id => $(id).scrollIntoView({block: "start"});   // a new page starts at its first card (#120)
+async function goReviews(off) { off = shift("reviews", "#rv-undecided", off, rvOff); if (await saveChoices("reviews")) { await loadReviews(off); toTop("#tab-review"); } }
+async function loadReviews(off) {
+  rvOff = Math.max(0, off);
+  const which = $("#rv-which").value, pendingView = which === "pending";
+  const r = await api("/api/reviews?" + new URLSearchParams({which, offset: rvOff, limit: RV_PAGE, batch: $("#rv-batch").value,
+    undecided: pendingView && $("#rv-undecided").checked ? 1 : ""}));
+  if (rvOff && rvOff >= r.total) return loadReviews(Math.max(0, Math.floor((r.total - 1) / RV_PAGE) * RV_PAGE));
+  $("#rv-count").textContent = `${r.total.toLocaleString()} item(s)`;
+  $("#rv-bar").hidden = !pendingView; showOutdated("rv", pendingView ? r.outdated : 0);
+  const fig = (f, label, n, rec, it) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, label)}
+      ${n ? `<b>Image ${n}</b>${rec ? ` <span class="rec">recommended</span>` : ""}` : esc(label)}
+      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${it ? whenHtml(it, f.id) : ""}<span class="tag"></span></figure>` : "";
+  r.items.forEach(it => { RV_ITEMS[it.id] = it; });
+  MOVE_LIST = r.move_list || [];
+  $("#rv-list").innerHTML = r.items.map(it => {
+    if (it.type === "group") return renderGroup(it);
+    RV_SAVED[it.id] = it.choice;
+    const chosen = rvChoice(it);
+    const d = it.detail || {};
+    const pair = it.kind === "duplicate" || it.kind === "crop";
+    const facts = it.kind === "classify" ? `${esc(d.class)} - ${d.confidence}% sure<div class="muted">${esc(d.how || "")}</div>`
+      : it.kind === "small" ? `long edge ${d.long_edge}px${d.human_work ? " - has your work" : ""}`
+      : it.kind === "pdf" ? `${esc(d.path || "")}<div class="muted">${d.pages ?? "?"} page(s); ${d.fetched ?? 0} of ${d.sent ?? "?"} page(s) were fetched before the project was deleted (their photos are kept)</div>`
+      : it.kind === "album" ? `${d.regions} photos on one ${esc(d.size || "")} scan - it isn't compared with other photos as a duplicate` +
+        `<div class="muted">${d.ollama !== undefined ? `Ollama: ${d.ollama}${d.ollama_why ? " (" + esc(d.ollama_why) + ")" : ""} - ` : d.ollama_error ? "Ollama not reachable - " : ""}` +
+        `shape check: ${d.shape ?? "?"}${d.decided_by ? ` - decided by ${esc(d.decided_by)}` : ""}` +
+        `${d.camera ? ` - taken with ${esc(d.camera)}, album score ${d.album_score}` : ""}</div>`
+      : `image model ${d.emb}% / hash ${d.hash}%${d.crop !== undefined ? ` / crop match ${d.crop}%` : ""}` +
+        (d.why_keep ? `<div class="muted">Image 2 is recommended because it ${d.why_keep === "shows more of the scene" ? "shows more of the scene" : "is " + esc(d.why_keep)}` +
+          `${d.fewer_pixels ? " - note: it has fewer pixels than image 1" : ""}</div>` : "") +
+        (d.held ? `<div class="warn">Not merged automatically: ${esc(d.held)}. If you keep one image, the kept image's own date and place are used unless you pick another.</div>` : "");
+    const tag = it.dry ? `<span class="pill">${it.auto ? "would be automatic" : "would go to review"}</span>` :
+      it.status !== "pending" ? `<span class="pill">${esc(it.status)}${it.decided_at ? " " + esc(it.decided_at) : ""}</span>` : "";
+    const pending = it.status === "pending";
+    const cls = !pending ? "" : chosen !== it.choice ? " unsaved" : chosen ? " decided" : "";
+    const pics = it.kind === "pdf" ? `<figure><img class="zoomable" loading="lazy" src="/api/thumb?card=${it.id}" data-pdfcard="${it.id}" data-label="page 1" alt=""
+        onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">page 1</figure>`
+      : pair ? fig(it.file, "Image 1", 1, false, it) + fig(it.other, "Image 2", 2, true, it) : fig(it.file, "this photo", 0, false);
+    return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
+      ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
+      <div class="thumbs">${pics}</div>
+      <div>${facts}</div>${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
+      <div class="row" style="margin-top:6px">${pending ? rvButtons(it, chosen) : ""}</div></div>`;
+  }).join("") || `<p class="muted">Nothing here${pendingView && $("#rv-undecided").checked ? " without a choice" : ""}.</p>`;
+  r.items.forEach(it => { if (it.type === "group") markGroup(it.id, rvChoice(it), it);
+    else if ((it.kind === "duplicate" || it.kind === "crop") && it.status === "pending") markPair(it.id, rvChoice(it), it); });
+  $$("[data-dupto]").forEach(sel => sel.onchange = () => setDupTo(RV_ITEMS[sel.dataset.dupto], sel.value));
+  $$("[data-keepall]").forEach(b => b.onclick = () => {
+    const it = RV_ITEMS[b.dataset.keepall], ids = it.photos.filter(Boolean).map(f => f.id), cur = rvChoice(it) || [];
+    const all = cur.length === ids.length && ids.every(x => cur.includes(x));
+    setGroup(it, all ? null : ids);
+  });
+  $$("[data-rv]").forEach(b => b.onclick = () => {
+    const it = RV_ITEMS[b.dataset.rv], cur = rvChoice(it);
+    let act = b.dataset.act;
+    if (act === "move") { act = "move:" + $(`[data-movesel="${it.id}"]`).value;
+      if (cur === act || (cur === "accept" && act === "move:" + it.proposal_key)) act = ""; }
+    else if (cur === act) act = "";
+    setCard(it, act); loadBar("reviews", "rv");
+  });
+  $$("[data-movesel]").forEach(sel => sel.onchange = () => {   // a different place picked after Move was chosen
+    const it = RV_ITEMS[sel.dataset.movesel], cur = rvChoice(it) || "";
+    if (cur === "accept" || cur.startsWith("move:")) setCard(it, "move:" + sel.value);
+  });
+  $$("[data-toggle]").forEach(b => b.onclick = () => {
+    const it = RV_ITEMS[b.dataset.g], fid = Number(b.dataset.toggle);
+    let keep = [...(rvChoice(it) || [it.recommended])];
+    keep = keep.includes(fid) ? keep.filter(x => x !== fid) : [...keep, fid];
+    if (!keep.length) return showMsg($("#rv-msg"), "At least one picture in a group is always kept.", false);
+    setGroup(it, keep);
+  });
+  $$("[data-only]").forEach(b => b.onclick = () => setGroup(RV_ITEMS[b.dataset.g], [Number(b.dataset.only)]));
+  $$("[data-use]").forEach(b => b.onclick = () => setPick(RV_ITEMS[b.dataset.it], b.dataset.use, Number(b.dataset.fid)));
+  fillPager("rv", r.total, rvOff, RV_PAGE);
+  if (pendingView) loadBar("reviews", "rv");
+}
+$("#rv-bulk-go").onclick = () => {
+  const how = $("#rv-bulk").value; let n = 0;
+  $$("#rv-list [data-card]").forEach(el => { const it = RV_ITEMS[el.dataset.card]; if (!it || it.status !== "pending" || rvChoice(it)) return;
+    if (it.type === "group") { if (how === "recommended") { setGroup(it, [it.recommended]); n++; }
+      else if (how === "keep") { setGroup(it, it.photos.filter(Boolean).map(f => f.id)); n++; } return; }
+    const c = how === "recommended" ? (it.kind === "classify" ? "move:" + it.proposal_key : RECOMMENDED[it.kind]) : (BULK[how] || {})[it.kind];
+    if (c) { setCard(it, c); n++; } });
+  loadBar("reviews", "rv");
+  showMsg($("#rv-msg"), `${n} card(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
+};
+$("#rv-which").onchange = () => goReviews(0); $("#rv-batch").onchange = () => goReviews(0);
+$("#rv-undecided").onchange = () => goReviews(0);
+$("#rv-prev").onclick = () => goReviews(rvOff - RV_PAGE); $("#rv-next").onclick = () => goReviews(rvOff + RV_PAGE);
+$("#rv-page").onchange = () => goReviews((Number($("#rv-page").value) - 1) * RV_PAGE);
+$("#rv-next-undecided").onclick = async () => {
+  if (!await saveChoices("reviews")) return;
+  await loadBar("reviews", "rv");
+  if ($("#rv-undecided").checked) { await loadReviews(0); return toTop("#tab-review"); }
+  const cur = Math.floor(rvOff / RV_PAGE) + 1, pages = STAT.reviews.undecided_pages;
+  const next = pages.find(n => n > cur) || pages[0]; if (next) { await loadReviews((next - 1) * RV_PAGE); toTop("#tab-review"); }
+};
+$("#rv-process").onclick = () => processBatch("reviews", "rv", "process-reviews");
+
+// ---------- reports
+async function loadReports() {
+  const files = await api("/api/reports");
+  $("#r-rows").innerHTML = files.map(f => `<tr><td class="path"><a href="#" data-view="${esc(f.path)}">${esc(f.name)}</a></td>
+    <td class="path muted">${esc(f.root)}</td><td>${fmtBytes(f.size)}</td><td>${new Date(f.mtime * 1000).toLocaleString()}</td>
+    <td><a href="/api/file?download=1&path=${encodeURIComponent(f.path)}">download</a>
+      ${f.protected ? `<span class="muted" title="Audit trail - kept">kept</span>`
+                    : `<button class="b" data-del="${esc(f.path)}">Delete</button>`}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">No reports yet.</td></tr>`;
+  $$("[data-del]").forEach(b => b.onclick = () => deleteReports({paths: [b.dataset.del]},
+    "Delete " + b.dataset.del + "?"));
+  $$("[data-view]").forEach(a => a.onclick = async e => { e.preventDefault();
+    const p = a.dataset.view; $("#r-title").textContent = p;
+    const url = "/api/file?path=" + encodeURIComponent(p);
+    if (/\.(jpe?g|png)$/i.test(p)) {  // a working copy: show the picture
+      $("#r-view").style.display = "none"; $("#r-img").style.display = ""; $("#r-img").src = url; return;
+    }
+    $("#r-img").style.display = "none"; $("#r-img").removeAttribute("src"); $("#r-view").style.display = "";
+    const r = await fetch(url); const t = await r.text();
+    $("#r-view").textContent = t.length > 2_000_000 ? t.slice(0, 2_000_000) + "\n\n... (truncated - use download)" : t; });
+}
+$("#r-refresh").onclick = loadReports;
+$("#t-reread").onchange = () => { $("#t-reread-ext").hidden = $("#t-reread").value !== "ext"; };
+async function deleteReports(body, question) {
+  if (!confirm(question)) return;
+  try {
+    const r = await api("/api/reports/delete", body);
+    showMsg($("#r-msg"), `Deleted ${r.deleted} file(s), ${fmtBytes(r.freed)} freed` +
+      (r.skipped.length ? ` - ${r.skipped.length} kept (${r.skipped.map(x => x.why).join(", ")})` : ""), true);
+  } catch (e) { showMsg($("#r-msg"), e.message, false); }
+  loadReports();
+}
+$("#r-delete-all").onclick = () => deleteReports({all: true},
+  "Delete ALL logs and reports listed here? The triage database and actions.csv (audit trail) are kept.");
+
+// ---------- settings
+let SCHEMA = null, CFG = null, mode = "form";
+async function loadSettings() {
+  SCHEMA = SCHEMA || await api("/api/schema");
+  CFG = await api("/api/config");
+  $("#s-path").textContent = META.config_path + (META.config_writable ? "" : "  (read-only - mount the config folder read-write to save)");
+  $("#s-raw").value = CFG.raw;
+  renderForm(CFG.data);
+  setMode(mode);
+}
+function setMode(m) { mode = m; $("#s-form").style.display = m === "form" ? "" : "none"; $("#s-raw").style.display = m === "raw" ? "" : "none";
+  $("#s-mode-form").classList.toggle("primary", m === "form"); $("#s-mode-raw").classList.toggle("primary", m === "raw"); }
+$("#s-mode-form").onclick = () => { if (mode === "raw") { try { /* keep form in step with raw edits */ } catch {} } setMode("form"); };
+$("#s-mode-raw").onclick = () => setMode("raw");
+
+function inputFor(f, val, path) {
+  const id = "f-" + path.join("-");
+  const v = val === undefined ? f.default : val;
+  switch (f.type) {
+    case "bool": return `<input type="checkbox" id="${id}" data-path="${esc(path.join("."))}" data-type="bool" ${v ? "checked" : ""}>`;
+    case "int": return `<input type="number" id="${id}" data-path="${esc(path.join("."))}" data-type="int" value="${esc(v ?? "")}" style="width:140px">`;
+    case "float": return `<input type="number" step="any" id="${id}" data-path="${esc(path.join("."))}" data-type="float" value="${esc(v ?? "")}" style="width:140px">`;
+    case "choice": return `<select data-path="${esc(path.join("."))}" data-type="choice">${f.choices.map(c => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>`;
+    case "multi": return f.choices.map(c => `<label class="inline"><input type="checkbox" data-path="${esc(path.join("."))}" data-type="multi" value="${esc(c)}" ${(v || []).includes(c) ? "checked" : ""}> ${esc(c)}</label>`).join("");
+    case "secret": return `<input type="password" autocomplete="new-password" data-path="${esc(path.join("."))}" data-type="secret" value="${esc(v ?? "")}">`;
+    case "list": return `<textarea rows="3" data-path="${esc(path.join("."))}" data-type="list" placeholder="one per line">${esc((v || []).join("\n"))}</textarea>`;
+    default: return `<input type="text" data-path="${esc(path.join("."))}" data-type="${f.type}" ${f.optional ? 'data-optional="1"' : ""} ${f.placeholder ? `placeholder="${esc(f.placeholder)}"` : ""} value="${esc(v ?? "")}">`;
+  }
+}
+// naming previews (same rules as imagepipe/phase2/names.py)
+const NSAMPLE = {id: "IP01JDX4K9M2Q7R3T5V8", date: "2015-06-14", time: "153012", year: "2015", month: "06", day: "14",
+  original: "IMG-0042", camera: "iPhone-6", place: "Taupo-NZ"};
+function previewName(tpl, kind) {
+  tpl = (tpl || "").trim();
+  if (kind === "folder") return (tpl.replace(/\{(year|month|day)\}/g, (m, k) => NSAMPLE[k]).replace(/^\/+|\/+$/g, "") || "?") + "/   (no date: undated/)";
+  if (!tpl.startsWith("{id}")) return "must start with {id}";
+  const bad = [...tpl.matchAll(/\{([a-z]+)\}/g)].map(m => m[1]).filter(k => !(k in NSAMPLE));
+  if (bad.length) return "unknown token: {" + bad.join("}, {") + "}";
+  return tpl.replace(/\{([a-z]+)\}/g, (m, k) => NSAMPLE[k]) + ".jpg";
+}
+function fieldRow(f, html) {
+  if (f.preview) html += `<div class="help" data-preview-for="${esc(f.key)}" data-kind="${esc(f.preview)}"></div>`;
+  return `<div class="field"><div><b>${esc(f.label)}</b>${f.help ? `<div class="help">${esc(f.help)}</div>` : ""}</div><div>${html}</div></div>`;
+}
+function recordHtml(f, rec, path) {
+  return `<div class="rec" data-rec="${esc(path.join("."))}">${f.fields.map(sub => fieldRow(sub, inputFor(sub, rec[sub.key], [...path, sub.key]))).join("")}
+    <div class="row"><button class="b danger" type="button" data-remove>Remove</button></div></div>`;
+}
+function renderForm(data) {
+  const out = [];
+  for (const sec of SCHEMA) {
+    const base = sec.section ? (data[sec.section] || {}) : data;
+    const present = !sec.section || data[sec.section] !== undefined;
+    out.push(`<div class="card" data-section="${esc(sec.section || "")}"><h2>${esc(sec.label)}</h2>` +
+      (sec.help ? `<div class="help" style="margin-bottom:8px">${esc(sec.help)}</div>` : ""));
+    if (sec.optional) out.push(`<label class="inline"><input type="checkbox" data-enable="${esc(sec.section)}" ${present ? "checked" : ""}> use this section</label>`);
+    for (const f of sec.fields) {
+      const path = sec.section && !f.top ? [sec.section, f.key] : [f.key];  // f.top: stored at the top level
+      if (f.type === "sources") {
+        const recs = (f.top ? data : base)[f.key] || [];
+        out.push(fieldRow(f, `<div data-list="${esc(path.join("."))}">${recs.map((r, i) => recordHtml(f, r, [...path, i])).join("")}</div>
+          <button class="b" type="button" data-add="${esc(path.join("."))}">Add</button>`));
+      } else if (f.type === "group") {
+        const g = base[f.key] || {};
+        out.push(fieldRow(f, f.fields.map(sub => `<div class="row"><span style="width:200px" class="muted">${esc(sub.label)}</span>${inputFor(sub, g[sub.key], [...path, sub.key])}</div>`).join("") +
+          (f.test ? `<div class="row"><button class="b" type="button" data-testtool="${esc(f.key)}" data-testpath="${esc(path.join("."))}">Test</button>
+            <span data-testres="${esc(f.key)}" class="muted"></span></div>` : "")));
+      } else if (f.type === "readonly") {
+        const v = (META.env || {})[f.env] || "";
+        out.push(fieldRow(f, v ? `<code>${esc(v)}</code>` : `<span style="color:var(--warn)">not set - add ${esc(f.env)} to the compose file</span>`));
+      } else if (f.type === "categories") {
+        const cats = base[f.key] || f.default || {};
+        const rowHtml = (name, c) => `<div class="row" data-catrow style="align-items:flex-start">
+          <input type="text" value="${esc(name)}" placeholder="category" style="min-width:130px;width:130px">
+          <select title="pipeline">${f.choices.map(p => `<option ${p === (c.pipeline || "none") ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+          <textarea rows="2" placeholder="extensions, separated by spaces" style="flex:1;min-width:260px">${esc((c.extensions || []).join(" "))}</textarea>
+          <button class="b danger" type="button" data-remove-cat>Remove</button></div>`;
+        out.push(fieldRow(f, `<div data-cats="${esc(path.join("."))}">${Object.entries(cats).map(([k, c]) => rowHtml(k, c)).join("")}</div>
+          <button class="b" type="button" data-addcat="${esc(path.join("."))}">Add category</button>
+          <template data-cattpl="${esc(path.join("."))}">${rowHtml("", {pipeline: "none", extensions: []})}</template>`));
+      } else if (f.type === "map") {
+        const m = base[f.key] || {};
+        const rowHtml = (k, v) => `<div class="row" data-maprow><input type="text" value="${esc(k)}" placeholder="extension" style="min-width:120px;width:120px">
+          <select>${f.choices.map(c => `<option ${c === v ? "selected" : ""}>${esc(c)}</option>`).join("")}</select>
+          <button class="b danger" type="button" data-remove-row>Remove</button></div>`;
+        out.push(fieldRow(f, `<div data-map="${esc(path.join("."))}">${Object.entries(m).map(([k, v]) => rowHtml(k, v)).join("")}</div>
+          <button class="b" type="button" data-addmap="${esc(path.join("."))}">Add</button>
+          <template data-maptpl="${esc(path.join("."))}">${rowHtml("", f.choices[0])}</template>`));
+      } else {
+        out.push(fieldRow(f, inputFor(f, base[f.key], path)));
+      }
+    }
+    out.push(`</div>`);
+  }
+  const form = $("#s-form");
+  const bar = `<div class="row" id="s-tabs" style="margin-bottom:10px">${SCHEMA.map((s, i) =>
+    `<button class="b" type="button" data-stab="${i}">${esc(s.label)}</button>`).join("")}</div>`;
+  form.innerHTML = bar + out.join("");
+  showSettingsTab(SETTAB);
+  const updPreviews = () => form.querySelectorAll("[data-preview-for]").forEach(el => {
+    const inp = el.parentElement.querySelector("input[type=text]");
+    if (inp) el.textContent = "Example: " + previewName(inp.value, el.dataset.kind);
+  });
+  updPreviews();
+  form.oninput = updPreviews;
+  form.onclick = e => {
+    const t = e.target;
+    if (t.matches("#s-tabs [data-stab]")) showSettingsTab(Number(t.dataset.stab));
+    if (t.matches("[data-remove]")) t.closest(".rec").remove();
+    if (t.matches("[data-remove-row]")) t.closest("[data-maprow]").remove();
+    if (t.matches("[data-remove-cat]")) t.closest("[data-catrow]").remove();
+    if (t.matches("[data-testtool]")) testTool(t.dataset.testtool, t.dataset.testpath);
+    if (t.matches("[data-addcat]")) { const p = t.dataset.addcat; $(`[data-cats="${p}"]`).insertAdjacentHTML("beforeend", $(`[data-cattpl="${p}"]`).innerHTML); }
+    if (t.matches("[data-addmap]")) { const p = t.dataset.addmap; $(`[data-map="${p}"]`).insertAdjacentHTML("beforeend", $(`[data-maptpl="${p}"]`).innerHTML); }
+    if (t.matches("[data-add]")) {
+      const p = t.dataset.add, [sec, key] = p.includes(".") ? p.split(".") : [null, p];
+      // a top-level list (f.top) can sit on any tab, so look in every section
+      const f = sec ? SCHEMA.find(s => s.section === sec).fields.find(x => x.key === key)
+                    : SCHEMA.flatMap(s => s.fields).find(x => x.key === key && x.type === "sources");
+      const list = $(`[data-list="${p}"]`);
+      list.insertAdjacentHTML("beforeend", recordHtml(f, {}, [...p.split("."), list.children.length + Date.now()]));
+    }
+  };
+}
+let SETTAB = 0;
+function showSettingsTab(i) {
+  SETTAB = Math.min(Math.max(0, i), SCHEMA.length - 1);
+  $$("#s-form > .card").forEach((c, k) => { c.style.display = k === SETTAB ? "" : "none"; });
+  $$("#s-tabs [data-stab]").forEach(b => b.classList.toggle("primary", Number(b.dataset.stab) === SETTAB));
+}
+async function testTool(tool, path) {
+  const values = {};
+  $$(`[data-path^="${path}."]`).forEach(el => { values[el.dataset.path.split(".").pop()] = el.value.trim(); });
+  const out = $(`[data-testres="${tool}"]`);
+  out.textContent = "Testing...";
+  out.style.color = "";
+  try {
+    const r = await api("/api/tools/test", {tool, values});
+    out.textContent = (r.ok ? "OK - " : "Failed - ") + r.message;
+    out.style.color = r.ok ? "var(--ok)" : "var(--warn)";
+  } catch (e) { out.textContent = "Failed - " + e.message; out.style.color = "var(--warn)"; }
+}
+function readValue(el) {
+  const t = el.dataset.type;
+  if (t === "bool") return el.checked;
+  if (t === "int") return el.value === "" ? undefined : parseInt(el.value, 10);
+  if (t === "float") return el.value === "" ? undefined : parseFloat(el.value);
+  if (t === "list") return el.value.split("\n").map(s => s.trim()).filter(Boolean);
+  return el.value.trim();
+}
+function collectForm() {
+  const data = {};
+  for (const sec of SCHEMA) {
+    const card = $(`[data-section="${sec.section || ""}"]`);
+    if (sec.optional && !$(`[data-enable="${sec.section}"]`, card).checked) continue;
+    const target = sec.section ? (data[sec.section] = {}) : data;
+    for (const f of sec.fields) {
+      const path = (sec.section && !f.top ? [sec.section, f.key] : [f.key]).join(".");
+      if (f.type === "sources") {
+        (f.top ? data : target)[f.key] = $$(`[data-list="${path}"] > .rec`, card).map(rec => {
+          const r = {};
+          $$("[data-path]", rec).forEach(el => { const k = el.dataset.path.split(".").pop(); const v = readValue(el);
+            if (v === undefined || (el.dataset.optional && v === "") || (Array.isArray(v) && !v.length && k === "exclude")) return; r[k] = v; });
+          return r;
+        });
+      } else if (f.type === "group") {
+        target[f.key] = {};
+        f.fields.forEach(sub => { const el = $(`[data-path="${path}.${sub.key}"]`, card); target[f.key][sub.key] = readValue(el); });
+      } else if (f.type === "readonly") {
+        // comes from the compose file; never written to the config
+      } else if (f.type === "categories") {
+        const cats = {};
+        $$(`[data-cats="${path}"] [data-catrow]`, card).forEach(row => { const k = $("input", row).value.trim().toLowerCase();
+          if (k) cats[k] = {pipeline: $("select", row).value,
+                            extensions: $("textarea", row).value.split(/[\s,]+/).map(x => x.trim().toLowerCase().replace(/^\./, "")).filter(Boolean)}; });
+        target[f.key] = cats;
+      } else if (f.type === "map") {
+        const m = {};
+        $$(`[data-map="${path}"] [data-maprow]`, card).forEach(row => { const k = $("input", row).value.trim().replace(/^\./, "");
+          if (k) m[k] = $("select", row).value; });
+        target[f.key] = m;
+      } else if (f.type === "multi") {
+        target[f.key] = $$(`[data-path="${path}"]`, card).filter(el => el.checked).map(el => el.value);
+      } else {
+        const v = readValue($(`[data-path="${path}"]`, card));
+        if (v !== undefined) target[f.key] = v;
+      }
+    }
+  }
+  return data;
+}
+function changedConfirmFields() {
+  const out = [];
+  for (const sec of SCHEMA) for (const f of sec.fields) {
+    if (!f.confirm) continue;
+    const old = (sec.section ? (CFG.data[sec.section] || {}) : CFG.data)[f.key] ?? f.default;
+    const el = document.querySelector(`[data-path="${sec.section ? sec.section + "." : ""}${f.key}"]`);
+    if (el && el.value.trim() !== String(old ?? "").trim()) out.push(`${f.label}: ${old ?? ""} -> ${el.value.trim()}`);
+  }
+  return out;
+}
+$("#s-save").onclick = async () => {
+  const msg = $("#s-msg");
+  const changed = mode === "form" ? changedConfirmFields() : [];
+  if (changed.length && !confirm("You are changing:\n\n" + changed.join("\n") +
+      "\n\nOnly new photos (and new IDs) will use this. Photos already named, moved or given an ID keep theirs.\n\nSave?")) return;
+  try {
+    const r = mode === "raw" ? await api("/api/config/raw", {text: $("#s-raw").value}) : await api("/api/config", {data: collectForm()});
+    if (r.ok) { showMsg(msg, "Saved." + (r.backup ? " Previous file kept as " + r.backup : ""), true); await loadMeta(); await loadSettings(); }
+    else showMsg(msg, r.error, false);
+  } catch (e) { showMsg(msg, e.message, false); }
+};
+
+loadMeta().then(poll);
+</script>
+</body>
+</html>

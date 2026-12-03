@@ -1,0 +1,60 @@
+# Example compose file for Cur8.
+# Copy it to compose.yml and change every line marked CHANGE ME.
+#
+# Start the web UI:  docker compose up -d   then open http://<host>:8020/
+# Or run a command in the foreground so the live progress shows on screen:
+#   docker compose run --rm cur8 catalogue --source photos
+
+services:
+  cur8:
+    build: .                                  # or: image: ghcr.io/cur8-ai/cur8:latest
+    container_name: cur8
+    command: ["serve"]                        # the web UI on port 8020; jobs are started from the page
+    restart: unless-stopped
+    ports:
+      - "8020:8020"
+    environment:
+      TZ: Australia/Brisbane
+      # Triage only: where everything is sorted to. Must be inside the SAME mount as the
+      # triage sources, or every move becomes a copy. Can only be changed here.
+      CUR8_FILESTACK: /wolf-pool/vault/filestack   # CHANGE ME
+    volumes:
+      - ./config:/config                      # holds cur8.yml (read-write so the web UI can save settings)
+      - /srv/cur8/data:/data                  # CHANGE ME: manifest, logs, reports
+      - /srv/photos:/sources/photos:ro        # CHANGE ME: a source folder, always read-only
+      # - /wolf-pool/vault:/wolf-pool/vault   # triage: sources and filestack in ONE mount, same path as the host
+      # - /mnt/appdata/imagelibrary:/mnt/appdata/imagelibrary:ro   # PhotoPrism export: PhotoPrism's originals, read-only
+
+  # Phase 3: the GPU helper (NVIDIA GPU + NVIDIA container toolkit on the host)
+  # cur8-ml:
+  #   image: ghcr.io/cur8-ai/cur8-ml:latest
+  #   container_name: cur8-ml
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8030:8030"
+  #   volumes:
+  #     - /srv/cur8-ml/models:/models    # CHANGE ME: the model (about 2 GB) is kept here
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #
+  # Phase 3 (optional): Ollama with a vision model, for images the image model is unsure about
+  # ollama:
+  #   image: ollama/ollama:latest
+  #   container_name: ollama
+  #   restart: unless-stopped
+  #   ports:
+  #     - "11434:11434"
+  #   volumes:
+  #     - /srv/ollama:/root/.ollama           # CHANGE ME: models
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]

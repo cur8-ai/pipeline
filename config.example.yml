@@ -1,0 +1,113 @@
+# Cur8 configuration
+#
+# Every path here is a path INSIDE the container. Map host folders to these
+# paths in your compose file. See docs/configuration.md for every key.
+
+timezone: Australia/Brisbane
+
+# The manifest database: one SQLite file recording every file ever seen.
+# Keep it on fast storage that is snapshotted/backed up.
+manifest: /data/manifest/imagepipe.db
+log_dir: /data/logs
+reports_dir: /data/reports
+
+# Folders Cur8 reads from. Mount them read-only.
+sources:
+  - name: photos                      # short name used on the command line
+    path: /sources/photos             # where Cur8 sees it (container path)
+    host_path: /srv/photos            # how it appears in reports (host path) - optional
+    exclude: []                       # glob patterns, matched against the relative path or name
+                                      # e.g. ["@eaDir", "*/.Trash-*", "#recycle"]
+
+catalogue:
+  workers: 8                          # parallel readers; the disks are usually the limit
+  hash: sha256                        # sha256 | none
+  read_image_metadata: true           # dimensions, EXIF, camera, date
+  use_exiftool: true                  # RAW and video details (exiftool is in the Docker image)
+  list_archive_contents: true         # list what's inside .zip files (reads the index only, extracts nothing)
+  batch_size: 500                     # files per database commit
+
+notify:
+  apprise_url: ""                     # base URL of your Apprise API server, e.g. http://apprise:8000
+  apprise_key: ""                     # the Apprise config key that routes to your services (ntfy etc.)
+  tags: ""                            # optional Apprise tag(s)
+  events: [finished, error]           # which events send a notification
+
+# Triage (optional): sort mixed folder trees before they enter the pipeline.
+# Mount /wolf-pool/vault into the container at the SAME path (one mount), so
+# these paths match the host and moves within it are instant hard-link moves.
+# Triage also needs CUR8_FILESTACK in the compose file (e.g.
+# /wolf-pool/vault/filestack, inside that same mount): everything it sorts goes
+# to <filestack>/sorted/<category>/. See docs/stages/triage.md.
+triage:
+  database: /mnt/appdata/photostage/imagepipe/triage/triage.db
+  log_dir: /mnt/appdata/photostage/imagepipe/triage/logs
+  reports_dir: /mnt/appdata/photostage/imagepipe/triage/reports
+  sources:                                    # folders to sort (files are MOVED out of them)
+    - name: photos
+      path: /wolf-pool/vault/photos
+    - name: file-cabinet
+      path: "/wolf-pool/vault/file cabinet"
+      exclude: []                             # glob patterns, e.g. ["@eaDir", ".zfs"]
+  workers: 8                                  # parallel readers during scan
+  verify: auto                                # auto: inode check for same-disk moves, SHA-256 for copies | hash: always SHA-256
+  embed_metadata: []                          # off: files are not rewritten; the ID is in the name and the database.
+                                              # Cur8 stage 2 writes it into each photo. Can list image, pdf, video
+  reverse_geocode: true                       # turn GPS into a place name for the smartname (offline)
+  day_first: true                             # 03-04-2015 in a name means 3 April
+  live_photo_max_bytes: 20MB                  # a video this size or smaller beside a same-named photo travels with it
+  max_archive_depth: 5                        # archives inside archives, this deep
+  max_extract_bytes: 200GB                    # an archive that unpacks to more than this goes to quarantine/archive-failed
+  smartname_max_length: 80
+  dedupe_backup_words: [backup, backups, temp, tmp, copy, copies, old, archive, archives, download, downloads, drive_backup, phototemp]
+  dedupe_ignore_words: []                     # folder names that score 0 (wildcards: onedrive*, USBDrive*)
+  dedupe_case_insensitive: true               # word lists ignore upper/lower case
+  dedupe_skip_categories: [web-pages, code, software]   # categories Remove duplicates leaves alone
+  pdf_text_words: 7                           # Check PDFs: a PDF with a page of more words than this is a document
+  # categories:                               # leave out for the built-in list (images and raw -> imagepipe)
+  #   documents: {pipeline: none, extensions: [pdf, docx, txt]}
+
+# External tools (optional): where each outside tool is, so nothing is hard-coded.
+# Edit in the web UI (Settings -> External tools), where each has a Test button.
+# Passwords and keys are saved here in plain text; keep this file's folder private.
+# tools:
+#   scansplitter:
+#     url: http://<host>:8010
+#     detection_mode: scansplitterv7    # scansplitterv7/v5/v4/v3, album-splitter, openrouter
+#     album_layout: auto                # auto, single, spread
+#     min_area: 2                       # smallest photo, % of the page (above 0)
+#     max_area: 100                     # largest photo, % of the page
+#     auto_rotate: true
+#     edge_cleanup: tight               # off, conservative, tight
+#     auto_deskew: true
+#     restore_color: true
+#     upscale_2x: true
+#     format: jpeg                      # jpeg, png
+#     quality: 100
+#     include_gps: false
+#     max_pdfs_per_project: 200
+#     approval: auto                    # auto: no-CHECK pages approved by Cur8; review: you approve every page;
+#                                       # project: you approve every page, a project is exported only when all are
+#   photoprism:   {url: http://<host>:2342, username: admin, password: ""}
+#   immich:       {url: http://<host>:2283, api_key: ""}
+#   a_eye:        {url: http://<host>:8000, username: "", password: ""}
+#   digikam:      {url: https://<host>:3011, username: "", password: ""}
+
+# PhotoPrism export: copies PhotoPrism's originals into <filestack>/imagepipe/intake/photoprism
+# with your albums, named faces, favourites, captions and edits written into the copies.
+# photoprism_export:
+#   originals: /mnt/appdata/imagelibrary   # PhotoPrism's originals, mounted read-only
+#   exclude: [imagepipe, library, .ppignore, "*.yml", "*.xmp"]   # never copied, photo files included
+#   faces: all                  # all named faces, or manual (only faces you named)
+#   favourite_tag: Favourite
+#   review_tag: Review          # photos archived in PhotoPrism
+#   private_tag: Private
+#   album_prefix: Albums
+
+# Phase 2 (stages 1, 2 and 4). Off until the PhotoPrism export exists.
+# phase2:
+#   enabled: false
+#   batch_size: 2000            # a month with more photos is split; undated photos in batches this big
+#   burst_gap_seconds: 2        # burst = photos from one camera this close together...
+#   burst_min: 3                # ...at least this many in a row (flagged only)
+#   low_res_pixels: 1000        # long edge below this is flagged low resolution
