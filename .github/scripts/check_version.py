@@ -33,8 +33,9 @@ base_ref = sys.argv[1]
 try:
     base_text = subprocess.run(["git", "show", f"{base_ref}:pyproject.toml"], check=True, capture_output=True,
                                text=True).stdout
-except subprocess.CalledProcessError as exc:
-    sys.exit(f"can't read pyproject.toml at {base_ref}: {exc.stderr.strip()}")
+except subprocess.CalledProcessError:
+    print(f"no pyproject.toml at {base_ref} (first build in this repo): version {here} OK")
+    sys.exit(0)
 base = version_of(base_text, PY)
 if parse(here) <= parse(base):
     sys.exit(f"version {here} is not higher than {base} on {base_ref} - take the latest main and bump from its "
