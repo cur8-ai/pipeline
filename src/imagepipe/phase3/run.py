@@ -910,10 +910,14 @@ FIRST_KINDS = ("classify", "album")  # decided before a duplicate/crop card on t
 def hidden_cards(db) -> set[int]:
     """Duplicate/crop cards waiting behind a Not a photo? or Album page? card on one of their photos (#129, option
     a): shown once that card is processed - or closed by then if the photo was moved or split."""
-    rows = db.execute("SELECT r.id FROM reviews r WHERE r.status='pending' AND r.kind IN ('duplicate', 'crop') AND "
-                      "EXISTS (SELECT 1 FROM reviews o WHERE o.status='pending' AND o.kind IN ('classify', 'album') "
-                      "AND o.file_id IN (r.file_id, r.other_id))").fetchall()
-    return {r[0] for r in rows}
+    # 0.12.2: two plain reads joined here. The single query with EXISTS made SQLite re-read every waiting card for
+    # each duplicate card (13,000 cards: about a minute per call).
+    behind = {r[0] for r in db.execute("SELECT file_id FROM reviews WHERE status='pending' AND "
+                                       "kind IN ('classify', 'album')")}
+    if not behind:
+        return set()
+    return {r[0] for r in db.execute("SELECT id, file_id, other_id FROM reviews WHERE status='pending' AND "
+                                     "kind IN ('duplicate', 'crop')") if r[1] in behind or r[2] in behind}
 
 
 def meta_agree(a: dict, b: dict) -> tuple[bool, str]:
