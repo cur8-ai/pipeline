@@ -1015,11 +1015,11 @@ async function loadConflicts(off) {
     const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
     const ids = [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])];
     const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+    const pending = c.status === "pending";
     const canNs = pending ? (c.notsame_copies || []) : [];
     const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
       ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}</figure>`).join("");
     const rec = c.recommended;
-    const pending = c.status === "pending";
     const write = c.field === "write";
     const help = x => write ? `${x.source}: ${x.note || ""} - done when the batch is processed.` :
       (x.none ? "Nothing is written: the photo stays without a location." :
