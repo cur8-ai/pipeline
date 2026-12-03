@@ -118,6 +118,8 @@
   .conf .thumbs figure.moves img { opacity:.45; outline:3px dashed var(--warn); outline-offset:-1px; }
   .conf .thumbs figure.moves .tag { background:rgba(180,71,26,.12); color:var(--warn); }
   .conf .thumbs figure .rec { color:var(--accent); font-weight:600; }
+  .subcard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:0 0 12px; }
+  .subcard h3 { margin:0 0 4px; font-size:14px; }
   .conf .thumbs figure button.b { padding:2px 8px; font-size:12px; margin-top:4px; }
   .conf .thumbs figure.ns img { outline:4px solid var(--accent); outline-offset:-1px; }
   .conf .thumbs figure .nsbox { margin:4px 0 0; font-size:12px; color:var(--ink); }
@@ -131,11 +133,9 @@
     <button data-tab="run" class="on">Run</button>
     <button data-tab="tools">Tools</button>
     <button data-tab="status">Status</button>
-    <button data-tab="plan">Plan review</button>
     <button data-tab="actions">Actions</button>
     <button data-tab="files">Files</button>
-    <button data-tab="conflicts">Conflicts <span id="conf-count" class="pill" hidden></span></button>
-    <button data-tab="review">Review</button>
+    <button data-tab="review">Review <span id="conf-count" class="pill" hidden></span></button>
     <button data-tab="reports">Logs</button>
     <button data-tab="settings">Settings</button>
   </nav>
@@ -352,6 +352,13 @@
     </div>
   </section>
 
+  <!-- REVIEW: one top-level tab, three sub-tabs (#2) -->
+  <div class="row" id="review-sub" style="margin-bottom:10px" hidden>
+    <button class="b" type="button" data-rsub="plan">Plan review</button>
+    <button class="b" type="button" data-rsub="conflicts">Conflicts <span id="conf-count2" class="pill" hidden></span></button>
+    <button class="b" type="button" data-rsub="review">Review cards</button>
+  </div>
+
   <!-- PLAN -->
   <section class="tab" id="tab-plan">
     <div class="card">
@@ -451,7 +458,7 @@
 
   <section class="tab" id="tab-review">
     <div class="card">
-      <h2>Review (phase 3)</h2>
+      <h2>Review cards</h2>
       <p class="sub">Phase 3's calls that need you: screenshots, memes, documents and uncertain images it isn't sure
         about (or that carry your work), possible duplicates and crops, small photos with your work, and album pages
         (several photos on one scan). Duplicates and crops show <b>Image 1</b> and <b>Image 2</b> (the one Cur8
@@ -515,15 +522,6 @@
   <!-- SETTINGS -->
   <section class="tab" id="tab-settings">
     <div class="card">
-      <h2>Sources</h2><p class="sub">The folders Cur8 reads (edit them in the form below). Sources are only ever read, never changed.
-        Inventory this source opens the Tools tab with it chosen; you start the run there.</p>
-      <table><thead><tr><th>Name</th><th></th></tr></thead><tbody id="src-rows"></tbody></table>
-    </div>
-    <div class="card">
-      <h2>Notifications</h2><p class="sub">Sent through Apprise when jobs finish, stop or fail (set up in the form below, under Notify).</p>
-      <div class="row"><button class="b" data-job="notify-test">Send test notification</button></div>
-    </div>
-    <div class="card">
       <div class="row" style="justify-content:space-between">
         <div><h2>Settings</h2><p class="sub" id="s-path"></p></div>
         <div class="row">
@@ -559,17 +557,34 @@ function showMsg(el, text, good) { el.textContent = text; el.className = "msg on
 
 // ---------- tabs
 function showJobBox() { const t = $("#nav button.on")?.dataset.tab; $("#jobbox").hidden = !["run", "tools"].includes(t); }
-function gotoTab(name) { $(`#nav button[data-tab="${name}"]`)?.click(); }
+// the Review tab holds three sub-tabs (#2): Plan review, Conflicts, Review cards
+const REVIEW_SUBS = ["plan", "conflicts", "review"];
+let RSUB = "conflicts";
+function gotoTab(name) {
+  if (REVIEW_SUBS.includes(name)) { RSUB = name; name = "review"; }
+  $(`#nav button[data-tab="${name}"]`)?.click();
+}
+const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
+  conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
+  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady()};
+function showSection(sec) {
+  $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
+  $$("#review-sub [data-rsub]").forEach(x => x.classList.toggle("primary", x.dataset.rsub === sec));
+  LOADERS[sec]?.();
+}
+$$("#review-sub [data-rsub]").forEach(b => b.onclick = async () => {
+  await saveChoices("reviews"); await saveChoices("conflicts");
+  RSUB = b.dataset.rsub; showSection(RSUB);
+});
 document.addEventListener("click", e => { const a = e.target.closest("[data-goto-tab]");
   if (a) { e.preventDefault(); gotoTab(a.dataset.gotoTab); } });
 $$("#nav button").forEach(b => b.onclick = async () => {
   await saveChoices("reviews"); await saveChoices("conflicts");
   $$("#nav button").forEach(x => x.classList.toggle("on", x === b));
-  $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + b.dataset.tab));
+  const review = b.dataset.tab === "review";
+  $("#review-sub").hidden = !review;
   showJobBox();
-  ({status: loadStatus, plan: () => loadPlan(0), actions: () => loadActions(0), conflicts: () => loadConflicts(0), review: () => loadReviews(0),
-    files: loadFileDests,
-    reports: loadReports, settings: loadSettings, run: loadReady})[b.dataset.tab]?.();
+  showSection(review ? RSUB : b.dataset.tab);
 });
 
 // ---------- meta
@@ -585,14 +600,10 @@ async function loadMeta() {
     if (names.includes(cur)) sel.value = cur; };
   fill($("#t-source"), META.triage_sources, "all triage sources");
   fill($("#c-source"), META.sources, null);
-  $("#src-rows").innerHTML = META.sources.map(n => `<tr><td><b>${esc(n)}</b></td><td style="text-align:right">
-    <button class="b" data-inventory="${esc(n)}">Inventory this source</button></td></tr>`).join("")
-    || `<tr><td colspan="2" class="muted">No sources yet - add one in the form below.</td></tr>`;
-  $$("[data-inventory]").forEach(b => b.onclick = () => { gotoTab("tools"); $("#c-source").value = b.dataset.inventory;
-    $("#c-source").scrollIntoView({block: "center"}); });
+  fillSources();
   $("#p2-state").textContent = META.phase2_enabled ? "Gives every photo an ID and a fingerprint, and sets exact copies aside."
     : "Switched off (Settings > Phase 2). It stays off until the PhotoPrism export exists.";
-  $("#conf-count").hidden = !META.conflicts_pending; $("#conf-count").textContent = META.conflicts_pending || "";
+  ["#conf-count", "#conf-count2"].forEach(sel => { $(sel).hidden = !META.conflicts_pending; $(sel).textContent = META.conflicts_pending || ""; });
   $("#planned").textContent = META.planned ? `Planned and waiting: ${META.planned.files.toLocaleString()} files (${fmtBytes(META.planned.bytes)})` : "";
 }
 
@@ -1440,13 +1451,33 @@ function recordHtml(f, rec, path) {
   return `<div class="rec" data-rec="${esc(path.join("."))}">${f.fields.map(sub => fieldRow(sub, inputFor(sub, rec[sub.key], [...path, sub.key]))).join("")}
     <div class="row"><button class="b danger" type="button" data-remove>Remove</button></div></div>`;
 }
+// the Sources and Notifications cards sit at the top of their own sub-tabs (#3)
+const SECTION_TOP = {
+  catalogue: `<div class="subcard"><h3>Sources</h3><p class="sub">The folders Cur8 reads (edit them below). Sources are only ever
+    read, never changed. Inventory this source opens the Tools tab with it chosen; you start the run there.</p>
+    <table><thead><tr><th>Name</th><th></th></tr></thead><tbody id="src-rows"></tbody></table></div>`,
+  notify: `<div class="subcard"><h3>Test</h3><p class="sub">Sent through Apprise when jobs finish, stop or fail (set up below).
+    Save first if you changed anything.</p><div class="row"><button class="b" type="button" data-job="notify-test">Send test notification</button></div></div>`,
+};
+function fillSources() {
+  const rows = $("#src-rows"); if (!rows) return;
+  rows.innerHTML = (META.sources || []).map(n => `<tr><td><b>${esc(n)}</b></td><td style="text-align:right">
+    <button class="b" type="button" data-inventory="${esc(n)}">Inventory this source</button></td></tr>`).join("")
+    || `<tr><td colspan="2" class="muted">No sources yet - add one in the form below.</td></tr>`;
+}
+document.addEventListener("click", e => {
+  const inv = e.target.closest("[data-inventory]");
+  if (inv) { gotoTab("tools"); $("#c-source").value = inv.dataset.inventory; $("#c-source").scrollIntoView({block: "center"}); }
+  const job = e.target.closest("#s-form [data-job]");
+  if (job) startJob(job.dataset.job);
+});
 function renderForm(data) {
   const out = [];
   for (const sec of SCHEMA) {
     const base = sec.section ? (data[sec.section] || {}) : data;
     const present = !sec.section || data[sec.section] !== undefined;
     out.push(`<div class="card" data-section="${esc(sec.section || "")}"><h2>${esc(sec.label)}</h2>` +
-      (sec.help ? `<div class="help" style="margin-bottom:8px">${esc(sec.help)}</div>` : ""));
+      (sec.help ? `<div class="help" style="margin-bottom:8px">${esc(sec.help)}</div>` : "") + (SECTION_TOP[sec.section] || ""));
     if (sec.optional) out.push(`<label class="inline"><input type="checkbox" data-enable="${esc(sec.section)}" ${present ? "checked" : ""}> use this section</label>`);
     for (const f of sec.fields) {
       const path = sec.section && !f.top ? [sec.section, f.key] : [f.key];  // f.top: stored at the top level
@@ -1490,6 +1521,7 @@ function renderForm(data) {
   const bar = `<div class="row" id="s-tabs" style="margin-bottom:10px">${SCHEMA.map((s, i) =>
     `<button class="b" type="button" data-stab="${i}">${esc(s.label)}</button>`).join("")}</div>`;
   form.innerHTML = bar + out.join("");
+  fillSources();
   showSettingsTab(SETTAB);
   const updPreviews = () => form.querySelectorAll("[data-preview-for]").forEach(el => {
     const inp = el.parentElement.querySelector("input[type=text]");
