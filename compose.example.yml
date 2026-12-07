@@ -42,6 +42,23 @@ services:
   #             count: 1
   #             capabilities: [gpu]
   #
+  # Step 5: enhancement, quality scores and faces (NVIDIA GPU)
+  # cur8-enhance:
+  #   image: ghcr.io/cur8-ai/cur8-enhance:latest
+  #   container_name: cur8-enhance
+  #   restart: unless-stopped
+  #   ports:
+  #     - "8040:8040"
+  #   volumes:
+  #     - /srv/cur8-enhance/models:/models    # CHANGE ME: models are downloaded here on first use (a few GB)
+  #   deploy:
+  #     resources:
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #
   # Phase 3 (optional): Ollama with a vision model, for images the image model is unsure about
   # ollama:
   #   image: ollama/ollama:latest

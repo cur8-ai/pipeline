@@ -117,6 +117,7 @@
   .conf .thumbs figure.keep .tag { background:rgba(34,122,75,.15); color:var(--ok); }
   .conf .thumbs figure.moves img { opacity:.45; outline:3px dashed var(--warn); outline-offset:-1px; }
   .conf .thumbs figure.moves .tag { background:rgba(180,71,26,.12); color:var(--warn); }
+  .conf .thumbs figure .pm select { max-width:100%; font-size:12px; margin-top:4px; }
   .conf .thumbs figure .rec { color:var(--accent); font-weight:600; }
   .b.primary .pill { background:rgba(255,255,255,.25); color:#fff; }
   .subcard { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:0 0 12px; }
@@ -137,6 +138,7 @@
     <button data-tab="actions">Actions</button>
     <button data-tab="files">Files</button>
     <button data-tab="review">Review <span id="conf-count" class="pill" hidden></span></button>
+    <button data-tab="people">People</button>
     <button data-tab="reports">Logs</button>
     <button data-tab="settings">Settings</button>
   </nav>
@@ -218,6 +220,16 @@
           <button class="b runbtn" data-run>Dry run</button></div>
         <p class="sub foot"></p>
       </div>
+      <div class="card step">
+        <div class="stepno">STEP 5</div>
+        <h2>Enhance, describe, faces <span class="hi" title="For batches Enrich has finished, one part at a time over the whole batch (one GPU job at a time): 1. damaged pictures (more than the setting) move to excluded/10-corrupt; 2. each photo is enhanced and scored - clear wins kept, clear losses dropped, close calls to the Review tab (Enhancement); 3. Ollama writes a description and tags (documents move to quarantine/document-possible; blurry or accidental shots get a keyword and a Review card); 4. faces are matched - sure ones named, the rest wait on the People tab; 5. once nothing waits, everything is written into the photo in one checked write. A photo waiting for you holds only itself. Needs cur8-enhance and Ollama (Settings > External tools). There is no dry run: the Enhance test (Tools tab) shows what enhancement would do.">?</span></h2>
+        <p class="sub">Enhances each photo, describes it and names the faces.</p>
+        <div class="big" data-big="step5"></div><p class="ready" data-ready="step5"></p>
+        <div class="row"><label class="stack">Batch<input type="text" id="p5-batch" placeholder="next waiting" style="width:140px;min-width:140px"></label>
+          <label class="stack">Batches<input type="text" id="p5-count" placeholder="1" style="width:70px;min-width:70px"></label></div>
+        <div class="runrow"><button class="b real" data-job="step5-run">Writes into photos</button></div>
+        <p class="sub foot"></p>
+      </div>
     </div>
     <p class="muted" style="font-size:12px">One-off and fix-up jobs for each step are on the <a href="#" data-goto-tab="tools">Tools tab</a>.</p>
   </section>
@@ -245,6 +257,26 @@
           <label class="inline"><input type="checkbox" class="dry" checked data-dry="ppexport-dry" data-real="ppexport" data-real-label="Copies files"> Dry run</label>
           <button class="b runbtn" data-run>Dry run</button></div>
       </div>
+    </div>
+    <div class="card">
+      <h2>Files by name</h2><p class="sub">Paste names, one per line: the current file name (e.g. IP1M8K3J949DKVQYBC.jpg), the ID alone, or the original name. Cur8 looks in the flow and in sorted/ and shows where each one is now.</p>
+      <div class="tool">
+        <div class="what"><b>Send to ScanSplitter</b>
+          <div class="sub">Sends the pictures to one new ScanSplitter project, "Cur8 manual &lt;date time&gt;", with your ScanSplitter settings. Each is then handled like an album page: it waits as "splitting" until Fetch split photos brings the cut photos into sorted/images/album-pages/ (with the page's keywords, date and place) and moves the original to sorted/excluded/album-page-split. If no photos are found it stays as it was. There is no dry run.</div>
+          <div class="when">When: a scan of several prints got through as one photo.</div></div>
+        <div class="do"><textarea id="ssn-names" rows="4" style="width:320px" placeholder="one name per line"></textarea>
+          <button class="b" id="ssn-find">Find</button><button class="b danger" id="ssn-send">Send</button></div>
+      </div>
+      <div id="ssn-list"></div>
+      <div class="tool">
+        <div class="what"><b>Move files</b>
+          <div class="sub">Moves the files to any place in the Move to list (Settings, Endpoints). A file in the flow leaves it: any Review, Conflicts or People card waiting for it closes with the note "moved by Move files tool"; moving it to sorted/images puts it back in line for Step 2. Companions (sidecars, Live Photo clips) go with it; files in sorted/ keep their sub-folders. Every move is in actions.csv and a report on the Logs tab.</div>
+          <div class="when">When: any time a file is in the wrong place.</div></div>
+        <div class="do"><textarea id="mvn-names" rows="4" style="width:320px" placeholder="one name per line"></textarea>
+          <button class="b" id="mvn-find">Find</button></div>
+      </div>
+      <div id="mvn-list"></div>
+      <div class="msg" id="byname-msg"></div>
     </div>
     <div class="card">
       <h2>Step 1 · Triage tools</h2><p class="sub">For files Triage has sorted.</p>
@@ -334,6 +366,21 @@
           <div class="sub">Shows how good the place guessing is: it guesses places for photos that already have GPS (and scans whose place is known) and compares each guess with the real place. Nothing is changed; the report is on the Logs tab.</div>
           <div class="when">When: any time, for example after changing the location settings.</div></div>
         <div class="do"><button class="b" data-job="phase4-geotest">Run test</button></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Step 5 · Enhance, describe, faces tools</h2><p class="sub">To check the settings before and while Step 5 runs.</p>
+      <div class="tool">
+        <div class="what"><b>Enhance test</b>
+          <div class="sub">Runs about 200 random photos (Settings, Step 5) through enhancement and scoring with the settings as they are now. Nothing in the flow changes. The report on the Logs tab says how many would be kept automatically, discarded automatically or sent to the viewer, with before/after samples to look at, so the numbers can be adjusted first.</div>
+          <div class="when">When: before the first Step 5 run, and after changing the Step 5 numbers.</div></div>
+        <div class="do"><button class="b" data-job="step5-enhance-test">Run test</button></div>
+      </div>
+      <div class="tool">
+        <div class="what"><b>A-Eye scan</b>
+          <div class="sub">Read-only. Lists the descriptions and keywords already inside a sample of photos, grouped by pattern with examples, so you can tell Cur8 which are A-Eye's (Settings, Step 5, A-Eye descriptions and A-Eye keywords). Those are then replaced by Cur8's; your own captions and keywords are never touched.</div>
+          <div class="when">When: once, before the first Step 5 run.</div></div>
+        <div class="do"><button class="b" data-job="step5-aeye-scan">Scan</button></div>
       </div>
     </div>
   </section>
@@ -514,6 +561,24 @@
   <div id="zoom" title="Click or press Esc to close"></div>
 
   <!-- REPORTS -->
+  <!-- PEOPLE (0.14.0, #11) -->
+  <section class="tab" id="tab-people">
+    <div class="row" style="justify-content:space-between;margin-top:0">
+      <div class="row" id="pp-views">
+        <button class="b primary" data-ppview="groups">Unknown faces <span class="pill" id="pp-n-groups">0</span></button>
+        <button class="b" data-ppview="suggest">Is this ...? <span class="pill" id="pp-n-suggest">0</span></button>
+        <button class="b" data-ppview="people">People</button>
+      </div>
+      <span class="muted" id="pp-waiting"></span>
+    </div>
+    <p class="muted">Every face Step 5 couldn't name for sure waits here; its photo waits until every face in it has a state. Choices are saved straight away; they are written into the photos by the next Step 5 run.
+      <span class="hi" title="Name: type a name or pick someone (a group: every face in it). Ignore face: not a face you want (a stranger in the background, a statue, a poster) - its area isn't written and it isn't suggested again. Leave unnamed: a real person you don't know or don't want to name - the area is written without a name, so you can name it later. Remove (on a face in a group): that face isn't one of them - it goes back on its own or to a better group and is never grouped with them again. Every name you give teaches Cur8 for later photos.">?</span></p>
+    <datalist id="pp-names"></datalist>
+    <div id="pp-list"></div>
+    <div class="row"><button class="b" id="pp-prev">Previous</button><button class="b" id="pp-next">Next</button><span class="muted" id="pp-page"></span></div>
+    <div class="msg" id="pp-msg"></div>
+  </section>
+
   <section class="tab" id="tab-reports">
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-top:0"><div class="row" style="margin:0"><h2>Live log</h2>
@@ -583,7 +648,7 @@ function gotoTab(name) {
 }
 const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
   conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
-  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady()};
+  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0)};
 function showSection(sec) {
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
   $$("#review-sub [data-rsub]").forEach(x => x.classList.toggle("primary", x.dataset.rsub === sec));
@@ -645,6 +710,8 @@ async function startJob(kind) {
   if (kind === "phase2-ready-check") options.batch = $("#rc-batch").value.trim();
   if (kind === "ollama-recheck") options.rtype = $("#or-type").value;
   if (kind.startsWith("phase3")) { options.batch = $("#p3-batch").value.trim(); options.count = $("#p3-count").value.trim(); }
+  if (kind === "step5-run") { options.batch = $("#p5-batch").value.trim(); options.count = $("#p5-count").value.trim();
+    if (!confirm("Run Step 5 (writes into the photos)?\n\nDamaged pictures MOVE to excluded/10-corrupt, enhanced pictures replace originals that score clearly worse (the original MOVES to excluded/16-enhance-not-chosen), likely documents MOVE to quarantine/document-possible, and descriptions, tags and face names are WRITTEN into the photos once nothing waits.")) return; }
   if (kind === "phase4-dry" || kind === "phase4-run") { options.batch = $("#p4-batch").value.trim(); options.count = $("#p4-count").value.trim(); }
   if (kind === "phase4-run" && !confirm("Run phase 4 (writes into the photos)?\n\nDates and locations are WRITTEN into the photos: dates from the best source, wrong and future dates removed, GPS from same-camera photos before and after. Disagreements and place guesses go to the Conflicts tab.")) return;
   if (kind === "phase3-run" && !confirm("Run phase 3 (moves files)?\n\nSure calls are applied: screenshots, memes and " +
@@ -897,6 +964,126 @@ $("#fl-move").onclick = async () => {
   searchFiles(flOff);
 };
 
+
+
+// ---------- People tab (0.14.0, #11): names for faces Step 5 couldn't name for sure
+let PPVIEW = "groups", PPOFF = 0, PPPERSON = null, PPDATA = null; const PP_PAGE = 20;
+const faceImg = (id, label) => `<img class="zoomable" loading="lazy" src="/api/thumb?face=${id}" data-face="${id}" data-label="${esc(label || "")}" alt="" style="width:110px;height:110px;object-fit:cover"
+  onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">`;
+const ppMoveSel = fileId => `<select data-ppmove="${fileId}" title="moves the whole photo with the next Step 5 run"><option value="">photo stays</option>` +
+  (PPDATA.move_list || []).map(e => `<option value="${esc(e.key)}">move photo to ${esc(e.label)}</option>`).join("") + `</select>`;
+function ppNameBox(key) {
+  return `<input list="pp-names" data-ppname="${key}" placeholder="name" style="width:180px"><button class="b primary" data-ppdo="name" data-ppkey="${key}">Name</button>` +
+    `<button class="b" data-ppdo="ignore" data-ppkey="${key}">Ignore face</button><button class="b" data-ppdo="unnamed" data-ppkey="${key}">Leave unnamed</button>`;
+}
+async function ppAct(body) {
+  try { const r = await api("/api/people/act", body); showMsg($("#pp-msg"), r.message, true); await loadPeople(PPVIEW, PPOFF); }
+  catch (e) { showMsg($("#pp-msg"), e.message, false); }
+}
+async function loadPeople(view, off) {
+  PPVIEW = view; PPOFF = Math.max(0, off);
+  $$("#pp-views [data-ppview]").forEach(b => b.classList.toggle("primary", b.dataset.ppview === (view === "person" ? "people" : view)));
+  let r;
+  try { r = await api("/api/people?" + new URLSearchParams({view: view === "people" ? "groups" : view, offset: PPOFF, limit: PP_PAGE, person: PPPERSON || ""})); }
+  catch (e) { $("#pp-list").innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  PPDATA = r; const c = r.counts || {};
+  $("#pp-n-groups").textContent = (c.groups || 0).toLocaleString(); $("#pp-n-suggest").textContent = (c.suggest || 0).toLocaleString();
+  $("#pp-waiting").textContent = `${(c.faces_waiting || 0).toLocaleString()} face(s) in ${(c.photos_waiting || 0).toLocaleString()} photo(s) waiting`;
+  $("#pp-names").innerHTML = (r.people || []).map(p => `<option value="${esc(p.name)}">`).join("");
+  let html = "";
+  if (view === "people") {
+    html = (r.people || []).map(p => `<div class="conf"><div class="row" style="justify-content:space-between">
+      <div class="row">${p.face ? faceImg(p.face, p.name) : ""}<div><b>${esc(p.name)}</b><div class="muted">${p.faces.toLocaleString()} face(s), ${p.auto.toLocaleString()} auto-tagged</div></div></div>
+      <button class="b" data-ppperson="${p.id}">Faces</button></div>
+      <div class="row"><input data-pprename="${p.id}" value="${esc(p.name)}" style="width:200px"><button class="b" data-ppdo="rename" data-ppkey="${p.id}">Rename</button>
+        ${HELP("Renaming to a name someone else already has merges the two people into one.")}
+        <input data-ppfam="${p.id}" value="${esc(p.families.join(", "))}" placeholder="families, comma between" style="width:320px" list="pp-fams">
+        <button class="b" data-ppdo="families" data-ppkey="${p.id}">Save families</button>
+        ${HELP("A photo gets the family keywords of everyone in it (Families/<family> and <family>), so one search finds every photo with any member of that family.")}</div></div>`).join("") || `<p class="muted">Nobody named yet.</p>`;
+    html = `<datalist id="pp-fams">${(r.families || []).map(f => `<option value="${esc(f)}">`).join("")}</datalist>` + html;
+  } else if (view === "person") {
+    const who = (r.people || []).find(p => p.id === PPPERSON) || {name: "?"};
+    html = `<h3>${esc(who.name)} - ${r.total.toLocaleString()} face(s)</h3><div class="thumbs">` + r.items.map(f =>
+      `<figure>${faceImg(f.id, who.name)}<div class="muted">${f.state === "auto" ? "auto " + (f.sim || "") : "named"}</div>
+       <button class="b" data-ppdo="unassign" data-ppkey="${f.id}">Not ${esc(who.name)}</button></figure>`).join("") + `</div>`;
+  } else if (view === "suggest") {
+    html = r.items.map(it => `<div class="conf" data-ppcard="s${it.face.id}"><div class="row" style="justify-content:space-between"><b>Is this ${esc(it.person.name)}?</b><span class="muted">match ${it.sim}</span></div>
+      <div class="thumbs"><figure>${faceImg(it.face.id, "this face")}this face<br>${ppMoveSel(it.face.file_id)}</figure>
+      ${it.examples.map(e => `<figure>${faceImg(e, it.person.name)}${esc(it.person.name)}</figure>`).join("")}</div>
+      <div class="row"><button class="b primary" data-ppdo="yes" data-ppkey="${it.face.id}">Yes</button><button class="b" data-ppdo="no" data-ppkey="${it.face.id}">No</button>
+        <span class="muted">Someone else:</span> ${ppNameBox("f" + it.face.id)}</div></div>`).join("") || `<p class="muted">No "Is this ...?" cards waiting.</p>`;
+  } else {
+    html = r.items.map(g => `<div class="conf" data-ppcard="g${g.group}"><div class="row" style="justify-content:space-between"><b>${g.count.toLocaleString()} face(s) that look alike</b><span class="muted">group ${g.group ?? "-"}</span></div>
+      <div class="thumbs">${g.faces.map(f => `<figure>${faceImg(f.id, "")}<div><button class="b" data-ppdo="remove" data-ppkey="${f.id}">Remove</button></div>${ppMoveSel(f.file_id)}</figure>`).join("")}</div>
+      ${g.count > g.faces.length ? `<div class="muted">The first ${g.faces.length} are shown; the choice applies to all ${g.count}.</div>` : ""}
+      <div class="row">${ppNameBox("g" + g.group)}</div></div>`).join("") || `<p class="muted">No unknown faces waiting.</p>`;
+  }
+  $("#pp-list").innerHTML = html;
+  $("#pp-page").textContent = view === "people" ? "" : `${(PPOFF + 1).toLocaleString()}-${Math.min(PPOFF + PP_PAGE, r.total).toLocaleString()} of ${r.total.toLocaleString()}`;
+  $("#pp-prev").disabled = PPOFF === 0 || view === "people"; $("#pp-next").disabled = PPOFF + PP_PAGE >= r.total || view === "people";
+}
+function ppFaces(key) {   // the faces a name box acts on: "g<group>" -> every face in that group, "f<id>" -> one face
+  if (key.startsWith("f")) return [Number(key.slice(1))];
+  const g = (PPDATA.items || []).find(x => "g" + x.group === key); return g ? {group: g.group} : [];
+}
+document.addEventListener("click", async e => {
+  const v = e.target.closest("[data-ppview]"); if (v) { PPPERSON = null; return loadPeople(v.dataset.ppview, 0); }
+  const per = e.target.closest("[data-ppperson]"); if (per) { PPPERSON = Number(per.dataset.ppperson); return loadPeople("person", 0); }
+  const b = e.target.closest("[data-ppdo]"); if (!b) return;
+  const act = b.dataset.ppdo, key = b.dataset.ppkey;
+  if (act === "rename") return ppAct({action: "rename", person: Number(key), name: $(`[data-pprename="${key}"]`).value});
+  if (act === "families") return ppAct({action: "families", person: Number(key), families: $(`[data-ppfam="${key}"]`).value.split(",").map(x => x.trim()).filter(Boolean)});
+  if (["yes", "no", "remove", "unassign"].includes(act)) return ppAct({action: act, faces: [Number(key)]});
+  const target = ppFaces(key), body = Array.isArray(target) ? {faces: target} : {group: target.group};
+  if (act === "name") { const name = $(`[data-ppname="${key}"]`).value.trim(); if (!name) return showMsg($("#pp-msg"), "Type a name first.", false); body.name = name; }
+  ppAct({action: act, ...body});
+});
+document.addEventListener("change", e => { const s = e.target.closest("[data-ppmove]"); if (!s) return;
+  ppAct({action: "move_photo", file: Number(s.dataset.ppmove), dest: s.value}); });
+$("#pp-prev").onclick = () => loadPeople(PPVIEW, PPOFF - PP_PAGE); $("#pp-next").onclick = () => loadPeople(PPVIEW, PPOFF + PP_PAGE);
+// ---------- Tools: files by name (0.14.0, #12 Send to ScanSplitter, #13 Move files)
+const bynameThumb = e => `<img class="zoomable" loading="lazy" src="/api/thumb?${e.kind === "flow" ? "file_id=" + e.id : "triage=" + e.id}" data-${e.kind === "flow" ? "file" : "triage"}="${e.id}" data-label="${esc(e.name)}" alt="" style="max-height:90px"
+  onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">`;
+let BYNAME = {ssn: [], mvn: [], places: []};
+function bynameTable(prefix, r) {
+  const rows = r.found.map((e, i) => `<tr><td>${bynameThumb(e)}</td><td><b>${esc(e.name)}</b><div class="path muted">${esc(e.path)}</div></td>
+    <td>${esc(e.where)}${e.waits ? `<div class="warn">${esc(e.waits)}</div>` : ""}</td>
+    ${prefix === "mvn" ? `<td><select data-mvn="${i}"><option value="">stays</option>${BYNAME.places.filter(p => p.key !== "sorted/" + e.category).map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("")}</select></td>` : ""}</tr>`).join("");
+  const missing = r.missing.length ? `<p class="warn">Not found: ${r.missing.map(esc).join(", ")}</p>` : "";
+  const all = prefix === "mvn" && r.found.length ? `<div class="row"><span class="muted">Move all to</span> <select id="mvn-all"><option value="">...</option>${BYNAME.places.map(p => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("")}</select>
+    <button class="b danger" id="mvn-allgo">Move all</button><button class="b danger" id="mvn-go">Move</button></div>` : "";
+  $(`#${prefix}-list`).innerHTML = (r.found.length ? `<table><thead><tr><th></th><th>Name</th><th>Where it is now</th>${prefix === "mvn" ? "<th>Move to</th>" : ""}</tr></thead><tbody>${rows}</tbody></table>` : "") + missing + all;
+}
+async function bynameFind(prefix) {
+  const names = $(`#${prefix}-names`).value;
+  if (!names.trim()) return showMsg($("#byname-msg"), "Paste at least one name.", false);
+  try { const r = await api("/api/byname/find", {names}); BYNAME[prefix] = r.found; BYNAME.places = r.move_list || []; bynameTable(prefix, r);
+    $("#byname-msg").className = "msg"; return r; }
+  catch (e) { showMsg($("#byname-msg"), e.message, false); }
+}
+$("#ssn-find").onclick = () => bynameFind("ssn");
+$("#ssn-send").onclick = async () => {
+  const r = await bynameFind("ssn"); if (!r) return;
+  if (!r.found.length) return showMsg($("#byname-msg"), "None of the names were found - nothing to send.", false);
+  if (!confirm(`Send ${r.found.length} picture(s) to a new ScanSplitter project "Cur8 manual <date time>"?\n\nEach waits as "splitting" until Fetch split photos brings its photos back.`)) return;
+  try { await api("/api/job/start", {kind: "ss-send", options: {names: $("#ssn-names").value}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#byname-msg"), "Started - follow it in the job box above.", true); }
+  catch (e) { showMsg($("#byname-msg"), e.message, false); }
+};
+$("#mvn-find").onclick = () => bynameFind("mvn");
+document.addEventListener("click", async e => {
+  const all = e.target.closest("#mvn-allgo"), go = e.target.closest("#mvn-go"); if (!all && !go) return;
+  if (all) { const to = $("#mvn-all").value; if (!to) return showMsg($("#byname-msg"), "Pick a place in the Move all list first.", false);
+    $$("[data-mvn]").forEach(s => { s.value = [...s.options].some(o => o.value === to) ? to : ""; }); }
+  const items = $$("[data-mvn]").filter(s => s.value).map(s => { const f = BYNAME.mvn[Number(s.dataset.mvn)]; return {kind: f.kind, id: f.id, dest: s.value}; });
+  if (!items.length) return showMsg($("#byname-msg"), "Pick a place for at least one file.", false);
+  const where = [...new Set(items.map(i => i.dest))].join(", ");
+  if (!confirm(`Move ${items.length} file(s) to ${where}?`)) return;
+  try { const r = await api("/api/byname/move", {items});
+    showMsg($("#byname-msg"), `${r.moved} moved` + (r.failed.length ? `, ${r.failed.length} not moved: ` + r.failed.map(f => f.why).join("; ") : "") + `. Report: ${r.report}`, !r.failed.length);
+    await bynameFind("mvn"); }
+  catch (err) { showMsg($("#byname-msg"), err.message, false); }
+});
 // ---------- PDF projects (reprocess)
 $("#pdf-projects-load").onclick = async () => {
   const sel = $("#pdf-project");
@@ -913,9 +1100,9 @@ $("#pdf-projects-load").onclick = async () => {
 const DIRTY = {reviews: {}, conflicts: {}};   // card id -> {choice, similar}; saved on Previous/Next/page/Process
 const dirtyCount = scope => Object.keys(DIRTY[scope]).length;
 async function saveChoices(scope) {
-  const items = Object.entries(DIRTY[scope]).map(([id, v]) => v.group ? {group: v.group, keep: v.keep, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to} :
+  const items = Object.entries(DIRTY[scope]).map(([id, v]) => v.group ? {group: v.group, keep: v.keep, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to, moves: v.moves} :
     ({id: Number(id), choice: v.choice, similar: !!v.similar, date_from: v.date_from, gps_from: v.gps_from, move_to: v.move_to,
-      notsame: v.notsame}));
+      notsame: v.notsame, moves: v.moves}));
   if (!items.length) return true;
   try { await api("/api/decisions/save", {scope, items}); DIRTY[scope] = {}; return true; }
   catch (e) { showMsg($(scope === "reviews" ? "#rv-msg" : "#cf-msg"), "Choices not saved: " + e.message, false); return false; }
@@ -1024,7 +1211,7 @@ document.addEventListener("click", e => {
   // 1-2 pictures as big as the window allows; 3 or more at 3x the card size in a row that scrolls (#121)
   z.classList.toggle("pair", imgs.length === 2); z.classList.toggle("many", imgs.length > 2);
   const size = imgs.length > 2 ? 1080 : 2048;
-  z.innerHTML = imgs.map(i => `<figure><img src="/api/thumb?${i.dataset.pdfcard ? "card=" + i.dataset.pdfcard : "file_id=" + i.dataset.file}&size=${size}" alt="">${esc(i.dataset.label || "")}</figure>`).join("");
+  z.innerHTML = imgs.map(i => `<figure><img src="/api/thumb?${i.dataset.pdfcard ? "card=" + i.dataset.pdfcard : i.dataset.triage ? "triage=" + i.dataset.triage : i.dataset.face ? "face=" + i.dataset.face : i.dataset.enh ? "enh=" + i.dataset.enh : "file_id=" + i.dataset.file}&size=${size}" alt="">${esc(i.dataset.label || "")}</figure>`).join("");
   z.classList.add("on");
 });
 $("#zoom").onclick = e => { if (e.target.tagName !== "IMG") $("#zoom").classList.remove("on"); };  // scrolling doesn't close it
@@ -1048,6 +1235,7 @@ async function loadConflicts(off) {
   const q = new URLSearchParams({field: $("#cf-field").value, status: $("#cf-status").value, offset: cfOff, limit: CF_PAGE,
     batch: $("#cf-batch").value, undecided: pendingView && $("#cf-undecided").checked ? 1 : ""});
   const r = await api("/api/conflicts?" + q);
+  CF_MOVE = r.move_list || [];
   if (cfOff && cfOff >= r.total) return loadConflicts(Math.max(0, Math.floor((r.total - 1) / CF_PAGE) * CF_PAGE));
   const p = r.pending || {};
   $("#cf-count").textContent = `${r.total.toLocaleString()} shown - waiting: ${(p.date || 0).toLocaleString()} dates, ${(p.gps || 0).toLocaleString()} locations, ${(p.write || 0).toLocaleString()} write failed`;
@@ -1060,8 +1248,10 @@ async function loadConflicts(off) {
     const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
     const pending = c.status === "pending";
     const canNs = pending ? (c.notsame_copies || []) : [];
+    const cm = cfMoves(c);
     const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
-      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}</figure>`).join("");
+      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}
+      ${pending ? pmSel("conflicts", c.id, {id, category: (c.categories || {})[id]}, cm[id]) : ""}</figure>`).join("");
     const rec = c.recommended;
     const write = c.field === "write";
     const help = x => write ? `${x.source}: ${x.note || ""} - done when the batch is processed.` :
@@ -1076,8 +1266,8 @@ async function loadConflicts(off) {
       rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
         <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
         <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
-    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined;
-    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length) ? " decided" : "";
+    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined || (DIRTY.conflicts[c.id] || {}).moves !== undefined;
+    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length || Object.keys(cm).length) ? " decided" : "";
     return `<div class="conf${cls}"><div class="row" style="justify-content:space-between">
         <b>${CF_TITLE[c.field] || c.field} - ${esc(c.pipeline_id || "")}</b>
         <span class="muted">card ${c.id} - batch ${esc(c.batch || "")}</span></div>
@@ -1085,6 +1275,7 @@ async function loadConflicts(off) {
       ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
       <div class="thumbs">${thumbs}</div>
       ${canNs.length > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
+      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", c.id)}</div>` : ""}
       <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
       ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
         give all ${c.similar.toLocaleString()} similar conflict(s) the same choice</label>${HELP("When this page is saved, every similar waiting conflict (same kind, same cause) gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
@@ -1172,9 +1363,19 @@ function renderTypes() {
   $("#rv-process").textContent = RVTYPE ? `Process ${rvTypeLabel()}` : "Process";
 }
 const KIND = {classify: "Not a photo?", duplicate: "Possible duplicate", crop: "Possible crop", small: "Small, no bigger copy",
-  album: "Album page?", pdf: "PDF - send to ScanSplitter again?", setaside: "Set aside as a screenshot, but it has camera details"};
+  album: "Album page?", pdf: "PDF - send to ScanSplitter again?", setaside: "Set aside as a screenshot, but it has camera details",
+  enhance: "Enhancement - which picture?", quality: "Blurry or accidental?"};
 const RV_SAVED = {}, RV_ITEMS = {};
 const CORRUPT_HELP = "The whole file is corrupt: when the batch is processed it moves to sorted/excluded/10-corrupt. (For an album page where only one photo is damaged, use ScanSplitter and leave that photo out there.)";
+// Move to [endpoint] on one-picture cards that aren't "Not a photo?" (0.14.0, #10)
+function moveToOne(it, chosen) {
+  const cur = chosen && chosen.startsWith("move:") ? chosen.slice(5) : "";
+  const own = it.file ? "sorted/" + (it.file.category || "images") : "";
+  const keys = MOVE_LIST.filter(e => e.key !== own || it.kind === "setaside");
+  return `<select data-movesel="${it.id}"><option value="">Move to...</option>${keys.map(e => `<option value="${esc(e.key)}"${e.key === cur ? " selected" : ""}>${esc(e.label)}</option>`).join("")}</select>` +
+    `<button class="b${cur ? " chosen" : ""}" data-rv="${it.id}" data-act="move">Move</button>` +
+    HELP("Moves it to the place picked in the list when you process: a sorted category, an excluded folder (18-junk for files you just want gone - never deleted) or a quarantine folder. Which places are offered: Settings > Endpoints.");
+}
 function rvButtons(it, chosen) {
   const b = (act, label, help) => `<button class="b${chosen === act ? " chosen" : ""}" data-rv="${it.id}" data-act="${act}">${label}</button>${HELP(help)}`;
   const where = it.proposal === "documents" ? "sorted/documents (for Paperless)" : it.proposal === "quarantine/uncertain" ?
@@ -1182,19 +1383,25 @@ function rvButtons(it, chosen) {
   const corrupt = b("corrupt", "Corrupt", CORRUPT_HELP);
   if (it.kind === "album") return b("scansplitter", "ScanSplitter", "Sends the page to ScanSplitter when the batch is processed (one project per batch, with your ScanSplitter settings). With Ollama set up, Ollama marks where each photo is (ScanSplitter often sees touching prints as one) and the page waits for you to check it in ScanSplitter. Once approved, Fetch split photos (Run tab, and the start of every phase 2 run) puts each photo into sorted/images/album-pages/ with the page's keywords, albums, caption, date, location and scanner, and moves the page to sorted/excluded/album-page-split.") +
     b("document", "Document", "Moves the page to sorted/documents (for Paperless) when the batch is processed.") +
-    b("ignore", "Ignore", "Keeps it as one photo: it carries on to the library and is never asked about as an album page again.") + corrupt;
+    b("ignore", "Ignore", "Keeps it as one photo: it carries on to the library and is never asked about as an album page again.") + corrupt + moveToOne(it, chosen);
   if (it.kind === "pdf") return b("scansplitter", "ScanSplitter", "Checks the PDF again and sends it into a new ScanSplitter project when the batch is processed, with your ScanSplitter settings. Pages fetched before the old project was deleted keep their photos and aren't sent for review again.") +
     b("document", "Document", "It stays in sorted/documents (for Paperless) as a document and is never checked for photos again.") +
     b("ignore", "Ignore", "Leaves the PDF where it is (sorted/documents); it isn't sent to ScanSplitter again.") +
-    b("corrupt", "Corrupt", "The PDF moves to sorted/quarantine/corrupt.");
-  if (it.kind === "duplicate" || it.kind === "crop") return dupToSel(it, [it.file, it.other]) + b("swap", "Keep image 1", `Image 1 stays: image 2's metadata (dates, places, keywords, faces) is merged into it and image 2 moves to ${where}.`) +
+    b("corrupt", "Corrupt", "The PDF moves to sorted/quarantine/corrupt.") + moveToOne(it, chosen);
+  if (it.kind === "duplicate" || it.kind === "crop") return mallHtml("reviews", it.id) + dupToSel(it, [it.file, it.other]) + b("swap", "Keep image 1", `Image 1 stays: image 2's metadata (dates, places, keywords, faces) is merged into it and image 2 moves to ${where}.`) +
     b("accept", "Keep image 2", `Image 2 stays: image 1's metadata (dates, places, keywords, faces) is merged into it and image 1 moves to ${where}.`) +
     b("reject", "Keep both", "Not a duplicate: both pictures stay and carry on to the library, and they are recorded as different photos - never matched as duplicates again.") +
     b("corrupt", "Corrupt", "Image 1's whole file is corrupt: it moves to sorted/excluded/10-corrupt; image 2 stays.");
   if (it.kind === "setaside") return b("reject", "Bring it back - it's a photo", "Moves it from excluded/06-screenshot back into the photos when you process Set-aside camera photos; it carries on to the library like any photo.") +
-    b("accept", "Leave it set aside", "It stays in excluded/06-screenshot.");
+    b("accept", "Leave it set aside", "It stays in excluded/06-screenshot.") + moveToOne(it, chosen);
+  if (it.kind === "enhance") return b("enhanced", "Keep enhanced", "The enhanced picture takes the original's place (same name, ID and details); the original moves to sorted/excluded/16-enhance-not-chosen.") +
+    b("original", "Keep original", "The original stays; the enhanced copy is deleted.") +
+    b("both", "Keep both", "Both go on to the library: the enhanced picture becomes a photo of its own with a new ID, next to the original.") +
+    b("corrupt", "Corrupt", "The photo's whole file is corrupt: it moves to sorted/excluded/10-corrupt (the enhanced copy is deleted).") + moveToOne(it, chosen);
+  if (it.kind === "quality") return b("keep", "Keep", "It carries on to the library with its quality/blurry or quality/accidental keyword, so you can find it there.") +
+    b("corrupt", "Corrupt", "The whole file is corrupt: it moves to sorted/excluded/10-corrupt.") + moveToOne(it, chosen);
   if (it.kind === "small") return b("accept", `Accept: move to ${esc(it.proposal)}`, `Moves it to ${where}. It is checked again against later batches; a bigger copy found later moves it to 08-size-dup.`) +
-    b("reject", "Reject - keep it", "Keeps the small photo; it carries on to the library.") + corrupt;
+    b("reject", "Reject - keep it", "Keeps the small photo; it carries on to the library.") + corrupt + moveToOne(it, chosen);
   // Move to [endpoint] (#119): preset to Cur8's proposal, any endpoint ticked in Settings > Endpoints
   const cur = chosen && chosen.startsWith("move:") ? chosen.slice(5) : chosen === "accept" ? it.proposal_key : it.proposal_key;
   const keys = MOVE_LIST.some(e => e.key === it.proposal_key) ? MOVE_LIST : [{key: it.proposal_key, label: it.proposal_key + " (proposed)"}, ...MOVE_LIST];
@@ -1221,10 +1428,69 @@ function setDupTo(it, key) {
   if (it.type === "group") markGroup(it.id, rvChoice(it), it); else markPair(it.id, rvChoice(it), it);
   loadBar("reviews", "rv");
 }
+// each picture moved on its own, and Move all (0.14.0, #10) - Review pair/group cards and Conflicts cards
+const ownCat = f => "sorted/" + ((f && f.category) || "images");
+let CF_MOVE = [];
+const placesFor = scope => scope === "conflicts" ? CF_MOVE : MOVE_LIST;
+function pmSel(scope, key, f, cur) {
+  const keys = placesFor(scope).filter(e => e.key !== ownCat(f));
+  return `<div class="pm"><select data-pm="${scope}" data-pmkey="${key}" data-pmfile="${f.id}"><option value="">stays on the card</option>` +
+    keys.map(e => `<option value="${esc(e.key)}"${e.key === cur ? " selected" : ""}>move on its own to ${esc(e.label)}</option>`).join("") + `</select></div>`;
+}
+function mallHtml(scope, key) {
+  return `<span class="muted">Move all to</span> <select data-mall="${scope}" data-mallkey="${key}"><option value="">...</option>` +
+    placesFor(scope).map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join("") + `</select>` +
+    `<button class="b" data-mallgo="${scope}" data-mallkey="${key}">Move all</button>` +
+    HELP("Moves every picture on this card to the place picked, each on its own, when you process: none of them is treated as a duplicate, nothing is merged and each keeps its own metadata. Use it when they are all documents, junk and so on. A picture's own list (under it) moves just that one. Which places are offered: Settings > Endpoints.");
+}
+const rvMoves = it => { const d = DIRTY.reviews[rvKey(it)]; return {...((d && d.moves !== undefined) ? d.moves : (it.moves || {}))}; };
+const cfMoves = c => { const d = DIRTY.conflicts[c.id]; return {...((d && d.moves !== undefined) ? d.moves : (c.moves || {}))}; };
+function setRvMoves(it, moves) {
+  const k = rvKey(it), prev = DIRTY.reviews[k] || {}, n = Object.keys(moves).length;
+  if (it.type === "group") {
+    let keep = (prev.keep !== undefined ? prev.keep : (it.keep || [])).filter(x => !(String(x) in moves));
+    const ids = it.photos.filter(Boolean).map(f => f.id);
+    if (!keep.length && n && n < ids.length) keep = ids.filter(x => !(String(x) in moves)).slice(0, 1);
+    DIRTY.reviews[k] = {group: it.cards, keep, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves};
+    markGroup(it.id, keep.length ? keep : null, it);
+  } else {
+    DIRTY.reviews[k] = {...prev, choice: n ? "moves" : "", moves};
+    chooseButtons("reviews", it.id, n ? "moves" : ""); markPair(it.id, n ? "moves" : "", it);
+  }
+  $$(`[data-pm="reviews"][data-pmkey="${k}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
+  $(`[data-card="${it.id}"]`).classList.add("unsaved"); loadBar("reviews", "rv");
+}
+function setCfMoves(c, moves) {
+  const prev = DIRTY.conflicts[c.id] || {};
+  const choice = String(c.file_id) in moves ? "" : (prev.choice ?? CF_SAVED[c.id] ?? "");
+  DIRTY.conflicts[c.id] = {...prev, choice, moves};
+  $$(`[data-pm="conflicts"][data-pmkey="${c.id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
+  chooseButtons("conflicts", c.id, choice); markCard($(`[data-pm="conflicts"][data-pmkey="${c.id}"]`) || $(`[data-pick="${c.id}"]`), "", "x");
+  loadBar("conflicts", "cf", $("#cf-field").value);
+}
+document.addEventListener("change", e => {
+  const sel = e.target.closest("[data-pm]"); if (!sel) return;
+  const key = sel.dataset.pmkey, fid = sel.dataset.pmfile;
+  if (sel.dataset.pm === "conflicts") { const c = CF_ROWS[key], m = cfMoves(c); if (sel.value) m[fid] = sel.value; else delete m[fid]; return setCfMoves(c, m); }
+  const it = RV_ITEMS[String(key).replace(/^g/, "")], m = rvMoves(it); if (sel.value) m[fid] = sel.value; else delete m[fid]; setRvMoves(it, m);
+});
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mallgo]"); if (!b) return;
+  const scope = b.dataset.mallgo, key = b.dataset.mallkey, to = $(`[data-mall="${scope}"][data-mallkey="${key}"]`).value;
+  if (!to) return showMsg($(scope === "conflicts" ? "#cf-msg" : "#rv-msg"), "Pick a place in the Move all list first.", false);
+  if (scope === "conflicts") { const c = CF_ROWS[key], m = {};
+    [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])].forEach(id => { m[id] = to; }); return setCfMoves(c, m); }
+  const it = RV_ITEMS[String(key).replace(/^g/, "")], m = {};
+  (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).forEach(f => { m[f.id] = to; });
+  setRvMoves(it, m);
+});
 // KEEP / MOVES marks on the pictures of a duplicate or crop card (#107)
 function markPair(id, choice, it) {
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT);
   const figs = $$(`[data-card="${id}"] figure[data-img]`); if (figs.length < 2) return;
+  if (choice === "moves") { const m = it ? rvMoves(it) : {};   // each moved on its own (#10)
+    figs.forEach(f => { const k = m[f.dataset.img]; f.classList.remove("keep", "moves"); f.classList.add(k ? "moves" : "keep");
+      $(".tag", f).textContent = k ? "MOVES on its own to " + dupShort(k) : "STAYS"; }); return; }
   const st = {swap: ["keep", "moves"], accept: ["moves", "keep"], reject: ["keep", "keep"], corrupt: ["moves", "keep"]}[choice] || ["", ""];
   figs.forEach((f, i) => { f.classList.remove("keep", "moves"); if (st[i]) f.classList.add(st[i]);
     const t = $(".tag", f); t.textContent = st[i] === "keep" ? "KEEP" : st[i] === "moves" ? (choice === "corrupt" ? "MOVES to 10-corrupt" : "MOVES to " + to) : ""; });
@@ -1232,9 +1498,10 @@ function markPair(id, choice, it) {
 function markGroup(id, keep, it) {
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT), figs = $$(`[data-card="${id}"] figure[data-img]`);
   const ka = $(`[data-keepall="${id}"]`); if (ka) ka.classList.toggle("chosen", !!keep && figs.every(f => keep.includes(Number(f.dataset.img))));
-  figs.forEach(f => { const k = keep ? keep.includes(Number(f.dataset.img)) : null;
-    f.classList.toggle("keep", k === true); f.classList.toggle("moves", k === false);
-    $(".tag", f).textContent = k === true ? "KEEP" : k === false ? "MOVES to " + to : "";
+  const own = it ? rvMoves(it) : {};
+  figs.forEach(f => { const k = keep ? keep.includes(Number(f.dataset.img)) : null, alone = own[f.dataset.img];
+    f.classList.toggle("keep", k === true && !alone); f.classList.toggle("moves", (k === false) || !!alone);
+    $(".tag", f).textContent = alone ? "MOVES on its own to " + dupShort(alone) : k === true ? "KEEP" : k === false ? "MOVES to " + to : "";
     const t = $("[data-toggle]", f); if (t) t.textContent = k === true ? "Move this one" : "Keep this one"; });
 }
 const rvChoice = it => it.type === "group" ? (DIRTY.reviews["g" + it.id] ? DIRTY.reviews["g" + it.id].keep : it.keep) :
@@ -1274,23 +1541,27 @@ function setPick(it, field, fid) {
 function setGroup(it, keep) {
   const saved = JSON.stringify(it.keep || null), now = JSON.stringify(keep && keep.length ? keep : null);
   const prev = DIRTY.reviews["g" + it.id] || {};
-  if (saved === now && !prev.date_from && !prev.gps_from && prev.move_to === undefined) delete DIRTY.reviews["g" + it.id];
-  else DIRTY.reviews["g" + it.id] = {group: it.cards, keep: keep || [], date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to};
+  const moves = rvMoves(it); (keep || []).forEach(x => { delete moves[x]; });
+  if (saved === now && !prev.date_from && !prev.gps_from && prev.move_to === undefined && JSON.stringify(moves) === JSON.stringify(it.moves || {})) delete DIRTY.reviews["g" + it.id];
+  else DIRTY.reviews["g" + it.id] = {group: it.cards, keep: keep || [], date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves};
+  $$(`[data-pm="reviews"][data-pmkey="g${it.id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
   markGroup(it.id, keep && keep.length ? keep : null, it);
   const card = $(`[data-card="${it.id}"]`); card.classList.toggle("unsaved", saved !== now); card.classList.toggle("decided", saved === now && !!it.keep);
   loadBar("reviews", "rv");
 }
 function setCard(it, choice) {
   const prev = DIRTY.reviews[it.id] || {};
-  if (choice === (RV_SAVED[it.id] || "") && !prev.date_from && !prev.gps_from && prev.move_to === undefined) delete DIRTY.reviews[it.id];
-  else DIRTY.reviews[it.id] = {choice, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to};
+  const pairCard = it.kind === "duplicate" || it.kind === "crop", hadMoves = pairCard && Object.keys(rvMoves(it)).length;
+  if (choice === (RV_SAVED[it.id] || "") && !prev.date_from && !prev.gps_from && prev.move_to === undefined && !hadMoves) delete DIRTY.reviews[it.id];
+  else DIRTY.reviews[it.id] = {choice, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, ...(pairCard ? {moves: {}} : {})};
+  if (pairCard) $$(`[data-pm="reviews"][data-pmkey="${it.id}"]`).forEach(sel => { sel.value = ""; });
   chooseButtons("reviews", it.id, choice); markCard($(`[data-card="${it.id}"] .row`), RV_SAVED[it.id] || "", choice);
   const mv = $(`[data-rv="${it.id}"][data-act="move"]`); if (mv) mv.classList.toggle("chosen", (choice || "").startsWith("move:"));
   if (it.kind === "duplicate" || it.kind === "crop") markPair(it.id, choice, it);
 }
-const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter", setaside: "reject"};
+const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter", setaside: "reject", quality: "keep"};
 let MOVE_LIST = [];
-const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore", setaside: "accept"},
+const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore", setaside: "accept", quality: "keep", enhance: "original"},
   scansplitter: {album: "scansplitter", pdf: "scansplitter"}, document: {album: "document", pdf: "document"},
   corrupt: {classify: "corrupt", small: "corrupt", duplicate: "corrupt", crop: "corrupt", album: "corrupt", pdf: "corrupt"}};
 // what the Ollama re-check said about a card (0.13.0)
@@ -1311,7 +1582,7 @@ function renderGroup(it) {
       <b>Image ${i + 1}</b>${(it.recommend_keep ? it.recommend_keep.includes(f.id) : f.id === it.recommended) ? ` <span class="rec">recommended</span>` : ""}
       <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${whenHtml(it, f.id)}<span class="tag"></span>
       <div><button class="b" data-toggle="${f.id}" data-g="${it.id}">Keep this one</button>
-      <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div></figure>` : "").join("");
+      <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div>${pmSel("reviews", "g" + it.id, f, rvMoves(it)[f.id])}</figure>` : "").join("");
   const pairs = it.details.map(d => `card ${d.card}: ${esc(d.kind)} ${d.emb ?? "?"}% / hash ${d.hash ?? "?"}%`).join(" · ");
   const cls = chosen ? (DIRTY.reviews["g" + it.id] ? " unsaved" : " decided") : "";
   const all = JSON.stringify([...(chosen || [])].sort()) === JSON.stringify(it.photos.filter(Boolean).map(f => f.id).sort());
@@ -1319,7 +1590,7 @@ function renderGroup(it) {
     <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
     <div class="thumbs">${figs}</div>
     <div class="row" style="margin:6px 0"><button class="b${all ? " chosen" : ""}" data-keepall="${it.id}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again. Click again to clear.")}
-      ${dupToSel(it, it.photos)}</div>
+      ${dupToSel(it, it.photos)} ${mallHtml("reviews", "g" + it.id)}</div>
     ${ollamaLine(it)}
     ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
     <div>Pick the photo(s) to keep: every other one is merged into the recommended kept photo (or the first kept one) and moves to the place picked above (08-size-dup unless you change it).
@@ -1341,7 +1612,8 @@ async function loadReviews(off) {
   $("#rv-bar").hidden = !pendingView; showOutdated("rv", pendingView ? r.outdated : 0);
   const fig = (f, label, n, rec, it) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, label)}
       ${n ? `<b>Image ${n}</b>${rec ? ` <span class="rec">recommended</span>` : ""}` : esc(label)}
-      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${it ? whenHtml(it, f.id) : ""}<span class="tag"></span></figure>` : "";
+      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${it ? whenHtml(it, f.id) : ""}<span class="tag"></span>
+      ${it && n && it.status === "pending" ? pmSel("reviews", it.id, f, rvMoves(it)[f.id]) : ""}</figure>` : "";
   r.items.forEach(it => { RV_ITEMS[it.id] = it; });
   MOVE_LIST = r.move_list || [];
   $("#rv-list").innerHTML = r.items.map(it => {
@@ -1353,6 +1625,10 @@ async function loadReviews(off) {
     const facts = it.kind === "classify" ? `${esc(d.class)} - ${d.confidence}% sure<div class="muted">${esc(d.how || "")}</div>`
       : it.kind === "small" ? `long edge ${d.long_edge}px${d.human_work ? " - has your work" : ""}`
       : it.kind === "setaside" ? `taken with ${esc(d.camera || "?")}<div class="muted">${esc(d.set_aside || "")}</div>`
+      : it.kind === "enhance" ? `quality ${d.before} -> ${d.after} (${d.gain > 0 ? "+" : ""}${d.gain} %)` +
+        `${d.face_sim !== null && d.face_sim !== undefined ? ` - faces ${d.face_sim} alike` : " - no faces"}` +
+        `<div class="muted">${esc((d.steps || []).join(", "))} - recommended: ${d.recommend === "enhanced" ? "keep enhanced" : "keep original"}</div>`
+      : it.kind === "quality" ? `${esc(d.flag || "")} - quality ${d.score ?? "?"}${d.description ? `<div class="muted">${esc(d.description)}</div>` : ""}`
       : it.kind === "pdf" ? `${esc(d.path || "")}<div class="muted">${d.pages ?? "?"} page(s); ${d.fetched ?? 0} of ${d.sent ?? "?"} page(s) were fetched before the project was deleted (their photos are kept)</div>`
       : it.kind === "album" ? `${d.regions} photos on one ${esc(d.size || "")} scan - it isn't compared with other photos as a duplicate` +
         `<div class="muted">${d.ollama !== undefined ? `Ollama: ${d.ollama}${d.ollama_why ? " (" + esc(d.ollama_why) + ")" : ""} - ` : d.ollama_error ? "Ollama not reachable - " : ""}` +
@@ -1368,6 +1644,8 @@ async function loadReviews(off) {
     const cls = !pending ? "" : chosen !== it.choice ? " unsaved" : chosen ? " decided" : "";
     const pics = it.kind === "pdf" ? `<figure><img class="zoomable" loading="lazy" src="/api/thumb?card=${it.id}" data-pdfcard="${it.id}" data-label="page 1" alt=""
         onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">page 1</figure>`
+      : it.kind === "enhance" && it.file ? fig(it.file, "original", 0, false) + `<figure><img class="zoomable" loading="lazy" src="/api/thumb?enh=${it.file.id}" data-enh="${it.file.id}" data-label="enhanced" alt=""
+        onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">enhanced</figure>`
       : pair ? fig(it.file, "Image 1", 1, d.recommend === "swap", it) + fig(it.other, "Image 2", 2, !d.recommend || d.recommend === "accept", it) : fig(it.file, "this photo", 0, false);
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
       ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
@@ -1386,14 +1664,16 @@ async function loadReviews(off) {
   $$("[data-rv]").forEach(b => b.onclick = () => {
     const it = RV_ITEMS[b.dataset.rv], cur = rvChoice(it);
     let act = b.dataset.act;
-    if (act === "move") { act = "move:" + $(`[data-movesel="${it.id}"]`).value;
+    if (act === "move") { const v = $(`[data-movesel="${it.id}"]`).value;
+      if (!v) return showMsg($("#rv-msg"), "Pick a place in the Move to list first.", false);
+      act = "move:" + v;
       if (cur === act || (cur === "accept" && act === "move:" + it.proposal_key)) act = ""; }
     else if (cur === act) act = "";
     setCard(it, act); loadBar("reviews", "rv");
   });
   $$("[data-movesel]").forEach(sel => sel.onchange = () => {   // a different place picked after Move was chosen
     const it = RV_ITEMS[sel.dataset.movesel], cur = rvChoice(it) || "";
-    if (cur === "accept" || cur.startsWith("move:")) setCard(it, "move:" + sel.value);
+    if ((cur === "accept" || cur.startsWith("move:")) && sel.value) setCard(it, "move:" + sel.value);
   });
   $$("[data-toggle]").forEach(b => b.onclick = () => {
     const it = RV_ITEMS[b.dataset.g], fid = Number(b.dataset.toggle);

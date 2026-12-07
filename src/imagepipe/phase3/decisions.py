@@ -16,10 +16,10 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+from imagepipe import moving as mv
 from imagepipe.manifest import Manifest, ensure_choice_columns
 from imagepipe.phase2 import conflicts as cf
 from imagepipe.phase3.run import (
-    CHOICES,
     Stale,
     apply_review,
     choice_valid,
@@ -72,7 +72,7 @@ def save(cfg, scope: str, items: list[dict]) -> dict:
             pick = {k: int(it[f"{k}_from"]) for k in ("date", "gps") if it.get(f"{k}_from")} or None
             if scope == "reviews" and it.get("group"):
                 saved += _save_group(cfg, m, [int(x) for x in it["group"]], [int(x) for x in it.get("keep") or []],
-                                     now, pick, str(it.get("move_to") or "") or None)
+                                     now, pick, str(it.get("move_to") or "") or None, it.get("moves") or {})
                 continue
             rid, choice = int(it.get("id") or 0), str(it.get("choice") or "")
             if scope == "reviews":
@@ -84,8 +84,16 @@ def save(cfg, scope: str, items: list[dict]) -> dict:
                 move_to = str(it.get("move_to") or "") or None
                 if move_to and (rv["kind"] not in ("duplicate", "crop") or not move_to_valid(cfg, m.db, [rv], move_to)):
                     raise ValueError(f"'{move_to}' isn't a place card {rid} can move photos to")
-                m.db.execute("UPDATE reviews SET choice=?, choice_at=?, group_keep=NULL, date_pick=?, move_to=? "
-                             "WHERE id=?", (choice or None, now, json.dumps(pick) if pick else None, move_to, rid))
+                moves = {}
+                if rv["kind"] in ("duplicate", "crop"):  # each picture moved on its own (#10)
+                    moves = mv.parse_moves(cfg, it.get("moves") or {}, [rv["file_id"], rv["other_id"]])
+                    if moves and choice != "moves":
+                        choice = "moves"
+                    elif choice == "moves" and not moves:
+                        choice = ""
+                m.db.execute("UPDATE reviews SET choice=?, choice_at=?, group_keep=NULL, date_pick=?, move_to=?, "
+                             "moves=? WHERE id=?", (choice or None, now, json.dumps(pick) if pick else None, move_to,
+                                                    mv.dump(moves), rid))
                 saved += 1
                 continue
             c = m.db.execute("SELECT * FROM conflicts WHERE id=?", (rid,)).fetchone()
@@ -98,8 +106,15 @@ def save(cfg, scope: str, items: list[dict]) -> dict:
                 why = cf.notsame_ok(m.db, c, ns, choice)
                 if why:
                     raise ValueError(f"card {rid}: {why}")
-            m.db.execute("UPDATE conflicts SET choice=?, choice_at=?, notsame_ids=? WHERE id=?",
-                         (choice or None, now, json.dumps(ns) if ns else None, rid))
+            moves = mv.parse_moves(cfg, it.get("moves") or {}, conflict_photos(c))  # (#10)
+            if moves and choice and choice != "notsame" and c["file_id"] not in moves:
+                val = cf._pick(c, choice)
+                if val is not None and val.get("file_id") in moves:
+                    raise ValueError(f"card {rid}: the value chosen comes from a copy being moved - choose another")
+            if c["file_id"] in moves:
+                choice = ""  # the photo itself leaves: nothing is written into it
+            m.db.execute("UPDATE conflicts SET choice=?, choice_at=?, notsame_ids=?, moves=? WHERE id=?",
+                         (choice or None, now, json.dumps(ns) if ns else None, mv.dump(moves), rid))
             saved += 1
             if it.get("similar") and choice:
                 for o in m.db.execute("SELECT * FROM conflicts WHERE status='pending' AND signature=? AND id != ?",
@@ -114,7 +129,7 @@ def save(cfg, scope: str, items: list[dict]) -> dict:
 
 
 def _save_group(cfg, m, card_ids: list[int], keep: list[int], now: str, pick: dict | None = None,
-                move_to: str | None = None) -> int:
+                move_to: str | None = None, moves_raw=None) -> int:
     cards = [m.db.execute("SELECT * FROM reviews WHERE id=?", (i,)).fetchone() for i in card_ids]
     cards = [c for c in cards if c is not None and c["status"] == "pending"]
     if not cards:
@@ -126,11 +141,26 @@ def _save_group(cfg, m, card_ids: list[int], keep: list[int], now: str, pick: di
         raise ValueError("a kept photo isn't in that group")
     if not move_to_valid(cfg, m.db, cards, move_to):
         raise ValueError(f"'{move_to}' isn't a place this group can move photos to")
+    moves = mv.parse_moves(cfg, moves_raw or {}, photos)  # each picture moved on its own (#10)
+    if set(keep) & set(moves):
+        raise ValueError("a picture can't be kept and moved on its own")
+    if moves and not keep and set(moves) != set(photos):
+        raise ValueError("keep at least one picture, or move every one of them (Move all)")
+    choice = "group" if keep else "moves" if moves else None
     for c in cards:
-        m.db.execute("UPDATE reviews SET choice=?, choice_at=?, group_keep=?, date_pick=?, move_to=? WHERE id=?",
-                     ("group" if keep else None, now, json.dumps(keep) if keep else None,
-                      json.dumps(pick) if pick else None, move_to, c["id"]))
+        m.db.execute("UPDATE reviews SET choice=?, choice_at=?, group_keep=?, date_pick=?, move_to=?, moves=? "
+                     "WHERE id=?", (choice, now, json.dumps(keep) if keep else None,
+                                    json.dumps(pick) if pick else None, move_to, mv.dump(moves), c["id"]))
     return len(cards)
+
+
+def conflict_photos(c) -> list[int]:
+    """The photos a conflict card shows: its own photo and every copy a value came from."""
+    out = [c["file_id"]]
+    for x in json.loads(c["candidates"] or "[]"):
+        if x.get("file_id") and x["file_id"] not in out:
+            out.append(x["file_id"])
+    return out
 
 
 # -- where things stand -------------------------------------------------------------------------------
@@ -171,7 +201,8 @@ def status(cfg, scope: str, batch: str = "", field: str = "", page_size: int = 2
             found = clashes(m.db, rows, page_of)
         else:
             rows = _rows(m.db, scope, batch, field)
-            decided = lambda r: bool(r["choice"] or (r["notsame_ids"] if "notsame_ids" in r.keys() else None))  # noqa: E731
+            decided = lambda r: bool(r["choice"] or (r["notsame_ids"] if "notsame_ids" in r.keys() else None)  # noqa: E731
+                                     or (r["moves"] if "moves" in r.keys() else None))
             done = [decided(r) for r in rows]
             per = {}
             for r in _rows(m.db, scope, "", field):
@@ -196,9 +227,12 @@ def effects(rv, choice: str) -> tuple[set, set]:
         return {rv["file_id"]}, set()
     if choice == "corrupt":
         return {rv["file_id"]}, set()
+    both = {rv["file_id"], rv["other_id"]}
+    moved_own = set(mv.load(rv["moves"] if "moves" in rv.keys() else None)) & both  # (#10)
+    if choice == "moves":
+        return moved_own, set()
     if choice == "group":  # a group card: what it keeps and moves among this card's two photos (#108)
         keep = set(json.loads(rv["group_keep"] or "[]"))
-        both = {rv["file_id"], rv["other_id"]}
         return both - keep, both & keep
     if choice == "accept" and k in ("classify", "small"):
         return {rv["file_id"]}, set()
@@ -212,7 +246,7 @@ def effects(rv, choice: str) -> tuple[set, set]:
 
 
 CHOICE_WORDS = {"accept": "move image 1", "swap": "keep image 1", "reject": "keep both", "corrupt": "corrupt",
-                "group": "group"}
+                "group": "group", "moves": "each moved on its own"}
 
 
 def _said(rv) -> str:
@@ -253,8 +287,8 @@ def merge_shared(db, now: str) -> dict:
         photos = {c["file_id"] for c in cards} | {c["other_id"] for c in cards}
         chosen = [c for c in cards if c["choice"]]
         eff = {(frozenset(effects(c, c["choice"])[0]), frozenset(effects(c, c["choice"])[1]), c["move_to"] or "")
-               for c in chosen if c["choice"] != "group"}
-        grp = {c["group_keep"] for c in chosen if c["choice"] == "group"}
+               for c in chosen if c["choice"] not in ("group", "moves")}
+        grp = {(c["group_keep"], c["moves"]) for c in chosen if c["choice"] in ("group", "moves")}
         moved = set().union(*(e[0] for e in eff)) if eff else set()
         kept = set().union(*(e[1] for e in eff)) if eff else set()
         clash = bool(moved & kept) or len(grp) > 1 or (grp and eff)
@@ -273,7 +307,7 @@ def merge_shared(db, now: str) -> dict:
                            (f"same pair as card {lead['id']} - one card per photo", c["id"]))
                 stats["merged"] += 1
             if clash:
-                db.execute("UPDATE reviews SET choice=NULL, group_keep=NULL, note=? WHERE id=?",
+                db.execute("UPDATE reviews SET choice=NULL, group_keep=NULL, moves=NULL, note=? WHERE id=?",
                            (("Earlier choices clashed - choose again: " + "; ".join(_said(c) for c in chosen))[:500],
                             lead["id"]))
                 stats["cleared"] += 1
@@ -283,7 +317,7 @@ def merge_shared(db, now: str) -> dict:
                     db.execute("UPDATE reviews SET batch=? WHERE id=?", (lead["batch"], c["id"]))
             if clash:
                 note = ("Earlier choices clashed - choose again: " + "; ".join(_said(c) for c in chosen))[:500]
-                db.execute(f"UPDATE reviews SET choice=NULL, group_keep=NULL, note=? WHERE id IN "
+                db.execute(f"UPDATE reviews SET choice=NULL, group_keep=NULL, moves=NULL, note=? WHERE id IN "
                            f"({','.join('?' * len(cards))})", [note] + [c["id"] for c in cards])
                 stats["cleared"] += 1
             stats["merged"] += 0
@@ -311,7 +345,8 @@ def close_orphans(p) -> int:
 def clashes(db, rows: list, page_of: dict | None = None) -> list[dict]:
     """Cards whose choices can't all be done: a photo moved by two cards, or moved by one and kept by another.
     A group card counts once, whichever of its cards name the photo. page_of: card id -> page (#9: links)."""
-    leader = {c["id"]: g[0]["id"] for g in link_groups([r for r in rows if r["choice"] == "group"]) for c in g}
+    leader = {c["id"]: g[0]["id"] for g in link_groups([r for r in rows if r["choice"] in ("group", "moves")])
+              for c in g}
     moves: dict[int, set[int]] = {}
     keeps: dict[int, set[int]] = {}
     for r in rows:
@@ -371,7 +406,7 @@ def process(cfg, scope: str, batch: str = "", field: str = "", rtype: str = "") 
             for c in st["clashes"]:
                 note = (f"These choices clashed ({c['why']}) on {c['pipeline_id'] or c['file_id']} - cards "
                         f"{', '.join(map(str, c['cards']))}: choose again")[:500]
-                m.db.execute(f"UPDATE reviews SET choice=NULL, group_keep=NULL, note=? WHERE id IN "
+                m.db.execute(f"UPDATE reviews SET choice=NULL, group_keep=NULL, moves=NULL, note=? WHERE id IN "
                              f"({','.join('?' * len(c['cards']))})", [note] + list(c["cards"]))
             m.db.commit()
             put_back = len(ids)
@@ -431,6 +466,22 @@ def _process_conflicts(cfg, batch: str, field: str, rows_out: list) -> None:
                     continue
                 try:
                     ns = json.loads(c["notsame_ids"]) if "notsame_ids" in c.keys() and c["notsame_ids"] else []
+                    moves = mv.load(c["moves"] if "moves" in c.keys() else None)
+                    if moves:  # photos moved on their own first (#10); then whatever the card still has to do
+                        res = conflict_moves(p, c, moves)
+                        if res is not None:
+                            ok, msg = True, res
+                            rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
+                                             f["current_path"] if f else "", "moves", "done", msg[:300]])
+                            continue
+                        c = p.m.db.execute("SELECT c.*, f.batch AS batch FROM conflicts c JOIN files f ON "
+                                           "f.id = c.file_id WHERE c.id=?", (c["id"],)).fetchone()
+                        ns = json.loads(c["notsame_ids"]) if c["notsame_ids"] else []
+                        if c["status"] != "pending" or not (c["choice"] or ns):
+                            rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
+                                             f["current_path"] if f else "", "moves", "done",
+                                             (c["note"] or "copies moved")[:300]])
+                            continue
                     if c["choice"] == "notsame":  # not the same photo: the merged copy comes back (#116)
                         res = p.not_same_conflict(c["id"])
                     elif ns:  # only the copies ticked come back; the card then closes or keeps its choice (#135)
@@ -450,16 +501,54 @@ def _process_conflicts(cfg, batch: str, field: str, rows_out: list) -> None:
         p.close()
 
 
+def conflict_moves(p, c, moves: dict[int, str]) -> str | None:
+    """A Conflicts card's photos moved on their own (#10). Copies merged as similar photos come back first (what
+    they added is taken off), then go to their place. When the card's own photo moves, the card and the photo's
+    other waiting cards close: returns what was done. Otherwise None - the card then does its own choice."""
+    copies = [fid for fid in moves if fid != c["file_id"]]
+    similar = set(cf.merged_similar(p.m.db, c))
+    back = [fid for fid in copies if fid in similar]
+    msgs = []
+    if back:  # brought back as photos of their own, values leave the card; it keeps its choice (or waits)
+        own_moves = c["file_id"] in moves
+        res = p.not_same_copies(c["id"], back, None if own_moves else (c["choice"] or None))
+        msgs.append(res.get("message") or "")
+    for fid in copies:
+        f = p.row(fid)
+        if f is None:
+            continue
+        msgs.append(f"{f['pipeline_id']} {mv.move_photo(p, f, moves[fid], 'moved on its own on the Conflicts tab')}")
+    if c["file_id"] in moves:
+        f = p.row(c["file_id"])
+        msgs.append(f"{f['pipeline_id']} {mv.move_photo(p, f, moves[c['file_id']], 'moved on the Conflicts tab')}")
+        mv.close_waiting(p, f["id"], "the photo was moved on the Conflicts tab")
+        p.m.db.commit()
+        return "; ".join(m for m in msgs if m)
+    p.m.db.execute("UPDATE conflicts SET moves=NULL WHERE id=?", (c["id"],))
+    if not back and copies:
+        p.m.db.execute("UPDATE conflicts SET note=? WHERE id=?", ("; ".join(msgs)[:300], c["id"]))
+    p.m.db.commit()
+    return None
+
+
 def _apply_group(p, cards) -> str:
     """A group card (#108): every photo not kept is merged into the kept one ImagePipe recommends (or the first kept
     one) and moved to 08-size-dup, or to the place picked on the card (#123). Photos kept together are recorded as
     different photos, never matched again (Keep all: every one of them)."""
     from imagepipe.phase2 import meta
+    from imagepipe.phase3.run import apply_moves
 
     photos = group_photos(cards)
-    kept = [f for f in json.loads(cards[0]["group_keep"] or "[]") if f in photos]
+    moves = mv.load(cards[0]["moves"])
+    moved_msg = apply_moves(p, cards[0], photos) if moves else ""  # each moved on its own first (#10)
+    kept = [f for f in json.loads(cards[0]["group_keep"] or "[]") if f in photos and f not in moves]
+    if not kept and moves:
+        for c in cards:
+            close_review(p, c, "moves", note=moved_msg[:300])
+        return moved_msg
     if not kept:
         raise ValueError("a group card needs at least one photo kept")
+    photos = [f for f in photos if f not in moves]
     rec = group_recommended(p.m.db, cards)
     target = rec if rec in kept else kept[0]
     if p.row(target) is None or p.row(target)["status"] == "excluded":
@@ -489,6 +578,8 @@ def _apply_group(p, cards) -> str:
         msg = (f"kept {', '.join(p.row(f)['pipeline_id'] for f in kept)}; {len(moved)} merged into "
                f"{p.row(target)['pipeline_id']} and moved to {went}") + \
             (f"; {skipped} already moved by another card" if skipped else "")
+    if moved_msg:
+        msg = f"{msg}; on their own: {moved_msg}"
     for c in cards:
         close_review(p, c, "group", note=msg[:300])
     return msg
@@ -507,7 +598,7 @@ def _process_reviews(cfg, batch: str, rows_out: list, rtype: str = "") -> None:
 
     try:
         rows = [c for it in review_items(p.m.db, "pending", batch, rtype=rtype) for c in it["rows"] if c["choice"]]
-        groups = link_groups([r for r in rows if r["choice"] == "group"])
+        groups = link_groups([r for r in rows if r["choice"] in ("group", "moves")])
         in_group = {c["id"] for g in groups for c in g}
         todo = sorted((r for r in rows if r["id"] not in in_group),
                       key=lambda r: (ALBUM_LAST.get(r["choice"], 0) if r["kind"] == "album" else 0, r["kind"], r["id"]))
@@ -531,7 +622,7 @@ def _process_reviews(cfg, batch: str, rows_out: list, rtype: str = "") -> None:
                     p.m.db.rollback()
                     msg, result = str(exc), "failed"
                 for c in g:
-                    out(c, p.row(c["file_id"]), "group", result, msg)
+                    out(c, p.row(c["file_id"]), g[0]["choice"], result, msg)
             for rv in todo:
                 f = p.row(rv["file_id"])
                 prog.update(extra=Path(f["current_path"] or "").name if f else str(rv["id"]))

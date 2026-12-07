@@ -76,6 +76,10 @@ JOBS = {
     "phase2-dry": "Fingerprinting (dry run)",
     "phase2-run": "Phase 2: run batches (stages 1, 2, 4)",
     "phase2-ready-check": "Phase 2: ready check",
+    "ss-send": "Send to ScanSplitter by name",
+    "step5-run": "Step 5: enhance, describe, faces (writes into the photos)",
+    "step5-enhance-test": "Step 5: Enhance test",
+    "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
 }
 
 
@@ -181,6 +185,30 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["phase3", "recheck", "--scope", job.split("-")[1]] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-fix-boxes-dry", "ss-fix-boxes"):
         return ["scansplitter-fix-boxes"] + (["--dry-run"] if job.endswith("-dry") else [])
+    if job == "step5-enhance-test":
+        return ["step5", "enhance-test"]
+    if job == "step5-aeye-scan":
+        return ["step5", "aeye-scan"]
+    if job == "step5-run":
+        argv = ["step5", "run"]
+        batch = str(opts.get("batch") or "").strip()
+        if batch:
+            if not all(c.isalnum() or c == "-" for c in batch):
+                raise ValueError("A batch name has only letters, digits and hyphens")
+            return argv + ["--batch", batch]
+        count = str(opts.get("count") or "").strip().lower()
+        if count == "all":
+            return argv + ["--all"]
+        if count and not (count.isdigit() and int(count) > 0):
+            raise ValueError("Number of batches must be a whole number above 0, or 'all'")
+        return argv + (["--count", count] if count else [])
+    if job == "ss-send":
+        from imagepipe.byname import clean_names
+
+        names = clean_names(str(opts.get("names") or ""))
+        if not names:
+            raise ValueError("Paste at least one name")
+        return ["scansplitter-send"] + [x for n in names for x in ("--name", n)]
     if job in ("ss-cleanup-dry", "ss-cleanup"):
         return ["scansplitter-cleanup"] + (["--dry-run"] if job.endswith("-dry") else [])
     if job == "phase2-run":
@@ -527,7 +555,21 @@ class App:
                                  min(int(q.get("limit") or 25), 200), int(q.get("offset") or 0),
                                  q.get("batch") or "", q.get("undecided") in ("1", "true"))
                 res["outdated"] = outdated_count(db, "conflicts")
-                return res
+                ids = {i for r in res["rows"] for i in [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
+                cats = {r[0]: r[1] for r in db.execute(
+                    f"SELECT id, category FROM files WHERE id IN ({','.join('?' * len(ids)) or 'NULL'})", list(ids))}
+                for r in res["rows"]:  # each photo's own category: not offered in its Move to list (#10)
+                    r["categories"] = {str(i): cats.get(i) or "images" for i in
+                                       [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
+            from imagepipe import endpoints
+
+            try:
+                cfg = self.cfg()
+                res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
+                    if cfg.triage is not None else []
+            except ConfigError:
+                res["move_list"] = []
+            return res
         except sqlite3.OperationalError:
             return {"rows": [], "total": 0, "pending": {}}
 
@@ -590,21 +632,49 @@ class App:
 
     def thumb(self, file_id: int, size: int = 360) -> bytes | None:
         """A small JPEG of a manifest file (Conflicts and Review tabs; size 1080 for the enlarged view)."""
-        import io
-
-        from PIL import Image
-
-        from imagepipe import metadata  # noqa: F401 - HEIF support
-        from imagepipe.phase2.meta import is_raw
-
         db = self._manifest_ro()
         if db is None:
             return None
         with db:
             r = db.execute("SELECT current_path FROM files WHERE id=?", (file_id,)).fetchone()
-        if r is None or not r[0] or not os.path.isfile(r[0]):
+        return self._render(r[0] if r else None, size)
+
+    def thumb_of(self, kind: str, ident: int, size: int = 360) -> bytes | None:
+        """0.14.0: triage=<id> (a sorted file, Tools > Files by name), face=<id> (a face, People tab), enh=<file id>
+        (Step 5's enhanced copy, the enhancement viewer)."""
+        if kind == "triage":
+            db = self._triage_db()
+            if db is None:
+                return None
+            with db:
+                r = db.execute("SELECT dest_path FROM files WHERE id=?", (ident,)).fetchone()
+            return self._render(r[0] if r else None, size)
+        db = self._manifest_ro()
+        if db is None:
             return None
-        src = r[0]
+        with db:
+            try:
+                if kind == "enh":
+                    r = db.execute("SELECT enhanced_path FROM p5_files WHERE file_id=?", (ident,)).fetchone()
+                    return self._render(r[0] if r else None, size)
+                r = db.execute("SELECT f.current_path, x.x, x.y, x.w, x.h FROM p5_faces x JOIN files f ON "
+                               "f.id = x.file_id WHERE x.id=?", (ident,)).fetchone()
+            except sqlite3.OperationalError:
+                return None
+        if r is None:
+            return None
+        return self._render(r[0], size, crop=(r[1], r[2], r[3], r[4]))
+
+    def _render(self, src, size: int, crop=None) -> bytes | None:
+        import io
+
+        from PIL import Image, ImageOps
+
+        from imagepipe import metadata  # noqa: F401 - HEIF support
+        from imagepipe.phase2.meta import is_raw
+
+        if not src or not os.path.isfile(src):
+            return None
         if is_raw(src):  # the JPEG preview inside the RAW
             res = subprocess.run(["exiftool", "-b", "-PreviewImage", src], capture_output=True, timeout=60)
             if not res.stdout:
@@ -614,6 +684,13 @@ class App:
             src = io.BytesIO(res.stdout)
         try:
             with Image.open(src) as im:
+                if crop:  # a face: x, y (top-left), w, h as shares of the upright picture, with some margin
+                    im = ImageOps.exif_transpose(im)
+                    W, H = im.size
+                    x, y, w, h = crop
+                    mx, my = w * 0.35, h * 0.35
+                    im = im.crop((max(0, int((x - mx) * W)), max(0, int((y - my) * H)),
+                                  min(W, int((x + w + mx) * W)), min(H, int((y + h + my) * H))))
                 im.thumbnail((size, size))
                 buf = io.BytesIO()
                 im.convert("RGB").save(buf, "JPEG", quality=80)
@@ -750,6 +827,18 @@ class App:
                     nums["phase4"] = int(r4[1] or 0)
                     out["phase4"] = f"Ready: {n(r4[0])} batches, {n(r4[1])} photos" + (
                         f"; {n(c)} Conflicts cards waiting" if c else "")
+                if "p4_batches" in have:  # Step 5 (0.14.0, #11)
+                    done5 = "p5_batches" in have
+                    r5 = db.execute(
+                        "SELECT COUNT(*), COALESCE(SUM((SELECT COUNT(*) FROM files f WHERE f.batch=p.name AND "
+                        "f.status IN ('processed', 'pending-conflict'))), 0) FROM p4_batches p " +
+                        ("LEFT JOIN p5_batches q ON q.name=p.name WHERE p.status='done' AND COALESCE(q.status, '') "
+                         "!= 'done'" if done5 else "WHERE p.status='done'")).fetchone()
+                    faces = db.execute("SELECT COUNT(*) FROM p5_faces WHERE state='pending'").fetchone()[0] \
+                        if "p5_faces" in have else 0
+                    nums["step5"] = int(r5[1] or 0)
+                    out["step5"] = f"Ready: {n(r5[0])} batches, {n(r5[1])} photos" + (
+                        f"; {n(faces)} faces waiting on the People tab" if faces else "")
             except sqlite3.Error:
                 pass
         return out
@@ -955,6 +1044,16 @@ def make_handler(app: App):
                     from imagepipe.triage.pdfcheck import projects
 
                     self._json({"projects": projects(app.cfg())})
+                elif url.path == "/api/people":  # the People tab (0.14.0, #11)
+                    from imagepipe import endpoints
+                    from imagepipe.step5.run import people_listing
+
+                    cfg = app.cfg()
+                    res = people_listing(cfg, q.get("view") or "groups", int(q.get("offset") or 0),
+                                         min(int(q.get("limit") or 20), 100), int(q.get("person") or 0) or None)
+                    res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
+                        if cfg.triage is not None else []
+                    self._json(res)
                 elif url.path == "/api/conflicts":
                     self._json(app.conflicts(q))
                 elif url.path == "/api/reviews":
@@ -971,7 +1070,9 @@ def make_handler(app: App):
                                       int(q.get("page_size") or 25), q.get("rtype") or ""))
                 elif url.path == "/api/thumb":
                     size = {"1080": 1080, "2048": 2048}.get(q.get("size") or "", 360)
+                    other = next((k for k in ("triage", "face", "enh") if q.get(k)), None)
                     body = app.pdf_thumb(int(q.get("card") or 0), size) if q.get("card") else \
+                        app.thumb_of(other, int(q.get(other) or 0), size) if other else \
                         app.thumb(int(q.get("file_id") or 0), size)
                     if body is None:
                         return self._json({"error": "no picture"}, HTTPStatus.NOT_FOUND)
@@ -1031,6 +1132,25 @@ def make_handler(app: App):
                     from imagepipe.tools import check
 
                     self._json(check(str(body.get("tool") or ""), body.get("values") or {}))
+                elif url.path == "/api/people/act":
+                    from imagepipe.step5.run import people_act
+
+                    self._json(people_act(app.cfg(), body))
+                elif url.path == "/api/byname/find":  # Tools > Files by name (0.14.0, #12 #13)
+                    from imagepipe import byname, endpoints
+
+                    cfg = app.cfg()
+                    res = byname.find(cfg, str(body.get("names") or ""))
+                    res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
+                        if cfg.triage is not None else []
+                    self._json(res)
+                elif url.path == "/api/byname/move":
+                    from imagepipe import byname
+
+                    job = app.runner.job
+                    if job is not None and job["status"] in ACTIVE:
+                        raise RuntimeError("A job is running. Wait for it to finish (or stop it) before moving files.")
+                    self._json(byname.move(app.cfg(), list(body.get("items") or [])))
                 elif url.path == "/api/files/move":
                     from imagepipe.triage import manual
 

@@ -544,6 +544,77 @@ def cmd_ss_cleanup(cfg, args) -> int:
     return 0 if res["status"] == "finished" else 130
 
 
+def cmd_step5_run(cfg, args) -> int:
+    from imagepipe.step5.run import run_step5
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    count = None if args.all else (args.count or 1)
+    try:
+        res = run_step5(cfg, batch=args.batch, count=None if args.batch else count)
+    except Exception as exc:
+        log.exception("Step 5 failed")
+        notify.send(cfg.notify, "error", "Cur8 Step 5 failed", repr(exc), "failure")
+        raise
+    body = f"{len(res['batches'])} batch(es): " + (", ".join(f"{v:,} {k}" for k, v in sorted(res["stats"].items()))
+                                                     or "nothing to do")
+    notify.send(cfg.notify, "finished", f"Cur8 Step 5 {res['status']}", body, "success")
+    return 0 if res["status"] == "finished" else 130
+
+
+def cmd_step5_enhance_test(cfg, args) -> int:
+    from imagepipe.step5.run import run_enhance_test
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    return 0 if run_enhance_test(cfg, args.count)["status"] == "finished" else 130
+
+
+def cmd_step5_aeye_scan(cfg, args) -> int:
+    from imagepipe.step5.run import run_aeye_scan
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    return 0 if run_aeye_scan(cfg, args.count)["status"] == "finished" else 130
+
+
+def cmd_step5_status(cfg, args) -> int:
+    from imagepipe.step5.run import status_text
+
+    print(status_text(cfg))
+    return 0
+
+
+def cmd_ss_send(cfg, args) -> int:
+    from imagepipe.byname import send_to_scansplitter
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    res = send_to_scansplitter(cfg, args.name)
+    return 0 if res["status"] == "finished" else 130
+
+
+def cmd_move_files(cfg, args) -> int:
+    from imagepipe import byname
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    found = byname.find(cfg, args.name)
+    for n in found["missing"]:
+        print(f"Not found: {n}")
+    items = [{"kind": e["kind"], "id": e["id"], "dest": args.to} for e in found["found"]]
+    for e in found["found"]:
+        print(f"{e['name']}: {e['where']} -> {args.to}")
+    if not items:
+        return 0
+    res = byname.move(cfg, items)
+    print(f"{res['moved']} moved" + (f", {len(res['failed'])} not moved" if res["failed"] else "") +
+          f". Report: {res['report']}")
+    for f in res["failed"]:
+        print(f"  {f.get('path') or f.get('id')}: {f['why']}")
+    return 0 if not res["failed"] else 1
+
+
 def cmd_phase3_fetch_albums(cfg, args) -> int:
     from imagepipe.phase3.albums import run_fetch
 
@@ -794,6 +865,22 @@ def build_parser() -> argparse.ArgumentParser:
     p4g.add_argument("--count", type=int, default=200, help="photos per group (default 200)")
     p4g.set_defaults(func=cmd_phase4_geotest)
 
+    s5 = sub.add_parser("step5", help="Step 5: enhance, describe, faces (#11)")
+    s5sub = s5.add_subparsers(dest="s5cmd", required=True)
+    s5r = s5sub.add_parser("run", help="enhance, describe and faces for batches Step 4 has finished")
+    s5r.add_argument("--batch", help="one batch by name")
+    s5r.add_argument("--count", type=int, help="this many batches (default 1)")
+    s5r.add_argument("--all", action="store_true", help="every batch waiting")
+    s5r.set_defaults(func=cmd_step5_run)
+    s5t = s5sub.add_parser("enhance-test", help="random photos through enhancement and scoring; changes nothing")
+    s5t.add_argument("--count", type=int, help="photos (default: Settings > Step 5 > test_count, 200)")
+    s5t.set_defaults(func=cmd_step5_enhance_test)
+    s5a = s5sub.add_parser("aeye-scan", help="read-only: descriptions and keywords in a sample, grouped by pattern")
+    s5a.add_argument("--count", type=int, default=500, help="photos to look at (default 500)")
+    s5a.set_defaults(func=cmd_step5_aeye_scan)
+    s5s = s5sub.add_parser("status", help="batches done and waiting, faces on the People tab")
+    s5s.set_defaults(func=cmd_step5_status)
+
     ssc = sub.add_parser("scansplitter-cleanup", help="delete finished ImagePipe projects from ScanSplitter; pages "
                          "of projects deleted before they finished go back to the Review tab (#125)")
     ssc.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
@@ -802,6 +889,16 @@ def build_parser() -> argparse.ArgumentParser:
                          "Shrink Ollama's photo boxes setting, on pages not approved yet (#142)")
     ssf.add_argument("--dry-run", action="store_true", help="change nothing; list what would happen")
     ssf.set_defaults(func=cmd_ss_fix_boxes)
+
+    sss = sub.add_parser("scansplitter-send", help="send pictures by name to a new ScanSplitter project, handled "
+                         "like album pages (#12)")
+    sss.add_argument("--name", action="append", required=True, help="file name, ID or original name (repeatable)")
+    sss.set_defaults(func=cmd_ss_send)
+    mvf = sub.add_parser("move-files", help="move files by name to an endpoint, e.g. excluded/18-junk (#13)")
+    mvf.add_argument("--name", action="append", required=True, help="file name, ID or original name (repeatable)")
+    mvf.add_argument("--to", required=True, help="endpoint: sorted/<category>, excluded/<folder> or "
+                     "quarantine/<folder> (one in Settings > Endpoints)")
+    mvf.set_defaults(func=cmd_move_files)
 
     lay = sub.add_parser("layered", help="layered TIFFs and Photoshop files: review list, working copies")
     lsub = lay.add_subparsers(dest="layered_command", required=True)

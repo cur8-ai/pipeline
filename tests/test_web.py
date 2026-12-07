@@ -243,7 +243,7 @@ def test_settings_filestack_and_categories(web):
 def test_tools_settings_and_test_button(web):
     base, cfg, vault, app = web
     tools = next(s for s in get(base, "/api/schema") if s["section"] == "tools")
-    assert {f["key"] for f in tools["fields"]} == {"scansplitter", "photoprism", "immich", "a_eye", "digikam", "ml", "ollama"}
+    assert {f["key"] for f in tools["fields"]} == {"scansplitter", "photoprism", "immich", "a_eye", "digikam", "ml", "enhance", "ollama"}
     data = get(base, "/api/config")["data"]
     data["tools"] = {"scansplitter": {"url": "http://127.0.0.1:9"}, "photoprism": {"url": "", "username": "",
                                                                                     "password": ""}}
@@ -554,16 +554,35 @@ def _page_fixture():
                {"id": 32, "kind": "duplicate", "status": "pending", "proposal": "keep image 2", "batch": "b1",
                 "file": file1, "other": file2, "detail": {"emb": 97, "hash": 95, "why_keep": "bigger"}},
                {"id": 33, "kind": "small", "status": "done", "proposal": "set aside", "batch": "b1", "file": file1,
-                "detail": {"long_edge": 300}}]
+                "detail": {"long_edge": 300}},
+               # 0.14.0: Step 5 cards and Move to on every card (#10, #11)
+               {"id": 34, "kind": "enhance", "status": "pending", "proposal": "enhanced", "batch": "b1", "file": file1,
+                "detail": {"before": 50, "after": 60, "gain": 20, "face_sim": 0.9, "steps": ["x"],
+                           "recommend": "enhanced"}},
+               {"id": 35, "kind": "quality", "status": "pending", "proposal": "blurry", "batch": "b1", "file": file1,
+                "detail": {"score": 20, "flag": "blurry"}},
+               {"id": 36, "kind": "crop", "status": "pending", "proposal": "08-size-dup", "batch": "b1",
+                "choice": "moves", "moves": {"21": "sorted/documents"}, "file": file1, "other": file2,
+                "detail": {"emb": 97, "hash": 95}}]
+    conflict["moves"] = {"12": "sorted/documents"}
     return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 1}, "outdated": 0,
                                        "rows": [conflict, done, gps]},
-                    "/api/reviews": {"total": 3, "outdated": 0, "items": reviews, "move_list": []},
+                    "/api/reviews": {"total": 6, "outdated": 0, "items": reviews,
+                                     "move_list": [{"key": "sorted/documents", "label": "documents"}]},
                     "/api/decisions/status": {"batches": [{"name": "b1", "decided": 0, "total": 3}], "decided": 0,
                                               "total": 3, "undecided": 3, "clashes": []},
                     "/api/job": {"job": None, "history": [], "lines": []},
+                    "/api/people": {"total": 1, "counts": {"groups": 1, "suggest": 0, "faces_waiting": 2,
+                                                           "photos_waiting": 2},
+                                    "items": [{"type": "group", "group": 4, "count": 2, "faces": [
+                                        {"id": 1, "file_id": 21, "box": [0, 0, .1, .1], "state": "pending"},
+                                        {"id": 2, "file_id": 22, "box": [0, 0, .1, .1], "state": "pending"}]}],
+                                    "people": [{"id": 1, "name": "Tonia", "faces": 3, "auto": 1, "face": 5,
+                                                "families": []}], "families": [], "move_list": []},
                     "/api/meta": {"version": "0", "sources": [], "triage_sources": []}},
             "values": {"#cf-status": "pending", "#rv-which": "pending", "#cf-field": ""},
-            "call": ["loadConflicts", "loadReviews"], "report": ["#cf-list", "#rv-list"]}
+            "call": ["loadConflicts", "loadReviews", "loadPeople"], "args": {"loadPeople": ["groups", 0]},
+            "report": ["#cf-list", "#rv-list", "#pp-list"]}
 
 
 def test_page_script_draws_conflict_and_review_cards(tmp_path):
@@ -588,3 +607,6 @@ def test_page_script_draws_conflict_and_review_cards(tmp_path):
     out = json.loads(p.stdout)
     assert out["#cf-list"].count('class="conf') == 3 and "Not the same photo" in out["#cf-list"]
     assert 'data-card="31"' in out["#rv-list"] and 'data-card="32"' in out["#rv-list"]
+    assert "Keep enhanced" in out["#rv-list"] and "enh=21" in out["#rv-list"] and "Move all" in out["#rv-list"]
+    assert "move on its own" in out["#rv-list"] and "Move all" in out["#cf-list"]
+    assert "face=1" in out["#pp-list"] and "Leave unnamed" in out["#pp-list"] and "Remove" in out["#pp-list"]

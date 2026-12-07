@@ -162,8 +162,9 @@ def ensure_choice_columns(db) -> None:
         if t not in tables:
             continue
         have = {r[1] for r in db.execute(f"PRAGMA table_info({t})")}
-        for col in ("choice", "choice_at") + (("notsame_ids", "note") if t == "conflicts" else ()):
-            if col not in have:  # conflicts: copies ticked Not the same photo (#135), and a note for the card
+        for col in ("choice", "choice_at", "moves") + (("notsame_ids", "note") if t == "conflicts" else ()):
+            if col not in have:  # conflicts: copies ticked Not the same photo (#135), and a note for the card;
+                # moves (0.14.0, #10): {photo file id: endpoint} - photos on the card moved on their own
                 db.execute(f"ALTER TABLE {t} ADD COLUMN {col} TEXT")
 
 

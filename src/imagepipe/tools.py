@@ -146,6 +146,11 @@ class MLTool:
 
 
 @dataclass
+class EnhanceTool:
+    url: str = ""            # cur8-enhance (Step 5 on the GPU), e.g. http://127.0.0.1:8040
+
+
+@dataclass
 class OllamaTool:
     url: str = ""            # e.g. http://10.10.1.30:11434 - any server on the LAN
     model: str = ""          # a vision model, e.g. qwen2.5vl:7b
@@ -158,6 +163,7 @@ TOOL_CLASSES = {
     "a_eye": AEyeTool,
     "digikam": DigikamTool,
     "ml": MLTool,
+    "enhance": EnhanceTool,
     "ollama": OllamaTool,
 }
 
@@ -170,6 +176,7 @@ class ToolsConfig:
     a_eye: AEyeTool = field(default_factory=AEyeTool)
     digikam: DigikamTool = field(default_factory=DigikamTool)
     ml: MLTool = field(default_factory=MLTool)
+    enhance: EnhanceTool = field(default_factory=EnhanceTool)
     ollama: OllamaTool = field(default_factory=OllamaTool)
 
 
@@ -298,6 +305,17 @@ def check(tool: str, values: dict) -> dict:
             where = (f"{gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free" if gpu
                      else "no GPU - running on the CPU (slow)")
             return {"ok": True, "message": f"cur8-ml answered: {h.get('model')} on {where}"}
+        if tool == "enhance":
+            status, raw = _request(f"{url}/health")
+            h = _json(raw) or {}
+            if not h.get("ok"):
+                return {"ok": False, "message": f"Unexpected answer from /health: {raw[:200]!r}"}
+            gpu = h.get("gpu")
+            where = (f"{gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free" if gpu
+                     else "no GPU - running on the CPU (slow)")
+            missing = [k for k, v in (h.get("can") or {}).items() if not v]
+            return {"ok": not missing, "message": f"cur8-enhance answered on {where}" +
+                    (f"; missing: {', '.join(missing)}" if missing else "")}
         if tool == "ollama":
             status, raw = _request(f"{url}/api/tags")
             names = [m.get("name", "") for m in (_json(raw) or {}).get("models", [])]

@@ -160,6 +160,9 @@ TOOLS = [
     {"key": "ml", "type": "group", "label": "cur8-ml (phase 3 GPU helper)", "test": True,
      "help": "SigLIP 2 image fingerprints and classification. Test shows the model, the GPU and its free memory",
      "fields": [{"key": "url", "type": "str", "label": "Address", "placeholder": "http://<host>:8030"}]},
+    {"key": "enhance", "type": "group", "label": "cur8-enhance (Step 5 GPU helper)", "test": True,
+     "help": "Enhancement, quality scores and faces for Step 5. Test shows the GPU and its free memory",
+     "fields": [{"key": "url", "type": "str", "label": "Address", "placeholder": "http://127.0.0.1:8040"}]},
     {"key": "ollama", "type": "group", "label": "Ollama (vision model)", "test": True,
      "help": "Decides the photos the image model is unsure about. Can be on any server. Test checks the model "
              "is pulled there",
@@ -277,6 +280,41 @@ PPEXPORT = [
              "mostly ones that get something written) in a temporary folder, deleted afterwards. 0 = off"},
 ]
 
+STEP5 = [
+    {"key": "enhance", "type": "bool", "label": "Enhance photos", "default": True},
+    {"key": "describe", "type": "bool", "label": "AI description and tags (Ollama)", "default": True},
+    {"key": "faces", "type": "bool", "label": "Faces (People tab)", "default": True},
+    {"key": "manual_check", "type": "bool", "label": "Manual check of every enhancement", "default": False,
+     "help": "On: nothing is decided automatically - every enhanced photo goes to the viewer (Review tab, "
+             "Enhancement) with the recommended choice picked"},
+    {"key": "skip_restore_score", "type": "float", "label": "Already good: no AI restore from this score",
+     "default": 70.0, "help": "Quality 0-100 (MUSIQ + TOPIQ). These photos only get auto-levels, kept only if it scores higher"},
+    {"key": "upscale_below_px", "type": "int", "label": "Upscale 2x when the long edge is under (px)", "default": 2000},
+    {"key": "keep_gain_pct", "type": "float", "label": "Keep enhanced automatically when the score is up (%)",
+     "default": 10.0},
+    {"key": "face_same", "type": "float", "label": "Faces unchanged at this similarity or more", "default": 0.80},
+    {"key": "face_changed", "type": "float", "label": "Faces changed below this similarity", "default": 0.60,
+     "help": "Between the two: the viewer"},
+    {"key": "blurry_score", "type": "float", "label": "Blurry below this score", "default": 30.0},
+    {"key": "accidental_score", "type": "float", "label": "Accidental: score below this and the vision model agrees",
+     "default": 20.0},
+    {"key": "corrupt_pct", "type": "float", "label": "Corrupt: more of the picture damaged than (%)", "default": 50.0,
+     "help": "Moved to excluded/10-corrupt automatically, no card"},
+    {"key": "face_auto", "type": "float", "label": "Auto-tag faces at this match or more", "default": 0.68,
+     "help": "ArcFace cosine similarity"},
+    {"key": "face_suggest", "type": "float", "label": "Ask \"Is this ...?\" from this match", "default": 0.50},
+    {"key": "face_group", "type": "float", "label": "Group unknown faces this alike", "default": 0.55},
+    {"key": "max_keywords", "type": "int", "label": "AI tags per photo (at most)", "default": 10},
+    {"key": "min_free_gpu_mb", "type": "int", "label": "Free GPU memory needed (MB)", "default": 3000},
+    {"key": "service_wait_minutes", "type": "int", "label": "Wait for cur8-enhance / Ollama (minutes)", "default": 60},
+    {"key": "test_count", "type": "int", "label": "Photos in the Enhance test", "default": 200},
+    {"key": "aeye_description_patterns", "type": "list", "label": "A-Eye descriptions (regular expressions)",
+     "optional": True, "help": "From the A-Eye scan (Tools tab): descriptions matching one of these are A-Eye's and are "
+                               "replaced by Cur8's (the old text is kept in Cur8's database)"},
+    {"key": "aeye_keyword_patterns", "type": "list", "label": "A-Eye keywords (wildcards, e.g. aeye*)",
+     "optional": True, "help": "Keywords matching one of these are taken out of photos whose description is A-Eye's"},
+]
+
 SCHEMA = [
     {"section": None, "label": "General", "fields": TOP},
     {"section": "catalogue", "label": "Catalogue", "fields": CATALOGUE},
@@ -292,6 +330,9 @@ SCHEMA = [
                  "quarantine folder. Ticked ones are offered in the Review tab's Move to list. A category you add later "
                  "is listed here unticked. Without this section the starting set is used"}],
      "help": "Destinations offered on the Review tab (#119). The list is filled from your categories and folders"},
+    {"section": "step5", "label": "Step 5", "optional": True, "fields": STEP5,
+     "help": "Enhance, describe, faces (#11). Uses cur8-enhance and Ollama (External tools). Starting values - "
+             "check them with the Enhance test on the Tools tab."},
     {"section": "phase4", "label": "Phase 4", "optional": True, "fields": PHASE4,
      "help": "Stage 7 dates and stage 8 location (#130). Dates: set by hand > camera EXIF > Takeout > XMP sidecar > "
              "file name > folder/album (a guess); never the file's modified time. Location: time neighbours, then "

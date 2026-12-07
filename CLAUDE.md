@@ -19,9 +19,13 @@ file pipeline (documents, email, code ...), not just images.
   write a temp copy, check it opens and the ID reads back, then replace), `conflicts.py` (Conflicts tab)
 - `src/imagepipe/phase3/` - similar photos / crops / classify (Review tab), `decisions.py` (Process batch), albums
 - `src/imagepipe/phase4/` - stage 7 dates, stage 8 location (time neighbours, GeoCLIP, vision guess)
+- `src/imagepipe/step5/` - Step 5 (0.14.0): damage check, enhance + score, AI description, faces + People tab
+  (`faces.py`), final write (`ops.py`), `gpu.py` (one GPU job at a time across Cur8 - Steps 3, 4, 5 take the turn)
+- `src/imagepipe/moving.py` (a photo in the flow moved to any endpoint - Move to on every card, #10) and
+  `byname.py` (Tools > Files by name: Send to ScanSplitter #12, Move files #13)
 - `src/imagepipe/web/` - `imagepipe serve` web UI (stdlib only); `schema.py` describes every config key for the
   settings form - **add new config keys there too**
-- `ml/` - the `cur8-ml` GPU helper image
+- `ml/` - the `cur8-ml` GPU helper image; `enhance/` - the `cur8-enhance` GPU helper image (Step 5)
 - `tests/` - generated fixtures only (never personal files); `pytest -q`
 
 ## Rules the code must keep
@@ -36,7 +40,8 @@ file pipeline (documents, email, code ...), not just images.
 - Writes into photos go through `phase2.meta.safe_write` (temp copy, checked, then replaced). The original is
   untouched when anything fails.
 - Review and Conflicts choices are only recorded on click; they are done by Process batch per batch.
-  One card per photo.
+  One card per photo. People tab choices are saved on click and written into files only by Step 5's final write.
+- One GPU job at a time: anything using cur8-ml, cur8-enhance or Ollama runs inside `step5.gpu.gpu_turn`.
 - Every phase that can take more than ~30 s shows live progress on stderr (count, rate, and % / ETA once the
   total is known) via `progress.Progress`, from the first moment. Never hide progress or stderr.
 - Every action is recorded (actions/events tables and CSV reports under `reports/`).
@@ -51,7 +56,8 @@ file pipeline (documents, email, code ...), not just images.
 - Bump the version in both `pyproject.toml` and `src/imagepipe/__init__.py`, and update the docs page for any
   behaviour change. **Just before bumping, take the latest main and bump from its version** (other sessions may
   have merged since you started); CI fails a pull request whose version isn't higher than main's (#147).
-- Merging to main runs CI and pushes `ghcr.io/cur8-ai/cur8:latest` and `ghcr.io/cur8-ai/cur8-ml:latest`.
+- Merging to main runs CI and pushes `ghcr.io/cur8-ai/cur8:latest`, `ghcr.io/cur8-ai/cur8-ml:latest` and
+  `ghcr.io/cur8-ai/cur8-enhance:latest`.
 - Feature requests and fixes for "the next version" are GitHub issues on this repo.
 
 ## Deployment (amd9)

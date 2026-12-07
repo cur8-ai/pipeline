@@ -83,13 +83,16 @@ CREATE INDEX IF NOT EXISTS idx_reviews_file ON reviews (file_id);
 DEST = {"screenshot": "06-screenshot", "meme": "07-meme-graphic"}
 # what you can choose for each kind of review card (0.9.6: choices are saved, then processed per batch)
 CHOICES = {"classify": ("accept", "reject", "corrupt"), "small": ("accept", "reject", "corrupt"),
-           "duplicate": ("accept", "swap", "reject", "corrupt", "group"),
-           "crop": ("accept", "swap", "reject", "corrupt", "group"),
+           "duplicate": ("accept", "swap", "reject", "corrupt", "group", "moves"),
+           "crop": ("accept", "swap", "reject", "corrupt", "group", "moves"),
            "album": ("scansplitter", "document", "ignore", "corrupt"),
            "pdf": ("scansplitter", "document", "ignore", "corrupt"),  # 0.9.10 (#125): PDF whose project went early
            "setaside": ("accept", "reject")}  # 0.13.0: camera photo in 06-screenshot - accept = leave it set aside
 DONE_STATUS = {"accept": "accepted", "swap": "swapped", "reject": "rejected", "document": "document",
-               "ignore": "ignored", "scansplitter": "splitting", "corrupt": "corrupt", "group": "grouped"}
+               "ignore": "ignored", "scansplitter": "splitting", "corrupt": "corrupt", "group": "grouped",
+               "moves": "moved"}
+# cards with one picture that take Move to [endpoint] (#119 classify; 0.14.0 #10 every other one; Step 5 kinds)
+MOVE_KINDS = ("classify", "small", "album", "pdf", "setaside", "enhance", "quality")
 KEEP_ONLY = ("reject", "ignore")  # choices that move nothing
 
 
@@ -103,13 +106,19 @@ def choice_valid(cfg, rv, choice: str) -> bool:
     """Is `choice` allowed for this card? 'move:<endpoint>' on "Not a photo?" cards: an endpoint in the Move to
     list (Settings > Endpoints), or the one ImagePipe proposed (#119)."""
     if choice.startswith("move:"):
-        if rv["kind"] != "classify":
+        if rv["kind"] not in MOVE_KINDS:
             return False
         from imagepipe import endpoints
 
         key = choice[5:]
-        return key in {e.key for e in endpoints.move_list(cfg)} or key == endpoints.proposal_key(rv["proposal"] or "")
-    return choice in CHOICES.get(rv["kind"], ())
+        if key in {e.key for e in endpoints.move_list(cfg)}:
+            return True
+        return rv["kind"] == "classify" and key == endpoints.proposal_key(rv["proposal"] or "")
+    if rv["kind"] in CHOICES:
+        return choice in CHOICES[rv["kind"]]
+    from imagepipe.step5.cards import CHOICES as S5  # Step 5 cards (#11)
+
+    return choice in S5.get(rv["kind"], ())
 
 
 DUP_DEFAULT = "excluded/08-size-dup"
@@ -156,7 +165,7 @@ def _p3_schema(db) -> None:
     db.executescript(P3_SCHEMA)
     ensure_choice_columns(db)
     have = {r[1] for r in db.execute("PRAGMA table_info(reviews)")}
-    for col in ("note", "group_keep", "date_pick", "move_to"):  # 0.9.7: why a card was closed (#111); a group's
+    for col in ("note", "group_keep", "date_pick", "move_to", "moves"):  # 0.9.7: why a card was closed (#111); a group's
         # kept photos (#108); 0.9.8: the date/location to use when copies disagree, {"date": file id, "gps": file id}
         # (#116); 0.9.10: where the photos a duplicate/crop/group card moves go (#123, None = 08-size-dup)
         if col not in have:
@@ -243,7 +252,7 @@ class Phase3(Phase2):
             waited = (time.monotonic() - start) / 60
             if self.service_up(what):
                 say(f"{what} is back after {waited:.0f} min - carrying on")
-                notify.send(self.cfg.notify, "error", f"ImagePipe phase 3 carrying on",
+                notify.send(self.cfg.notify, "error", "ImagePipe phase 3 carrying on",
                             f"{what} answered again after {waited:.0f} min (batch {self.batch}).", "info")
                 self.stats[f"waited-for-{what}"] += 1
                 return
@@ -901,6 +910,13 @@ class Phase3(Phase2):
 
 
 def run_phase3(cfg, dry_run: bool = False, batch: str | None = None, count: int | None = 1) -> dict:
+    from imagepipe.step5.gpu import gpu_turn
+
+    with gpu_turn(cfg, "Step 3 Cleanup" + (" (dry run)" if dry_run else "")):  # one GPU job at a time (#11)
+        return _run_phase3(cfg, dry_run, batch, count)
+
+
+def _run_phase3(cfg, dry_run: bool = False, batch: str | None = None, count: int | None = 1) -> dict:
     p = Phase3(cfg, dry_run)
     try:
         return p.run(batch, count)
@@ -924,7 +940,8 @@ def review_where(which: str, batch: str = "", undecided: bool = False) -> tuple[
 # Review card types (0.13.0): the Review cards tab shows and processes one type at a time
 REVIEW_TYPES = {"duplicate": "Duplicates", "crop": "Crops", "group": "Groups", "screenshot": "Screenshots",
                 "meme": "Memes/graphics", "document": "Documents", "uncertain": "Uncertain", "album": "Album pages",
-                "small": "Small photos", "setaside": "Set-aside camera photos", "pdf": "PDFs", "other": "Other"}
+                "small": "Small photos", "setaside": "Set-aside camera photos", "pdf": "PDFs",
+                "enhance": "Enhancement", "quality": "Blurry/accidental", "other": "Other"}
 CLASSIFY_TYPE = {"06-screenshot": "screenshot", "07-meme-graphic": "meme", "documents": "document",
                  "quarantine/uncertain": "uncertain"}
 
@@ -1052,6 +1069,12 @@ def _file(db, fid):
     return dict(r) if r else None
 
 
+def _moves_out(rv) -> dict:
+    from imagepipe.moving import load
+
+    return {str(k): v for k, v in load(rv["moves"] if "moves" in rv.keys() else None).items()}
+
+
 def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0, batch: str = "",
                  undecided: bool = False, rtype: str = "") -> dict:
     from imagepipe.manifest import Manifest
@@ -1083,7 +1106,7 @@ def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0,
                             "recommend_keep": json.loads(cards[0]["detail"] or "{}").get("recommend_keep"),
                             "ollama_check": json.loads(cards[0]["detail"] or "{}").get("ollama_check"),
                             "date_pick": json.loads(cards[0]["date_pick"] or "null"),
-                            "move_to": cards[0]["move_to"],
+                            "move_to": cards[0]["move_to"], "moves": _moves_out(cards[0]),
                             "details": [{"card": c["id"], "move": c["file_id"], "keep": c["other_id"],
                                          "kind": c["kind"], **json.loads(c["detail"] or "{}")} for c in cards]})
                 continue
@@ -1093,7 +1116,7 @@ def list_reviews(cfg, which: str = "pending", limit: int = 200, offset: int = 0,
                         "auto": bool(rv["auto"]), "dry": bool(rv["dry"]), "status": rv["status"], "batch": rv["batch"],
                         "choice": rv["choice"], "decided_at": rv["decided_at"], "note": rv["note"],
                         "date_pick": json.loads(rv["date_pick"] or "null"), "move_to": rv["move_to"],
-                        "detail": json.loads(rv["detail"] or "{}"),
+                        "moves": _moves_out(rv), "detail": json.loads(rv["detail"] or "{}"),
                         "file": _file(m.db, rv["file_id"]), "other": _file(m.db, rv["other_id"])})
         from imagepipe import endpoints
 
@@ -1137,8 +1160,22 @@ def apply_review(p: Phase3, rv, action: str) -> str:
         f = p.row(rv["file_id"])
         if f is None or f["status"] != "excluded" or not (f["excluded_reason"] or "").startswith("06-screenshot"):
             raise Stale("the picture isn't in 06-screenshot any more")
+        if action.startswith("move:"):  # 0.14.0 (#10): from 06-screenshot to any other place
+            from imagepipe.moving import move_photo
+
+            msg = move_photo(p, f, action[5:], "moved on the Review tab")
+            close_review(p, rv, "accept", note=msg[:300])
+            return msg
         msg = "left set aside in 06-screenshot" if action == "accept" else bring_back(p, f)
         close_review(p, rv, action, note=msg[:300])
+        return msg
+    if rv["kind"] in ("enhance", "quality"):  # Step 5 cards (#11)
+        from imagepipe.step5.cards import apply_card
+
+        return apply_card(p, rv, action)
+    if action == "moves":  # each picture moved on its own (#10): nothing merged, the others stay
+        msg = apply_moves(p, rv, [rv["file_id"], rv["other_id"]])
+        close_review(p, rv, "moves", note=msg[:300])
         return msg
     f = p.row(rv["file_id"])
     gone = f is None or f["status"] == "excluded"
@@ -1148,19 +1185,13 @@ def apply_review(p: Phase3, rv, action: str) -> str:
     if gone:
         raise Stale("the photo was already moved by another card")
     msg = "kept where it is"
-    if action.startswith("move:"):  # Move to [endpoint] (#119)
-        from imagepipe import endpoints
+    if action.startswith("move:"):  # Move to [endpoint] (#119; every one-picture card from 0.14.0, #10)
+        from imagepipe.moving import move_photo
 
-        key = action[5:]
-        if key == f"sorted/{f['category'] or 'images'}":
-            msg = "kept where it is (its own category)"
-        else:
-            d, reason = endpoints.path_of(p.cfg, key)
-            p.m.db.execute("DELETE FROM flags WHERE file_id=? AND flag='album-page'", (f["id"],))
-            p.exclude(f, reason, f"moved to {key} on the Review tab", dest_dir=d)
-            msg = f"moved to {key}"
+        msg = move_photo(p, f, action[5:], f"moved to {action[5:]} on the Review tab")
         close_review(p, rv, "accept")
         return msg
+
     if action == "corrupt":  # the whole file is corrupt (#106)
         p.m.db.execute("DELETE FROM flags WHERE file_id=? AND flag='album-page'", (f["id"],))
         p.exclude(f, "10-corrupt", "marked corrupt on the Review tab")
@@ -1215,6 +1246,25 @@ def apply_review(p: Phase3, rv, action: str) -> str:
     return msg
 
 
+def apply_moves(p, rv, photos: list) -> str:
+    """Move the pictures picked on a card, each to its own place (#10). Not duplicates: nothing is merged."""
+    from imagepipe.moving import load, move_photo
+
+    moves = load(rv["moves"])
+    if not moves:
+        raise ValueError("no picture on this card has a place to move to")
+    done = []
+    for fid in photos:
+        if fid not in moves:
+            continue
+        f = p.row(fid)
+        if f is None or f["status"] in ("excluded", "moved-out"):
+            done.append(f"{fid}: already moved by another card")
+            continue
+        done.append(f"{f['pipeline_id']} {move_photo(p, f, moves[fid], 'moved on its own on the Review tab')}")
+    return "; ".join(done)
+
+
 def apply_pdf(p, rv, action: str) -> str:
     """A PDF card (#125) - its ScanSplitter project was deleted before it finished: Document (stays in
     sorted/documents, never checked again), Ignore (left where it is), Corrupt (to quarantine/corrupt). ScanSplitter
@@ -1237,6 +1287,15 @@ def apply_pdf(p, rv, action: str) -> str:
         elif action == "ignore":
             c.save(key, state="done", note="ignored on the Review tab - left where it is")
             msg = "left where it is"
+        elif action.startswith("move:"):  # 0.14.0 (#10): any place in the Move to list
+            from imagepipe import endpoints
+
+            to = action[5:]
+            documents = c.tc.bucket_dir("documents")
+            dest = c.move(pdf, endpoints.path_of(p.cfg, to)[0], "pdf-moved", f"moved to {to} on the Review tab",
+                          flat=not pdf.is_relative_to(documents))
+            c.save(key, state="done", final_path=str(dest), note=f"moved to {to} on the Review tab")
+            msg = f"moved to {to}"
         else:  # corrupt
             documents = c.tc.bucket_dir("documents")
             dest = c.move(pdf, c.tc.bucket_dir("quarantine/corrupt"), "pdf-corrupt", "marked corrupt on the Review tab",
@@ -1245,7 +1304,7 @@ def apply_pdf(p, rv, action: str) -> str:
             msg = "moved to quarantine/corrupt"
     finally:
         c.db.close()
-    close_review(p, rv, action)
+    close_review(p, rv, "accept" if action.startswith("move:") else action)
     return msg
 
 

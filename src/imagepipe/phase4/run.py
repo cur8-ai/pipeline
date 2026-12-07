@@ -468,6 +468,13 @@ class Phase4(Phase2):
 
 
 def run_phase4(cfg, dry_run: bool = False, batch: str | None = None, count: int | None = 1) -> dict:
+    from imagepipe.step5.gpu import gpu_turn
+
+    with gpu_turn(cfg, "Step 4 Enrich" + (" (dry run)" if dry_run else "")):  # one GPU job at a time (#11)
+        return _run_phase4(cfg, dry_run, batch, count)
+
+
+def _run_phase4(cfg, dry_run: bool = False, batch: str | None = None, count: int | None = 1) -> dict:
     p = Phase4(cfg, dry_run)
     try:
         return p.run(batch, count)
