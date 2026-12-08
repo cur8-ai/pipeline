@@ -109,6 +109,7 @@
   #zoom.many { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; }
   #zoom.many figure { flex:0 0 auto; }
   #zoom.many img { max-width:540px; max-height:80vh; }
+  .nowrap { white-space:nowrap; display:inline-flex; align-items:center; gap:4px; }
   .batchbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 10px; border:1px solid var(--line);
               border-radius:8px; margin:8px 0; background:var(--bg); }
   .pagelinks a, [data-goto] { margin-right:6px; cursor:pointer; }
@@ -541,8 +542,8 @@
         <button class="b" id="cf-next-undecided">Go to next undecided</button>
         <span class="muted">Sections without a choice on this page:</span>
         <select id="cf-bulk"><option value="recommended">recommended value</option></select>
-        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every section on this page that has no choice yet the option picked here, where that section has it: the recommended value, or a source / write-failed option. Sections you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process.">?</span>
-        <button class="b danger" id="cf-process">Process</button><span class="hi" title="Saves this page, then runs as a job for the photos whose card is fully decided (every section has a choice), in the chosen type and batch: each photo's chosen date, location and place are written into it in one go, and write failures are acted on. Photos not fully decided stay waiting; the message lists their pages. One that can't be done keeps its choices and stays waiting.">?</span></div>
+        <span class="nowrap"><button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every section on this page that has no choice yet the option picked here, where that section has it: the recommended value, or a source / write-failed option. Sections you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process.">?</span></span>
+        <span class="nowrap"><button class="b danger" id="cf-process">Process</button><span class="hi" title="Saves this page, then runs as a job for the photos whose card is fully decided (every section has a choice), in the chosen type and batch: each photo's chosen date, location and place are written into it in one go, and write failures are acted on. Photos not fully decided stay waiting. One that can't be done keeps its choices and stays waiting.">?</span></span></div>
       <div class="warn-banner" id="cf-outdated" hidden><span id="cf-outdated-text"></span>
         <button class="b" data-recheck="cf" data-dry="1">Re-check (dry run)</button>
         <button class="b" data-recheck="cf">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
@@ -1199,10 +1200,6 @@ async function loadBar(scope, prefix, field) {
     (st.clashes && st.clashes.length ? ` <span class="warn">- ${st.clashes.length} clash(es)</span>` : "");
   $(`#${prefix}-next-undecided`).disabled = !st.undecided;
 }
-function pageLinks(prefix, pages) {
-  return `<span class="pagelinks">` + pages.slice(0, 60).map(n => `<a data-goto="${prefix}" data-page="${n}">${n}</a>`).join("") +
-    (pages.length > 60 ? "..." : "") + `</span>`;
-}
 document.addEventListener("click", e => {
   const a = e.target.closest("[data-goto]"); if (!a) return;
   const prefix = a.dataset.goto, page = Number(a.dataset.page);
@@ -1228,7 +1225,7 @@ async function processBatch(scope, prefix, kind, field) {
   await loadBar(scope, prefix, field);
   const st = STAT[scope], batch = $(`#${prefix}-batch`).value, what = batch ? `batch ${batch}` : "every batch";
   if (!st.total) return showMsg($(`#${prefix}-msg`), `Nothing waiting for ${what}.`, true);
-  if (!st.decided) return showHtml($(`#${prefix}-msg`), `No photo in ${esc(what)} is fully decided yet - nothing to process. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
+  if (!st.decided) return showHtml($(`#${prefix}-msg`), `No photo in ${esc(what)} is fully decided yet - nothing to process. Go to next undecided takes you to one.`, false);
   const clash = st.clashes.length ? `\n\n${st.clashes.length} photo(s) have clashing choices: those cards are put back here to choose again (with a note), and everything else is done.` : "";
   const wait = st.undecided ? `\n\n${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting.` : "";
   if (!confirm(`Process ${st.decided.toLocaleString()} decided photo(s) for ${what}?${wait}${clash}\n\n` + (scope === "reviews" ?
@@ -1236,7 +1233,7 @@ async function processBatch(scope, prefix, kind, field) {
       "Chosen dates and locations are WRITTEN into the photos, and write failures are acted on (files may MOVE)."))) return;
   try { await api("/api/job/start", {kind, options: {batch, field: field || ""}}); lineCount = 0; $("#log").textContent = "";
     showHtml($(`#${prefix}-msg`), `Started: ${st.decided.toLocaleString()} decided photo(s) - follow it on the Run tab.` +
-      (st.undecided ? ` ${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting, on page(s) ` + pageLinks(prefix, st.undecided_pages) : ""), true); poll(); }
+      (st.undecided ? ` ${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting - they show when the list is refreshed.` : ""), true); poll(); }
   catch (e) { showMsg($(`#${prefix}-msg`), e.message, false); }
 }
 // what each Run tab step has waiting (#139)
@@ -1284,7 +1281,7 @@ const thumbImg = (id, label) => `<img class="zoomable" loading="lazy" src="/api/
 // ---------- conflicts
 let cfOff = 0; const CF_PAGE = 25;
 const valText = c => c.note !== undefined ? c.note : c.date ? c.date + (c.offset || "") : (c.lat !== undefined ? `${Number(c.lat).toFixed(6)}, ${Number(c.lon).toFixed(6)}` : "");
-const CF_TITLE = {date: "Date / time", gps: "Location", write: "Write failed"};
+const CF_TITLE = {date: "Date / time", gps: "Location", place: "Place guess", write: "Write failed"};
 const mapLink = c => c.lat !== undefined ? ` <a target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lon}#map=15/${c.lat}/${c.lon}">map</a>` : "";
 const CF_SAVED = {};
 // with "undecided only", cards given a choice drop out of the list: moving on starts that much earlier

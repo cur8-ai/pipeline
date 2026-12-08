@@ -128,7 +128,7 @@ leaving the tab save the page's choices. Filters: kind, **batch** (each with *N/
 decided*) and **undecided only**; **Go to next undecided** jumps to the next page
 with a card still to choose. **Process** (0.14.1, #23; was *Process batch*) does only the photos whose card is
 fully decided, in the batch and kind filtered; nothing is refused. The message says how many were started and how
-many wait, with links to their pages. Each photo's chosen date, location and place are written in **one** write,
+many stay waiting; they show when the list is refreshed. Each photo's chosen date, location and place are written in **one** write,
 with the same safe write as stage 2 (a copy is written and checked, then swapped in; RAW files get their sidecar);
 moves, *Not the same photo* and write failures are done first. Cards made before 0.14.1 (one per field) show
 together on the photo's card, keeping their choices. The photo waits

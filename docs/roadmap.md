@@ -15,6 +15,9 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.14.3** - Conflicts tab: Process's message no longer lists the waiting pages (they show when the list is
+refreshed); place sections are titled "Place guess"; Process and Apply keep their **?** beside them.
+
 **0.14.2** - Step 5: the face check no longer crashes when two faces in the enhanced picture overlap one face
 equally, and any unexpected error in one photo is recorded against that photo while the run carries on.
 
