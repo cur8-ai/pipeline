@@ -90,7 +90,13 @@
   .conf .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
   .conf .thumbs figure { margin:0; font-size:11px; color:var(--muted); text-align:center; }
   .conf .thumbs img { max-width:180px; max-height:180px; border:1px solid var(--line); border-radius:6px; display:block; }
-  .conf .cfsec { border-top:1px dashed var(--line); padding-top:4px; }
+  .conf .cfsec { border-top:1px solid var(--line); padding-top:6px; margin-top:6px; }
+  .cfopts { display:grid; border:1px solid #9ca3af; border-radius:6px; overflow:hidden; margin-top:6px; }
+  .cfopt { min-height:56px; padding:8px 10px; border:0; border-right:1px solid #9ca3af; text-align:left; background:#fff; color:#1f2933;
+    display:flex; flex-direction:column; gap:2px; font:inherit; cursor:pointer; }
+  .cfopt:last-child { border-right:0; } .cfopt.rec { background:#eff6ff; }
+  .cfopt .src { font-size:12px; font-weight:600; } .cfopt .val { font-size:13px; font-family:var(--mono); }
+  .cfopt.chosen { background:#047857; color:#fff; } .cfopt[disabled] { cursor:default; }
   .conf table td { vertical-align:middle; } .conf tr.recrow td { background:rgba(47,91,211,.08); }
   a { color:var(--accent); }
   button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -1449,108 +1455,132 @@ async function loadConflicts(off) {
   $("#cf-count").textContent = `${r.total.toLocaleString()} photo(s) shown - waiting: ${(r.photos_waiting || 0).toLocaleString()} photo(s) with ${(p.date || 0).toLocaleString()} date, ${(p.gps || 0).toLocaleString()} location, ${(p.place || 0).toLocaleString()} place guess, ${(p.write || 0).toLocaleString()} write failed`;
   $("#cf-bar").hidden = !pendingView; showOutdated("cf", pendingView ? r.outdated : 0);
   Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]); Object.keys(CF_CARDS).forEach(k => delete CF_CARDS[k]);
-  // one card per photo (0.14.1, #23): each disagreeing field is a section with its own options
-  $("#cf-list").innerHTML = (r.cards || []).map(card => {
-    CF_CARDS[card.file_id] = card;
-    const pending = card.status === "pending", cm = cardMoves(card);
-    const nsAll = new Set(), canAll = new Set();
-    card.sections.forEach(c => { CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
-      ((DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || [])).forEach(i => nsAll.add(i));
-      if (pending) (c.notsame_copies || []).forEach(i => canAll.add(i)); });
-    const secOf = id => card.sections.find(c => (c.notsame_copies || []).includes(id));
-    const thumbs = card.photos.map(id => { const sec = secOf(id);
-      return `<figure class="${nsAll.has(id) ? "ns" : ""}" data-fig="${card.file_id}:${id}">${thumbImg(id, id === card.file_id ? "kept copy" : "other copy")}
-      ${id === card.file_id ? "kept copy" : "other copy"}${canAll.has(id) && sec ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${sec.id}" data-nsfile="${id}"${nsAll.has(id) ? " checked" : ""}> Not the same photo</label>` : ""}
-      ${pending ? pmSel("conflicts", "p" + card.file_id, {id, category: (card.categories || {})[id]}, cm[id]) : ""}</figure>`; }).join("");
-    const secs = card.sections.map(c => cfSection(c, pending)).join("");
-    return `<div class="conf" data-cfcard="${card.file_id}"><div class="row" style="justify-content:space-between">
-        <b>${esc(card.pipeline_id || "")} <span class="pill" data-cfchip="${card.file_id}"></span></b>
-        <span class="muted">${card.sections.length} section(s) - batch ${esc(card.batch || "")}</span></div>
-      <div class="path muted">${esc(card.current_path || "")}</div>
-      <div class="thumbs">${thumbs}</div>
-      ${canAll.size > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
-      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", "p" + card.file_id)}</div>` : ""}
-      ${secs}
-    </div>`;
-  }).join("") || `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
+  // one card per photo (#23) in the Groups look (0.15.0, #32): copy tiles with bands, sections as joined buttons
+  (r.cards || []).forEach(card => { CF_CARDS[card.file_id] = card; card.sections.forEach(c => { CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c; }); });
+  $("#cf-list").innerHTML = (r.cards || []).map(cfCard).join("") ||
+    `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
   Object.values(CF_CARDS).forEach(card => cfRefresh(card.file_id));
-  $$("[data-ns]").forEach(x => x.onchange = () => {   // per-copy Not the same photo (#135)
-    const id = Number(x.dataset.ns), c = CF_ROWS[id], d = DIRTY.conflicts[id] || {};
-    const ticked = $$(`[data-ns="${id}"]`).filter(b => b.checked).map(b => Number(b.dataset.nsfile));
-    let choice = d.choice ?? CF_SAVED[id] ?? "";
-    const val = choice && choice !== "notsame" ? (choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice)) : null;
-    if (choice === "notsame" || (val && ticked.includes(val.file_id) && val.file_id !== c.file_id)) choice = "";  // that value leaves with its copy
-    DIRTY.conflicts[id] = {...d, choice, notsame: ticked};
-    $$(`[data-fig^="${c.file_id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
-    $$(`[data-nsrow^="${id}:"]`).forEach(r => { const fid = Number(r.dataset.nsrow.split(":")[1]);
-      r.classList.toggle("nsrow", !!fid && fid !== c.file_id && ticked.includes(fid)); });
-    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
-    loadBar("conflicts", "cf", $("#cf-field").value);
-  });
-  $$("[data-pick]").forEach(b => b.onclick = () => {
-    const id = Number(b.dataset.pick), cur = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
-    const choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
-    const prev = DIRTY.conflicts[id] || {}, c = CF_ROWS[id];
-    DIRTY.conflicts[id] = {...prev, choice, similar};
-    if (choice === "notsame") { DIRTY.conflicts[id].notsame = []; $$(`[data-ns="${id}"]`).forEach(x => { x.checked = false; });
-      $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
-    else { const ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
-      const val = choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice);
-      if (val && ns.includes(val.file_id) && val.file_id !== c.file_id) {
-        delete DIRTY.conflicts[id].choice; return showMsg($("#cf-msg"), "That value comes from a copy ticked Not the same photo - untick it first, or choose another value.", false); } }
-    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined && prev.moves === undefined) delete DIRTY.conflicts[id];
-    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
-    loadBar("conflicts", "cf", $("#cf-field").value);
-  });
-  $$("[data-similar]").forEach(x => x.onchange = () => {
-    const id = Number(x.dataset.similar), choice = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
-    if (choice) DIRTY.conflicts[id] = {...(DIRTY.conflicts[id] || {}), choice, similar: x.checked};
-  });
   fillPager("cf", r.total, cfOff, CF_PAGE);
-  // the page's bulk choices (#105): the recommendation, or any option the sections on this page have
-  const opts = new Map();
+  const opts = new Map();   // the page's bulk choices (#105)
   r.rows.forEach(c => { c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
   $("#cf-bulk").innerHTML = `<option value="recommended">recommended value</option>` +
     [...opts].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
   if (pendingView) loadBar("conflicts", "cf", $("#cf-field").value);
 }
-function cfSection(c, pending) {   // one field of a photo's card: its options, Not the same photo, similar
-  const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
-  const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
-  const rec = c.recommended, write = c.field === "write";
-  const help = x => write ? `${x.source}: ${x.note || ""} - done when you process.` :
-    (x.none ? "Nothing is written: the photo stays without a location." :
-    `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when you process.`);
-  const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
-  const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
-    <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
-    <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When you process: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This section closes, and the two are never matched again.")}</td></tr>` : "";
-  const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
-    (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
-    rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
-      <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
-      <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
-  return `<div class="cfsec" data-cfsec="${c.id}"><div class="row" style="justify-content:space-between;margin-top:8px">
-      <b>${CF_TITLE[c.field] || c.field} <span class="pill" data-secchip="${c.id}"></span></b><span class="muted">section ${c.id}</span></div>
+const cfNs = c => (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+const cfChoice = c => (DIRTY.conflicts[c.id] || {}).choice ?? c.choice ?? "";
+const cfVal = (c, k) => k === "recommended" ? c.recommended : c.candidates.find(v => v.key === k);
+function cfCard(card) {
+  const pending = card.status === "pending";
+  const others = card.photos.filter(x => x !== card.file_id), photos = [card.file_id, ...others];
+  const tiles = photos.map(id => `<div class="tile" data-cftile="${card.file_id}:${id}"><div class="pic">${thumbImg(id, id === card.file_id ? "kept copy" : "other copy")}
+      <span class="lbl">${id === card.file_id ? "kept copy" : others.length > 1 ? "other copy " + (others.indexOf(id) + 1) : "other copy"}</span><span class="band">-</span></div>
+    <div class="body">${pending ? `<div class="seg" role="group" aria-label="what happens to this copy" style="grid-template-columns:repeat(${id === card.file_id || !cfNsSection(card, id) ? 2 : 3},minmax(0,1fr))">
+      <button type="button" data-cfact="stay" data-cfcard="${card.file_id}" data-cffile="${id}">${id === card.file_id ? "Stays" : "Stays merged"}</button>
+      ${id !== card.file_id && cfNsSection(card, id) ? `<button type="button" data-cfact="ns" data-cfcard="${card.file_id}" data-cffile="${id}">Not the same</button>` : ""}
+      <button type="button" data-cfact="move" data-cfcard="${card.file_id}" data-cffile="${id}">Move</button></div>
+      <label class="stack" hidden>Move to <select data-cfdest="${card.file_id}:${id}">${CF_MOVE.filter(e => e.key !== "sorted/" + ((card.categories || {})[id] || "images")).map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join("")}</select></label>` : ""}</div></div>`).join("");
+  const facts = card.sections.map(c => c.recommended && c.recommended.why ? `${CF_TITLE[c.field] || c.field}: ${c.recommended.why}${c.recommended.confidence !== undefined ? " - " + c.recommended.confidence + " % confidence" : ""}` : "").filter(Boolean).join(" · ");
+  return `<div class="conf" data-cfcard="${card.file_id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+      <span><b>${esc(card.pipeline_id || "")}</b><span class="chip wait" data-cfchip="${card.file_id}"></span></span>
+      <span class="muted">${card.sections.length} section(s) - batch ${esc(card.batch || "")}</span></div>
+    <div class="path muted">${esc(card.current_path || "")}</div>
+    <div class="tiles">${tiles}</div>
+    ${card.sections.map(c => cfSection(c, pending)).join("")}
+    ${pending ? `<div class="actrow"><div class="left">
+      <button class="b" data-cfall="rec" data-cfcard="${card.file_id}">Use recommended</button>
+      <button class="linkbtn" data-cfall="clear" data-cfcard="${card.file_id}">Clear</button></div>
+      <div>${mallHtml("conflicts", "p" + card.file_id)}</div></div>` : ""}
+    ${facts ? `<div class="facts">${esc(facts)}</div>` : ""}</div>`;
+}
+const cfNsSection = (card, id) => card.sections.find(c => (c.notsame_copies || []).includes(id));
+function cfSection(c, pending) {   // one field of a photo's card: its values as joined buttons (#32)
+  const write = c.field === "write", rec = c.recommended;
+  const opt = (key, x, top, sub) => `<button type="button" class="cfopt${key === "recommended" ? " rec" : ""}" data-pick="${c.id}" data-key="${esc(key)}" title="${esc(sub || "")}"${pending ? "" : " disabled"}>
+      <span class="src">${esc(top)}${key === "recommended" ? " ✓" : ""}</span><span class="val">${esc(x)}</span></button>`;
+  const opts = c.candidates.map(x => opt(x.key, write ? (x.note || "") : valText(x), x.source,
+      write ? x.note : x.none ? "Nothing is written: the photo stays without a location." : `Writes ${valText(x)}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}`)).join("") +
+    (!write && rec ? opt("recommended", valText(rec), "Recommended", rec.why) : "") +
+    (pending && c.notsame ? opt("notsame", "every merged copy comes back", "Not the same photo - keep both", "The other photo(s) come back from 08-size-dup as photos of their own; what they added is taken off.") : "");
+  const n = c.candidates.length + (!write && rec ? 1 : 0) + (pending && c.notsame ? 1 : 0);
+  return `<div class="cfsec" data-cfsec="${c.id}"><div class="row" style="align-items:baseline;gap:10px;margin-top:8px">
+      <b>${CF_TITLE[c.field] || c.field}</b><span class="chip wait" data-secchip="${c.id}"></span>
+      ${c.field === "gps" || c.field === "place" ? (c.candidates.map(mapLink).join(" ") + (rec ? mapLink(rec) : "")) : ""}</div>
+    ${write && rec ? `<div class="muted">${esc(rec.why || "")} <code>${esc(rec.message || "")}</code></div>` : ""}
     ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
-    <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
+    ${n ? `<div class="cfopts" role="group" aria-label="${esc(CF_TITLE[c.field] || c.field)} value" style="grid-template-columns:repeat(${Math.min(n, 4)},minmax(0,1fr))">${opts}</div>`
+      : `<div class="muted">No values to choose from${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</div>`}
     ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
-      give all ${c.similar.toLocaleString()} similar ${esc((CF_TITLE[c.field] || c.field).toLowerCase())} section(s) the same choice</label>${HELP("When this page is saved, every similar waiting section (same kind, same cause) on any photo gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
-      : `<div class="muted" style="margin-top:6px">No similar ones.</div>`)
-      : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+      give all ${c.similar.toLocaleString()} similar ${esc((CF_TITLE[c.field] || c.field).toLowerCase())} section(s) the same choice</label>`
+      : "") : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
   </div>`;
 }
 const secDecided = c => { const d = DIRTY.conflicts[c.id] || {};
   return !!((d.choice ?? c.choice) || (d.notsame ?? (c.notsame_ids || [])).length || Object.keys(d.moves ?? (c.moves || {})).length); };
-function cfRefresh(fid) {   // the card's status chip: decided when every section is
-  const card = CF_CARDS[fid], el = $(`[data-cfcard="${fid}"]`); if (!card || !el) return;
-  if (card.status !== "pending") { $(`[data-cfchip="${fid}"]`).textContent = "resolved"; return; }
+function cfRefresh(fid) {   // chips, bands and buttons of one photo's card
+  const card = CF_CARDS[fid], el = $(`[data-cfcard="${fid}"].conf`); if (!card || !el) return;
+  const chip = $(`[data-cfchip="${fid}"]`);
+  if (card.status !== "pending") { chip.textContent = "resolved"; chip.className = "chip done";
+    card.sections.forEach(c => { const ch = $(`[data-secchip="${c.id}"]`); if (ch) { ch.textContent = "resolved"; ch.className = "chip done"; } });
+    card.photos.forEach(id => { const t = $(`[data-cftile="${fid}:${id}"] .band`); if (t) t.textContent = id === card.file_id ? "kept copy" : "other copy"; }); return; }
   const done = card.sections.filter(secDecided).length, all = done === card.sections.length;
-  const dirty = card.sections.some(c => DIRTY.conflicts[c.id]);
-  card.sections.forEach(c => { const chip = $(`[data-secchip="${c.id}"]`); if (chip) chip.textContent = secDecided(c) ? "chosen" : "to choose"; });
-  $(`[data-cfchip="${fid}"]`).textContent = all ? "decided" : `${done} of ${card.sections.length} chosen`;
+  const dirty = card.sections.some(c => DIRTY.conflicts[c.id]), mv = cardMoves(card);
+  card.sections.forEach(c => { const ch = $(`[data-secchip="${c.id}"]`); if (ch) { const ok = secDecided(c); ch.textContent = ok ? "chosen" : "to choose"; ch.className = "chip " + (ok ? "done" : "wait"); }
+    const cur = cfChoice(c); $$(`[data-pick="${c.id}"]`).forEach(b => b.classList.toggle("chosen", b.dataset.key === cur)); });
+  chip.textContent = all ? "decided" : `${done} of ${card.sections.length} chosen`; chip.className = "chip " + (all ? "done" : "wait");
   el.classList.toggle("unsaved", dirty); el.classList.toggle("decided", all && !dirty);
+  const writes = card.sections.map(c => { const k = cfChoice(c); if (!k || k === "notsame") return ""; const v = cfVal(c, k);
+    return v && !v.none && c.field !== "write" ? valText(v) : ""; }).filter(Boolean);
+  card.photos.forEach(id => { const t = $(`[data-cftile="${fid}:${id}"]`); if (!t) return;
+    const ns = card.sections.some(c => cfNs(c).includes(id)), dest = mv[id];
+    const v = dest ? "move" : ns ? "ns" : "stay";
+    let band, cls;
+    if (dest) { band = "MOVES on its own to " + dupShort(dest); cls = "move"; }
+    else if (id === card.file_id) { band = all ? (writes.length ? "WRITES " + writes.join(" · ") : "KEEP - nothing to write") : "no choice yet"; cls = all ? "keep" : ""; }
+    else if (ns) { band = "COMES BACK as a photo of its own"; cls = "keep"; }
+    else { band = "STAYS MERGED"; cls = "merge"; }
+    ["keep", "merge", "move"].forEach(c => t.classList.toggle(c, c === cls)); $(".band", t).textContent = band;
+    $$("[data-cfact]", t).forEach(b => { b.className = b.dataset.cfact === v ? (v === "move" ? "on-move" : v === "ns" ? "on-keep" : id === card.file_id ? "on-keep" : "on-merge") : ""; });
+    const sel = $("[data-cfdest]", t); if (sel) { sel.closest("label").hidden = !dest; if (dest) sel.value = dest; } });
 }
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-cfact]");
+  if (b) { const card = CF_CARDS[b.dataset.cfcard], id = Number(b.dataset.cffile), act = b.dataset.cfact, m = cardMoves(card);
+    if (act === "move") { const first = (CF_MOVE.find(x => x.key !== "sorted/" + ((card.categories || {})[id] || "images")) || {}).key;
+      if (!first) return showMsg($("#cf-msg"), "No place to move to - tick some in Settings > Endpoints.", false);
+      if (m[id]) delete m[id]; else m[id] = first; return setCfMoves(card, m); }
+    delete m[id];
+    const sec = cfNsSection(card, id);
+    if (sec) { const d = DIRTY.conflicts[sec.id] || {}; let ns = [...cfNs(sec)];
+      ns = act === "ns" ? (ns.includes(id) ? ns : [...ns, id]) : ns.filter(x => x !== id);
+      let choice = d.choice ?? CF_SAVED[sec.id] ?? ""; const val = choice && choice !== "notsame" ? cfVal(sec, choice) : null;
+      if (choice === "notsame" || (val && ns.includes(val.file_id) && val.file_id !== sec.file_id)) choice = "";
+      DIRTY.conflicts[sec.id] = {...d, choice, notsame: ns}; }
+    return setCfMoves(card, m); }
+  const a = e.target.closest("[data-cfall]"); if (!a) return;
+  const card = CF_CARDS[a.dataset.cfcard];
+  card.sections.forEach(c => {
+    if (a.dataset.cfall === "clear") DIRTY.conflicts[c.id] = {choice: "", notsame: [], moves: {}};
+    else if (c.field !== "write" && c.recommended) DIRTY.conflicts[c.id] = {...(DIRTY.conflicts[c.id] || {}), choice: "recommended"};
+  });
+  cfRefresh(card.file_id); loadBar("conflicts", "cf", $("#cf-field").value);
+});
+document.addEventListener("change", e => { const s = e.target.closest("[data-cfdest]"); if (!s) return;
+  const [fid, id] = s.dataset.cfdest.split(":"), card = CF_CARDS[fid], m = cardMoves(card); m[id] = s.value; setCfMoves(card, m); });
+document.addEventListener("click", e => {   // a value in a section
+  const b = e.target.closest("[data-pick]"); if (!b || b.disabled) return;
+  const id = Number(b.dataset.pick), c = CF_ROWS[id]; if (!c) return;
+  const cur = cfChoice(c), choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
+  const prev = DIRTY.conflicts[id] || {};
+  if (choice && choice !== "notsame") { const val = cfVal(c, choice);
+    if (val && cfNs(c).includes(val.file_id) && val.file_id !== c.file_id) return showMsg($("#cf-msg"), "That value comes from a copy marked Not the same - choose another, or set that copy back to Stays merged.", false); }
+  DIRTY.conflicts[id] = {...prev, choice, similar, ...(choice === "notsame" ? {notsame: []} : {})};
+  if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined && prev.moves === undefined) delete DIRTY.conflicts[id];
+  cfRefresh(c.file_id); loadBar("conflicts", "cf", $("#cf-field").value);
+});
+document.addEventListener("change", e => { const x = e.target.closest("[data-similar]"); if (!x) return;
+  const id = Number(x.dataset.similar), choice = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
+  if (choice) DIRTY.conflicts[id] = {...(DIRTY.conflicts[id] || {}), choice, similar: x.checked}; });
 const CF_CARDS = {};
 const CF_ROWS = {};
 $("#cf-bulk-go").onclick = () => {
@@ -1593,7 +1623,7 @@ function renderTypes() {
 }
 const KIND = {classify: "Not a photo?", duplicate: "Possible duplicate", crop: "Possible crop", small: "Small, no bigger copy",
   album: "Album page?", pdf: "PDF - send to ScanSplitter again?", setaside: "Set aside as a screenshot, but it has camera details",
-  enhance: "Enhancement - which picture?", quality: "Blurry or accidental?"};
+  enhance: "Enhancement - which picture?", quality: "Blurry or accidental?", upright: "Turn upright?"};
 const RV_SAVED = {}, RV_ITEMS = {};
 const CORRUPT_HELP = "The whole file is corrupt: when the batch is processed it moves to sorted/excluded/10-corrupt. (For an album page where only one photo is damaged, use ScanSplitter and leave that photo out there.)";
 // Move to [endpoint] on one-picture cards that aren't "Not a photo?" (0.14.0, #10)
@@ -1825,6 +1855,121 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("change", e => { const sel = e.target.closest("[data-tdest]"); if (!sel) return;
   const [key, fid] = sel.dataset.tdest.split(":"); tileDest(RV_ITEMS[key.replace(/^g/, "")], Number(fid), sel.value); });
+
+// ---------- one-picture, Enhancement and Turn upright cards in the Groups look (0.15.0, #32)
+const ONE_KINDS = ["classify", "small", "album", "pdf", "setaside", "quality", "enhance", "upright"];
+const SPLIT = "SPLIT in ScanSplitter";
+function oneOpts(it) {   // [choice, label, band, colour] for a one-picture card
+  const prop = it.proposal_key || it.proposal || "";
+  switch (it.kind) {
+    case "classify": return [["reject", "Keep", "KEEP - goes on to the library", "keep"], ["move", "Move", "", "move"], ["corrupt", "Corrupt", "MOVES to 10-corrupt", "move"]];
+    case "small": return [["reject", "Keep", "KEEP - goes on to the library", "keep"], ["accept", "Set aside", `MOVES to ${prop}`, "move"], ["move", "Move", "", "move"], ["corrupt", "Corrupt", "MOVES to 10-corrupt", "move"]];
+    case "album": return [["scansplitter", "Split", SPLIT, "split"], ["document", "Document", "MOVES to sorted/documents", "move"], ["ignore", "Ignore", "KEEP as one photo", "keep"], ["corrupt", "Corrupt", "MOVES to 10-corrupt", "move"]];
+    case "pdf": return [["scansplitter", "Split", SPLIT, "split"], ["document", "Document", "STAYS a document", "keep"], ["ignore", "Ignore", "LEFT where it is", "keep"], ["corrupt", "Corrupt", "MOVES to quarantine/corrupt", "move"]];
+    case "setaside": return [["reject", "Bring back", "COMES BACK into the photos", "keep"], ["accept", "Leave set aside", "STAYS in 06-screenshot", "merge"], ["move", "Move", "", "move"]];
+    case "quality": return [["keep", "Keep", "KEEP - with its quality keyword", "keep"], ["move", "Move", "", "move"], ["corrupt", "Corrupt", "MOVES to 10-corrupt", "move"]];
+  }
+  return [];
+}
+const oneRec = it => (it.detail || {}).recommend || (it.kind === "classify" ? "move:" + it.proposal_key : RECOMMENDED[it.kind]) || "";
+function oneMoveDefault(it) {
+  const own = it.file ? "sorted/" + (it.file.category || "images") : "";
+  if (it.kind === "classify" && it.proposal_key) return it.proposal_key;
+  return (MOVE_LIST.find(e => e.key !== own) || {}).key || "";
+}
+function oneCard(it, facts) {
+  const k = it.id, rec = oneRec(it);
+  let tiles = "", extra = "";
+  if (it.kind === "enhance") {
+    const t = (who, label, img) => `<div class="tile" data-otile="${k}:${who}"><div class="pic">${img}<span class="lbl">${label}</span>${(who === "e") === ((it.detail || {}).recommend === "enhanced") ? `<span class="recb">recommended keep</span>` : ""}<span class="band">no choice yet</span></div>
+      <div class="body"><div>${who === "o" ? `<span style="font-family:var(--mono)">${esc(it.file.pipeline_id || "")}</span> ${it.file.width || "?"}x${it.file.height || "?"}` : "Cur8's enhanced copy"}</div>
+      <div class="seg" role="group" aria-label="the ${label} picture" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <button type="button" data-eact="keep" data-oid="${k}" data-ewho="${who}">Keep</button><button type="button" data-eact="drop" data-oid="${k}" data-ewho="${who}">Drop</button></div></div></div>`;
+    tiles = t("o", "original", thumbImg(it.file.id, "original")) + t("e", "enhanced", `<img class="zoomable" loading="lazy" src="/api/thumb?enh=${it.file.id}" data-enh="${it.file.id}" data-label="enhanced" alt="">`);
+    extra = `<button class="b" data-oall="both" data-oid="${k}">Keep both</button><button class="b" data-oall="corrupt" data-oid="${k}">Corrupt</button>`;
+  } else if (it.kind === "upright") {
+    tiles = [0, 90, 180, 270].map(d => `<div class="tile" data-otile="${k}:${d}"><div class="pic" style="overflow:hidden"><img class="zoomable" loading="lazy" src="/api/thumb?file_id=${it.file.id}" data-file="${it.file.id}" alt="" style="transform:rotate(${d}deg);max-width:${d % 180 ? 150 : 100}%;max-height:${d % 180 ? 150 : 100}%">
+        <span class="lbl">${d ? d + "° clockwise" : "as it is"}</span>${(rec === (d ? "turn:" + d : "keep")) ? `<span class="recb">recommended</span>` : ""}<span class="band">-</span></div>
+      <div class="body"><button type="button" class="b" data-uact="${d ? "turn:" + d : "keep"}" data-oid="${k}">This way up</button></div></div>`).join("");
+  } else {
+    const opts = oneOpts(it), pic = it.kind === "pdf" ? `<img class="zoomable" loading="lazy" src="/api/thumb?card=${it.id}" data-pdfcard="${it.id}" data-label="page 1" alt="">` : thumbImg(it.file.id, "this photo");
+    const own = it.file ? "sorted/" + (it.file.category || "images") : "";
+    const places = MOVE_LIST.filter(e => e.key !== own || it.kind === "setaside");
+    const keys = it.kind === "classify" && it.proposal_key && !places.some(e => e.key === it.proposal_key) ? [{key: it.proposal_key, label: it.proposal_key}, ...places] : places;
+    tiles = `<div class="tile" data-otile="${k}:x"><div class="pic">${pic}<span class="lbl">${it.kind === "pdf" ? "page 1" : "this photo"}</span>${rec ? `<span class="recb">recommended: ${esc(rec.startsWith("move:") ? "move" : (opts.find(o => o[0] === rec) || [rec, rec])[1])}</span>` : ""}<span class="band">no choice yet</span></div>
+      <div class="body"><div>${it.file ? `<span style="font-family:var(--mono)">${esc(it.file.pipeline_id || "")}</span> ${it.file.width || "?"}x${it.file.height || "?"}` : esc((it.detail || {}).path || "")}</div>
+      <div class="seg" role="group" aria-label="what happens to it" style="grid-template-columns:repeat(${opts.length},minmax(0,1fr))">${opts.map(o => `<button type="button" data-oact="${o[0]}" data-oid="${k}">${o[1]}</button>`).join("")}</div>
+      ${opts.some(o => o[0] === "move") ? `<label class="stack" hidden>Move to <select data-odest="${k}">${keys.map(e => `<option value="${esc(e.key)}">${esc(e.label)}${e.key === it.proposal_key ? " (proposed)" : ""}</option>`).join("")}</select></label>` : ""}</div></div>`;
+  }
+  const moveRow = it.kind === "enhance" || it.kind === "upright" || ["album", "pdf"].includes(it.kind) ?
+    `<label class="inline">Move the photo to <select data-omove="${k}"><option value="">... (stays in the flow)</option>${MOVE_LIST.filter(e => !it.file || e.key !== "sorted/" + (it.file.category || "images")).map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join("")}</select></label>` : "";
+  return `<div class="conf" data-card="${k}"><div class="row" style="justify-content:space-between;align-items:baseline">
+      <span><b>${esc(KIND[it.kind] || it.kind)}${it.kind === "classify" ? " - " + esc(it.proposal) : ""}</b><span class="chip wait" data-chip></span></span>
+      <span class="muted">card ${k} - batch ${esc(it.batch || "")}</span></div>
+    <div class="tiles">${tiles}</div>
+    <div class="actrow"><div class="left"><button class="b" data-oall="rec" data-oid="${k}">Use recommended</button>${extra}
+      <button class="linkbtn" data-oall="clear" data-oid="${k}">Clear</button></div><div>${moveRow}</div></div>
+    <div class="facts">${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+}
+function oneRefresh(it) {
+  const card = $(`[data-card="${it.id}"]`); if (!card || !$(".tiles", card)) return;
+  const c = rvChoice(it) || "", chip = $("[data-chip]", card), mv = c.startsWith("move:") ? c.slice(5) : "";
+  const set = (t, cls, band) => { if (!t) return; ["keep", "merge", "move", "corrupt"].forEach(x => t.classList.toggle(x, x === cls)); $(".band", t).textContent = band; };
+  const om = $(`[data-omove="${it.id}"]`); if (om) om.value = mv && !oneOpts(it).some(o => o[0] === "move") ? mv : "";
+  if (it.kind === "enhance") {
+    const st = ENH_UI[it.id] || ({enhanced: ["drop", "keep"], original: ["keep", "drop"], both: ["keep", "keep"]}[c] || ["", ""]);
+    const sp = c === "corrupt" || mv;
+    const bo = sp ? (c === "corrupt" ? "MOVES to 10-corrupt" : "MOVES to " + dupShort(mv)) : st[0] === "keep" ? "KEEP" : st[0] === "drop" ? "MOVES to 16-enhance-not-chosen" : "no choice yet";
+    const be = sp ? "DELETED (Cur8 copy)" : st[1] === "keep" ? (st[0] === "keep" ? "KEEP - a photo of its own" : "KEEP - replaces the original") : st[1] === "drop" ? "DELETED (Cur8 copy)" : "no choice yet";
+    set($(`[data-otile="${it.id}:o"]`, card), sp ? "move" : st[0] === "keep" ? "keep" : st[0] ? "merge" : "", bo);
+    set($(`[data-otile="${it.id}:e"]`, card), sp ? "merge" : st[1] === "keep" ? "keep" : st[1] ? "merge" : "", be);
+    ["o", "e"].forEach((w, i) => $$(`[data-ewho="${w}"][data-oid="${it.id}"]`).forEach(b => { b.className = !sp && b.dataset.eact === st[i] ? (st[i] === "keep" ? "on-keep" : "on-merge") : ""; }));
+    const bad = !sp && st[0] === "drop" && st[1] === "drop";
+    chip.className = "chip " + (bad ? "bad" : c ? "done" : "wait"); chip.textContent = bad ? "keep at least one" : c ? "decided" : "waiting for you";
+  } else if (it.kind === "upright") {
+    [0, 90, 180, 270].forEach(d => { const ch = d ? "turn:" + d : "keep"; set($(`[data-otile="${it.id}:${d}"]`, card), c === ch ? "keep" : "", c === ch ? (d ? `TURNED ${d}° clockwise` : "LEFT as it is") : "");
+      const b = $(`[data-uact="${ch}"][data-oid="${it.id}"]`); if (b) b.classList.toggle("chosen", c === ch); });
+    if (mv) [0, 90, 180, 270].forEach(d => set($(`[data-otile="${it.id}:${d}"]`, card), d ? "" : "move", d ? "" : "MOVES to " + dupShort(mv)));
+    chip.className = "chip " + (c ? "done" : "wait"); chip.textContent = c ? "decided" : "waiting for you";
+  } else {
+    const opts = oneOpts(it), t = $(`[data-otile="${it.id}:x"]`, card);
+    const sel = $(`[data-odest="${it.id}"]`);
+    let v = c.startsWith("move:") && opts.some(o => o[0] === "move") ? "move" : c;
+    if (it.kind === "classify" && c === "accept") v = "move";
+    const o = opts.find(x => x[0] === v);
+    const dest = c.startsWith("move:") ? c.slice(5) : c === "accept" && it.kind === "classify" ? it.proposal_key : "";
+    set(t, o ? (o[3] === "split" ? "keep" : o[3]) : mv ? "move" : "", o ? (v === "move" ? "MOVES to " + dupShort(dest) : o[2]) : mv ? "MOVES to " + dupShort(mv) : "no choice yet");
+    $$(`[data-oact][data-oid="${it.id}"]`).forEach(b => { b.className = b.dataset.oact === v ? (o && o[3] === "keep" ? "on-keep" : o && o[3] === "merge" ? "on-merge" : "on-move") : ""; });
+    if (sel) { sel.closest("label").hidden = v !== "move"; if (dest) sel.value = dest; }
+    chip.className = "chip " + (c ? "done" : "wait"); chip.textContent = c ? "decided" : "waiting for you";
+  }
+  card.classList.toggle("unsaved", c !== (RV_SAVED[it.id] || ""));
+}
+const ENH_UI = {};
+document.addEventListener("click", e => {
+  const o = e.target.closest("[data-oact]");
+  if (o) { const it = RV_ITEMS[o.dataset.oid], cur = rvChoice(it) || ""; let ch = o.dataset.oact;
+    if (ch === "move") { const d = $(`[data-odest="${it.id}"]`)?.value || oneMoveDefault(it); if (!d) return showMsg($("#rv-msg"), "No place to move to - tick some in Settings > Endpoints.", false); ch = "move:" + d; }
+    if (cur === ch || (ch.startsWith("move:") && cur.startsWith("move:"))) ch = "";
+    setCard(it, ch); oneRefresh(it); return loadBar("reviews", "rv"); }
+  const en = e.target.closest("[data-eact]");
+  if (en) { const it = RV_ITEMS[en.dataset.oid], c = rvChoice(it) || "";
+    const st = [...(ENH_UI[it.id] || ({enhanced: ["drop", "keep"], original: ["keep", "drop"], both: ["keep", "keep"]}[c] || ["", ""]))];
+    const i = en.dataset.ewho === "o" ? 0 : 1; st[i] = st[i] === en.dataset.eact ? "" : en.dataset.eact;
+    if (st[i] === "keep" && !st[1 - i]) st[1 - i] = "drop"; else if (st[i] === "drop" && !st[1 - i]) st[1 - i] = "keep";
+    const ch = st[0] === "keep" && st[1] === "keep" ? "both" : st[0] === "drop" && st[1] === "keep" ? "enhanced" : st[0] === "keep" && st[1] === "drop" ? "original" : "";
+    if (st[0] === "drop" && st[1] === "drop") ENH_UI[it.id] = st; else delete ENH_UI[it.id];
+    setCard(it, ch); oneRefresh(it); return loadBar("reviews", "rv"); }
+  const u = e.target.closest("[data-uact]");
+  if (u) { const it = RV_ITEMS[u.dataset.oid], cur = rvChoice(it) || ""; setCard(it, cur === u.dataset.uact ? "" : u.dataset.uact); oneRefresh(it); return loadBar("reviews", "rv"); }
+  const a = e.target.closest("[data-oall]"); if (!a) return;
+  const it = RV_ITEMS[a.dataset.oid], how = a.dataset.oall; delete ENH_UI[it.id];
+  setCard(it, how === "clear" ? "" : how === "rec" ? oneRec(it) : how); oneRefresh(it); loadBar("reviews", "rv");
+});
+document.addEventListener("change", e => {
+  const d = e.target.closest("[data-odest]"); if (d) { const it = RV_ITEMS[d.dataset.odest]; setCard(it, "move:" + d.value); oneRefresh(it); return loadBar("reviews", "rv"); }
+  const m = e.target.closest("[data-omove]"); if (m) { const it = RV_ITEMS[m.dataset.omove]; delete ENH_UI[it.id]; setCard(it, m.value ? "move:" + m.value : ""); oneRefresh(it); loadBar("reviews", "rv"); }
+});
 // KEEP / MOVES marks on the pictures of a duplicate or crop card (#107)
 function markPair(id, choice, it) {
   if (it && $(`[data-card="${id}"] .tiles`)) { delete TILE_UI[rvKey(it)]; return refreshTiles(it); }
@@ -1904,7 +2049,7 @@ function setCard(it, choice) {
 }
 const RECOMMENDED = {small: "accept", duplicate: "accept", crop: "accept", album: "scansplitter", pdf: "scansplitter", setaside: "reject", quality: "keep"};
 let MOVE_LIST = [];
-const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore", setaside: "accept", quality: "keep", enhance: "original"},
+const BULK = {keep: {classify: "reject", small: "reject", duplicate: "reject", crop: "reject", album: "ignore", pdf: "ignore", setaside: "accept", quality: "keep", enhance: "original", upright: "keep"},
   scansplitter: {album: "scansplitter", pdf: "scansplitter"}, document: {album: "document", pdf: "document"},
   corrupt: {classify: "corrupt", small: "corrupt", duplicate: "corrupt", crop: "corrupt", album: "corrupt", pdf: "corrupt"}};
 // what the Ollama re-check said about a card (0.13.0)
@@ -1963,6 +2108,7 @@ async function loadReviews(off) {
       : it.kind === "enhance" ? `quality ${d.before} -> ${d.after} (${d.gain > 0 ? "+" : ""}${d.gain} %)` +
         `${d.face_sim !== null && d.face_sim !== undefined ? ` - faces ${d.face_sim} alike` : " - no faces"}` +
         `<div class="muted">${esc((d.steps || []).join(", "))} - recommended: ${d.recommend === "enhanced" ? "keep enhanced" : "keep original"}</div>`
+      : it.kind === "upright" ? `the image model thinks it is the right way up turned ${d.turn}° clockwise (margin ${d.margin}${d.faces ? ", faces only found that way" : ""}) - pick the picture that is the right way up`
       : it.kind === "quality" ? `${esc(d.flag || "")} - quality ${d.score ?? "?"}${d.description ? `<div class="muted">${esc(d.description)}</div>` : ""}`
       : it.kind === "pdf" ? `${esc(d.path || "")}<div class="muted">${d.pages ?? "?"} page(s); ${d.fetched ?? 0} of ${d.sent ?? "?"} page(s) were fetched before the project was deleted (their photos are kept)</div>`
       : it.kind === "album" ? `${d.regions} photos on one ${esc(d.size || "")} scan - it isn't compared with other photos as a duplicate` +
@@ -1991,6 +2137,7 @@ async function loadReviews(off) {
         ${pending ? actRow(it, [it.file, it.other]) : ""}
         <div class="facts">${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
     }
+    if (pending && ONE_KINDS.includes(it.kind) && (it.file || it.kind === "pdf")) return oneCard(it, facts);   // #32
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
       ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
       <div class="thumbs">${pics}</div>
@@ -1999,7 +2146,8 @@ async function loadReviews(off) {
   }).join("") || `<p class="muted">Nothing here${pendingView && $("#rv-undecided").checked ? " without a choice" : ""}.</p>`;
   Object.keys(TILE_UI).forEach(k => delete TILE_UI[k]);
   r.items.forEach(it => { if (it.type === "group") markGroup(it.id, rvChoice(it), it);
-    else if ((it.kind === "duplicate" || it.kind === "crop") && it.status === "pending") markPair(it.id, rvChoice(it), it); });
+    else if ((it.kind === "duplicate" || it.kind === "crop") && it.status === "pending") markPair(it.id, rvChoice(it), it);
+    else if (ONE_KINDS.includes(it.kind) && it.status === "pending") oneRefresh(it); });
   $$("[data-dupto]").forEach(sel => sel.onchange = () => setDupTo(RV_ITEMS[sel.dataset.dupto], sel.value));
   $$("[data-keepall]").forEach(b => b.onclick = () => {
     const it = RV_ITEMS[b.dataset.keepall], ids = it.photos.filter(Boolean).map(f => f.id), cur = rvChoice(it) || [];
@@ -2038,7 +2186,7 @@ $("#rv-bulk-go").onclick = () => {
     if (it.type === "group") { if (how === "recommended") { setGroup(it, it.recommend_keep || [it.recommended]); n++; }
       else if (how === "keep") { setGroup(it, it.photos.filter(Boolean).map(f => f.id)); n++; } return; }
     const c = how === "recommended" ? ((it.detail || {}).recommend || (it.kind === "classify" ? "move:" + it.proposal_key : RECOMMENDED[it.kind])) : (BULK[how] || {})[it.kind];
-    if (c) { setCard(it, c); n++; } });
+    if (c) { setCard(it, c); if (ONE_KINDS.includes(it.kind)) oneRefresh(it); n++; } });
   loadBar("reviews", "rv");
   showMsg($("#rv-msg"), `${n} card(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
 };

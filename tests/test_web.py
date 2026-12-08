@@ -547,7 +547,7 @@ def _page_fixture():
                 "candidates": [{"key": "exif", "source": "camera", "date": "2020:01:05 14:00:00", "file_id": 11},
                                {"key": "takeout", "source": "takeout", "date": "2020:01:05 04:00:00", "file_id": 12}],
                 "recommended": {"date": "2020:01:05 14:00:00", "offset": "+10:00", "why": "camera date", "file_id": 11}}
-    done = dict(conflict, id=8, status="resolved", resolved_at="2026-12-03", chosen={"date": "2020:01:05 14:00:00"})
+    done = dict(conflict, id=8, file_id=15, status="resolved", resolved_at="2026-12-03", chosen={"date": "2020:01:05 14:00:00"})
     gps = {"id": 9, "field": "gps", "status": "pending", "file_id": 13, "candidates": [], "recommended": None,
            "batch": "b1", "pipeline_id": "IP0000000000000013"}
     file1 = {"id": 21, "pipeline_id": "IP1", "width": 800, "height": 600}
@@ -564,6 +564,8 @@ def _page_fixture():
                            "recommend": "enhanced"}},
                {"id": 35, "kind": "quality", "status": "pending", "proposal": "blurry", "batch": "b1", "file": file1,
                 "detail": {"score": 20, "flag": "blurry"}},
+               {"id": 37, "kind": "upright", "status": "pending", "proposal": "turn 90 degrees clockwise", "batch": "b1",
+                "file": file1, "detail": {"turn": 90, "margin": 4.1, "faces": False, "recommend": "turn:90"}},
                {"id": 36, "kind": "crop", "status": "pending", "proposal": "08-size-dup", "batch": "b1",
                 "choice": "moves", "moves": {"21": "sorted/documents"}, "file": file1, "other": file2,
                 "detail": {"emb": 97, "hash": 95}}]
@@ -578,7 +580,7 @@ def _page_fixture():
     return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 2}, "outdated": 0, "photos_waiting": 2,
                                        "move_list": [{"key": "sorted/documents", "label": "documents"}],
                                        "cards": cards, "rows": [conflict, gps11, gps, done]},
-                    "/api/reviews": {"total": 6, "outdated": 0, "items": reviews,
+                    "/api/reviews": {"total": 7, "outdated": 0, "items": reviews,
                                      "move_list": [{"key": "sorted/documents", "label": "documents"}]},
                     "/api/decisions/status": {"batches": [{"name": "b1", "decided": 0, "total": 3}], "decided": 0,
                                               "total": 3, "undecided": 3, "clashes": []},
@@ -619,10 +621,12 @@ def test_page_script_draws_conflict_and_review_cards(tmp_path):
     assert out["#cf-list"].count('class="conf"') == 3 and "Not the same photo" in out["#cf-list"]
     assert out["#cf-list"].count('class="cfsec"') == 4 and "2 section(s)" in out["#cf-list"]
     assert 'data-card="31"' in out["#rv-list"] and 'data-card="32"' in out["#rv-list"]
-    assert "Keep enhanced" in out["#rv-list"] and "enh=21" in out["#rv-list"] and "Move all" in out["#rv-list"]
-    assert "move on its own" in out["#cf-list"] and "Move all" in out["#cf-list"]
+    rvl = out["#rv-list"]                                # 0.15.0 #32: every card in the Groups look
+    assert 'data-eact="keep"' in rvl and "enh=21" in rvl and "Move all" in rvl and 'data-oact="move"' in rvl
+    assert 'data-uact="turn:90"' in rvl and "rotate(270deg)" in rvl
+    assert 'data-cfact="ns"' in out["#cf-list"] and "Move all" in out["#cf-list"] and 'class="cfopt' in out["#cf-list"]
     rv = out["#rv-list"]                                 # 0.14.1 #24: tiles with Keep | Merge | Move and a band
-    assert rv.count('class="tile"') == 4 and 'data-tact="merge"' in rv and "Use recommended" in rv
+    assert rv.count('data-tact="merge"') == 4 and "Use recommended" in rv
     assert "Merged pictures go to" in rv and "data-chip" in rv
     assert "face=1" in out["#pp-list"] and "Leave unnamed" in out["#pp-list"] and "Remove" in out["#pp-list"]
 
