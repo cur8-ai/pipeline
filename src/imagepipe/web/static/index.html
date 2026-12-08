@@ -467,6 +467,7 @@
     <button class="b" type="button" data-rsub="plan">Plan review</button>
     <button class="b" type="button" data-rsub="conflicts">Conflicts <span id="conf-count2" class="pill" hidden></span></button>
     <button class="b" type="button" data-rsub="review">Review cards</button>
+    <button class="b" type="button" data-rsub="stacks">Stacks <span id="stack-count" class="pill" hidden></span></button>
   </div>
 
   <!-- PLAN -->
@@ -608,6 +609,19 @@
 
   <!-- REPORTS -->
   <!-- PEOPLE (0.14.0, #11) -->
+  <section class="tab" id="tab-stacks">
+    <div class="card">
+      <h2>Stacks</h2>
+      <p class="sub">Similar photos you kept - two or more kept from one Review card (Keep all, Keep both, several kept in a group, or Not the same photo on the Conflicts tab) make a stack. Each photo carries the keyword <code>stack/S000123</code> (written by Step 5's final write), so you can find the stack in PhotoPrism, Immich or digiKam. Come back any time: Merge or Move pictures after all (saved on click, done by <b>Process stacks</b>), note an album name for the library step, or mark the stack <b>Done</b> to take it off this list.</p>
+      <div class="batchbar"><select id="st-status"><option value="open">open</option><option value="done">done</option></select>
+        <span class="muted" id="st-count"></span>
+        <span class="nowrap"><button class="b danger" id="st-process">Process stacks</button><span class="hi" title="Runs as a job for every open stack with a Merge or Move picked: merged pictures go into the first kept one (their details merged in, then to excluded/08-size-dup); moved ones go on their own. A stack needs one kept picture to merge into. A stack left with fewer than two photos closes.">?</span></span></div>
+      <div class="msg" id="st-msg"></div>
+      <div id="st-list"></div>
+      <div class="pager"><button class="b" id="st-prev">Previous</button><span class="muted" id="st-pages"></span><button class="b" id="st-next">Next</button></div>
+    </div>
+  </section>
+
   <section class="tab" id="tab-people">
     <div class="row" style="justify-content:space-between;margin-top:0">
       <div class="row" id="pp-views">
@@ -686,14 +700,14 @@ function showMsg(el, text, good) { el.textContent = text; el.className = "msg on
 // ---------- tabs
 function showJobBox() { const t = $("#nav button.on")?.dataset.tab; $("#jobbox").hidden = !["run", "tools"].includes(t); }
 // the Review tab holds three sub-tabs (#2): Plan review, Conflicts, Review cards
-const REVIEW_SUBS = ["plan", "conflicts", "review"];
+const REVIEW_SUBS = ["plan", "conflicts", "review", "stacks"];
 let RSUB = "conflicts";
 function gotoTab(name) {
   if (REVIEW_SUBS.includes(name)) { RSUB = name; name = "review"; }
   $(`#nav button[data-tab="${name}"]`)?.click();
 }
 const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
-  conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
+  conflicts: () => loadConflicts(0), review: () => loadReviews(0), stacks: () => loadStacks(0), files: () => loadFileDests(),
   reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0), tools: () => { loadRedo(); loadUpright(); }};
 function showSection(sec) {
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
@@ -1115,6 +1129,84 @@ $("#redo-go").onclick = async () => {
   catch (err) { showMsg($("#redo-msg"), err.message, false); }
 };
 
+
+// ---------- Stacks (0.15.0, #34)
+let stOff = 0, ST = {}, ST_MOVE = [];
+const ST_PAGE = 25;
+function stState(f) { const c = f.choice || ""; return c.startsWith("move:") ? "move" : c; }
+function stTile(st, f, n) {
+  const v = stState(f), dest = (f.choice || "").startsWith("move:") ? f.choice.slice(5) : "";
+  const kept = st.photos.filter(x => (x.choice || "keep") === "keep");
+  const band = v === "merge" ? `MERGED into ${kept.length ? "Image " + (st.photos.indexOf(kept[0]) + 1) : "the kept picture"} - to 08-size-dup` :
+    v === "move" ? `MOVES on its own to ${dupShort(dest)}` : "KEEP";
+  const cls = v === "merge" ? "merge" : v === "move" ? "move" : "keep";
+  const places = ST_MOVE.filter(e => e.key !== "sorted/" + (f.category || "images"));
+  return `<div class="tile ${cls}"><div class="pic">${thumbImg(f.id, "Image " + n)}<span class="lbl">Image ${n}</span><span class="band">${esc(band)}</span></div>
+    <div class="body"><div><span style="font-family:var(--mono)">${esc(f.pipeline_id || "")}</span><br>${f.width || "?"}x${f.height || "?"} - batch ${esc(f.batch || "")}</div>
+    <div class="seg" role="group" aria-label="what happens to image ${n}">
+      <button type="button" class="${v === "" || v === "keep" ? "on-keep" : ""}" data-sact="keep" data-sid="${st.id}" data-sfile="${f.id}">Keep</button>
+      <button type="button" class="${v === "merge" ? "on-merge" : ""}" data-sact="merge" data-sid="${st.id}" data-sfile="${f.id}">Merge</button>
+      <button type="button" class="${v === "move" ? "on-move" : ""}" data-sact="move" data-sid="${st.id}" data-sfile="${f.id}">Move</button></div>
+    ${v === "move" ? `<label class="stack">Move to <select data-sdest="${st.id}:${f.id}">${places.map(e => `<option value="${esc(e.key)}"${e.key === dest ? " selected" : ""}>${esc(e.label)}</option>`).join("")}</select></label>` : ""}
+    </div></div>`;
+}
+function stCard(st) {
+  const merging = st.photos.some(f => f.choice === "merge"), kept = st.photos.filter(f => (f.choice || "keep") === "keep");
+  const bad = merging && !kept.length, picked = st.photos.some(f => f.choice && f.choice !== "keep");
+  const chip = bad ? ["bad", "keep at least one to merge into"] : st.done ? ["done", "done"] : picked ? ["wait", "to process"] : ["done", "all kept"];
+  return `<div class="conf" data-stack="${st.id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+      <span><b>Stack ${esc(st.label)} - ${st.photos.length} photos</b><span class="chip ${chip[0]}">${chip[1]}</span></span>
+      <span class="muted">keyword stack/${esc(st.label)}</span></div>
+    <div class="tiles">${st.photos.map((f, i) => stTile(st, f, i + 1)).join("")}</div>
+    <div class="actrow"><div class="left">
+      <button class="b" data-sall="keep" data-sid="${st.id}">Keep all</button>
+      <button class="linkbtn" data-sall="clear" data-sid="${st.id}">Clear</button>
+      <button class="b" data-sdone="${st.id}">${st.done ? "Back to open" : "Done"}</button>${HELP("Done takes the stack off the open list; the photos and their stack keyword stay as they are.")}</div>
+      <label class="inline">Album name (for the library step) <input type="text" data-salbum="${st.id}" value="${esc(st.album || "")}" style="width:220px"></label></div>
+  </div>`;
+}
+async function loadStacks(off) {
+  stOff = Math.max(0, off);
+  const status = $("#st-status").value;
+  let r; try { r = await api("/api/stacks?" + new URLSearchParams({status, offset: stOff, limit: ST_PAGE})); } catch (e) { r = {items: [], total: 0}; }
+  ST_MOVE = r.move_list || [];
+  ST = {}; r.items.forEach(st => { st.done = status === "done"; ST[st.id] = st; });
+  $("#st-count").textContent = `${r.total.toLocaleString()} stack(s)`;
+  $("#st-list").innerHTML = r.items.map(stCard).join("") || `<p class="muted">No ${status} stacks.</p>`;
+  $("#st-pages").textContent = `${Math.floor(stOff / ST_PAGE) + 1} of ${Math.max(1, Math.ceil(r.total / ST_PAGE))}`;
+  $("#st-prev").disabled = stOff === 0; $("#st-next").disabled = stOff + ST_PAGE >= r.total;
+  const pill = $("#stack-count"); pill.hidden = !(status === "open" && r.total); pill.textContent = r.total || "";
+}
+async function stSave(id, body) {
+  try { await api("/api/stacks/act", {stack: id, ...body}); }
+  catch (e) { return showMsg($("#st-msg"), e.message, false); }
+  const st = ST[id]; if (body.choices) st.photos.forEach(f => { if (String(f.id) in body.choices) f.choice = body.choices[f.id] || null; });
+  const el = $(`[data-stack="${id}"]`); if (el && body.choices) el.outerHTML = stCard(st);
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-sact]");
+  if (b) { const st = ST[b.dataset.sid], f = st.photos.find(x => x.id === Number(b.dataset.sfile)), act = b.dataset.sact;
+    let v = act === "move" ? "move:" + ((ST_MOVE.find(x => x.key !== "sorted/" + (f.category || "images")) || {}).key || "") : act;
+    if (act === "move" && v === "move:") return showMsg($("#st-msg"), "No place to move to - tick some in Settings > Endpoints.", false);
+    if (stState(f) === act) v = "";
+    return stSave(st.id, {choices: {[f.id]: v === "keep" ? "" : v}}); }
+  const a = e.target.closest("[data-sall]");
+  if (a) { const st = ST[a.dataset.sid], ch = {}; st.photos.forEach(f => { ch[f.id] = ""; }); return stSave(st.id, {choices: ch}); }
+  const d = e.target.closest("[data-sdone]");
+  if (d) { const id = Number(d.dataset.sdone); stSave(id, {done: !ST[id].done}).then(() => loadStacks(stOff)); }
+});
+document.addEventListener("change", e => {
+  const s = e.target.closest("[data-sdest]"); if (s) { const [sid, fid] = s.dataset.sdest.split(":"); return stSave(Number(sid), {choices: {[fid]: "move:" + s.value}}); }
+  const al = e.target.closest("[data-salbum]"); if (al) stSave(Number(al.dataset.salbum), {album: al.value});
+});
+$("#st-status").onchange = () => loadStacks(0);
+$("#st-prev").onclick = () => loadStacks(stOff - ST_PAGE); $("#st-next").onclick = () => loadStacks(stOff + ST_PAGE);
+$("#st-process").onclick = async () => {
+  if (!confirm("Process stacks?\n\nIn every open stack with Merge or Move picked: merged pictures go into the first kept one and move to excluded/08-size-dup; moved ones go on their own.")) return;
+  try { await api("/api/job/start", {kind: "stacks-process", options: {}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#st-msg"), "Started - follow it on the Run tab.", true); }
+  catch (err) { showMsg($("#st-msg"), err.message, false); }
+};
 // ---------- Tools: Turn upright (0.15.0, #33)
 let UP = [], UP_PICK = {};
 const upTurnCss = d => `transform:rotate(${d}deg)`;

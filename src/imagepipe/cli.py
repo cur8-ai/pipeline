@@ -578,6 +578,20 @@ def cmd_step5_aeye_scan(cfg, args) -> int:
     return 0 if run_aeye_scan(cfg, args.count)["status"] == "finished" else 130
 
 
+def cmd_stacks_backfill(cfg, args) -> int:
+    from imagepipe.stacks import backfill
+
+    return 0 if backfill(cfg)["status"] == "finished" else 1
+
+
+def cmd_stacks_process(cfg, args) -> int:
+    from imagepipe.stacks import process
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    return 0 if not process(cfg)["failed"] else 1
+
+
 def cmd_upright_scan(cfg, args) -> int:
     from imagepipe.phase3.upright import scan
 
@@ -898,6 +912,14 @@ def build_parser() -> argparse.ArgumentParser:
     p4g = p4sub.add_parser("geotest", help="test GeoCLIP on scans with a known place vs camera photos with GPS")
     p4g.add_argument("--count", type=int, default=200, help="photos per group (default 200)")
     p4g.set_defaults(func=cmd_phase4_geotest)
+
+    st = sub.add_parser("stacks", help="Stacks: similar photos you kept, linked (0.15.0, #34)")
+    stsub = st.add_subparsers(dest="stcmd", required=True)
+    stb = stsub.add_parser("backfill", help="one-off: stacks from every decision made before 0.15.0, and the keyword "
+                           "into photos Step 5 has already written")
+    stb.set_defaults(func=cmd_stacks_backfill)
+    stp = stsub.add_parser("process", help="do the Merge / Move picked in the Stacks view")
+    stp.set_defaults(func=cmd_stacks_process)
 
     up = sub.add_parser("upright", help="Tools > Turn upright: look at photos by folder or name, then turn the ones "
                         "picked (0.15.0, #33)")

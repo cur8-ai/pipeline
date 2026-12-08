@@ -227,13 +227,17 @@ def final_write(p, f, s5, with_faces: bool) -> str:
         {"regions": None, "names": [], "families": [], "had_faces": False}
     new_cap = compose_caption(yours, r["desc"] or "", parts["names"])
     old_ai = set(json.loads(r["ai_tags"] or "[]"))
-    kws = [k for k in md.get("keywords") or [] if k not in old_ai and not (aeye_old and aeye_keyword(s5, k))]
+    kws = [k for k in md.get("keywords") or [] if k not in old_ai and not (aeye_old and aeye_keyword(s5, k))
+           and not k.startswith("stack/")]  # the stack keyword is written fresh each time (#34)
     add = list(json.loads(r["ai_new"] or "[]"))
     if r["desc"]:
         add.append(MARKER)
     if r["quality_flag"]:
         add.append(f"quality/{r['quality_flag']}")
     add += parts["families"]
+    from imagepipe import stacks
+
+    add += stacks.keywords_for(db, f["id"])  # stack/S000123 when its stack has 2+ photos in the flow (#34)
     added = [k for k in dict.fromkeys(add) if k not in kws]
     kws += added
     tags: dict = {"XMP-dc:Subject": kws}

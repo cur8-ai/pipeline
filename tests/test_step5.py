@@ -533,3 +533,55 @@ def test_face_click_shows_whole_photo_outlined(tmp_path, monkeypatch):
         assert any(r > 200 and g > 160 and b < 90 for r, g, b in px)    # the yellow outline at the face's left edge
     finally:
         fake.close()
+
+
+@needs_exiftool
+def test_stacks_backfill_keyword_and_process(tmp_path, monkeypatch):
+    """0.15.0 #34: pairs kept as different photos become stacks (A+B, B+C -> one stack); the back-fill writes
+    stack/S... into photos Step 5 has written; new decisions join stacks; Process stacks merges a picture after all."""
+    from imagepipe import stacks
+    from imagepipe.phase3.run import record_not_same, review_actor
+    from imagepipe.step5.run import run_redo, run_step5
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch, enhance=False, faces=False, describe=False)
+    try:
+        img = stack / "sorted" / "images" / "s"
+        for i in range(4):
+            save(picture(560 + i), img / f"p{i}.jpg", date=f"2013:02:0{i + 1} 10:00:00")
+        run_phase2(cfg)
+        names = finish_steps_3_4(cfg)
+        run_step5(cfg, count=None)
+        r = rows(cfg)
+        ids = [r[k]["id"] for k in sorted(r)]
+        m = Manifest(cfg.manifest, cfg.tz)
+        for a, b in ((ids[0], ids[1]), (ids[1], ids[2])):  # decisions from before 0.15.0
+            m.db.execute("INSERT INTO not_same (a_id, b_id, created_at) VALUES (?, ?, ?)", (a, b, m.now()))
+        m.db.commit()
+        m.close()
+        res = stacks.backfill(cfg)
+        assert (res["stacks"], res["photos"], res["written"], res["failed"]) == (1, 3, 3, 0)
+        for k in sorted(r)[:3]:
+            assert "stack/S000001" in read(rows(cfg)[k]["current_path"], "-XMP-dc:Subject")["Subject"]
+        assert "Subject" not in read(rows(cfg)[sorted(r)[3]]["current_path"], "-XMP-dc:Subject") or \
+            "stack/S000001" not in read(rows(cfg)[sorted(r)[3]]["current_path"], "-XMP-dc:Subject")["Subject"]
+        p = review_actor(cfg)
+        record_not_same(p, [ids[2], ids[3]])                 # a new decision joins the stack
+        p.m.db.commit()
+        p.close()
+        run_redo(cfg, names)                                 # the final write adds it, once
+        subj = read(rows(cfg)[sorted(r)[3]]["current_path"], "-XMP-dc:Subject")["Subject"]
+        subj = subj if isinstance(subj, list) else [subj]
+        assert subj.count("stack/S000001") == 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        lst = stacks.listing(m.db)
+        m.close()
+        assert lst["total"] == 1 and len(lst["items"][0]["photos"]) == 4
+        stacks.act(cfg, {"stack": 1, "choices": {str(ids[1]): "merge"}, "album": "Feb 2013"})
+        assert stacks.process(cfg)["done"] == 1
+        assert rows(cfg)[sorted(r)[1]]["status"] == "excluded"
+        m = Manifest(cfg.manifest, cfg.tz)
+        lst = stacks.listing(m.db)
+        m.close()
+        assert len(lst["items"][0]["photos"]) == 3 and lst["items"][0]["album"] == "Feb 2013"
+    finally:
+        fake.close()

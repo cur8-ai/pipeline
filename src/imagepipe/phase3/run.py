@@ -1528,6 +1528,9 @@ def record_not_same(p, ids: list[int]) -> int:
         for b in ids[i + 1:]:
             n += p.m.db.execute("INSERT OR IGNORE INTO not_same (a_id, b_id, created_at) VALUES (?, ?, ?)",
                                 (a, b, p.m.now())).rowcount
+    from imagepipe import stacks
+
+    stacks.link(p.m.db, ids, p.m.now())  # kept together: one stack (0.15.0, #34)
     return n
 
 

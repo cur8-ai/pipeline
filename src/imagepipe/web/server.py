@@ -82,6 +82,7 @@ JOBS = {
     "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
     "step5-redo": "Step 5: redo chosen batches (writes into the photos)",
     "upright-scan": "Turn upright: look (read-only)",
+    "stacks-process": "Process stacks (merges and moves photos)",
     "upright-turn": "Turn upright: turn the photos picked (writes into the photos)",
 }
 
@@ -206,6 +207,8 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["upright", "scan"] + [x for n in names for x in ("--name", n)]
     if job == "upright-turn":
         return ["upright", "turn"]
+    if job == "stacks-process":
+        return ["stacks", "process"]
     if job == "step5-redo":
         names = [str(b).strip() for b in (opts.get("batches") or []) if str(b).strip()]
         if not names:
@@ -1097,6 +1100,21 @@ def make_handler(app: App):
                     res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
                         if cfg.triage is not None else []
                     self._json(res)
+                elif url.path == "/api/stacks":  # Review > Stacks (#34)
+                    from imagepipe import endpoints, stacks
+                    from imagepipe.manifest import Manifest
+
+                    cfg = app.cfg()
+                    m = Manifest(cfg.manifest, cfg.tz)
+                    try:
+                        res = stacks.listing(m.db, q.get("status") or "open", int(q.get("offset") or 0),
+                                             min(int(q.get("limit") or 25), 100))
+                        m.db.commit()
+                    finally:
+                        m.close()
+                    res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
+                        if cfg.triage is not None else []
+                    self._json(res)
                 elif url.path == "/api/upright":  # Tools > Turn upright (#33): the last list
                     from imagepipe.phase3.upright import scan_list
 
@@ -1187,6 +1205,10 @@ def make_handler(app: App):
                     from imagepipe.step5.run import people_act
 
                     self._json(people_act(app.cfg(), body))
+                elif url.path == "/api/stacks/act":  # Review > Stacks (#34): saved on click
+                    from imagepipe import stacks
+
+                    self._json(stacks.act(app.cfg(), body))
                 elif url.path == "/api/upright/picks":  # Tools > Turn upright (#33): turns picked on the list
                     from imagepipe.phase3.upright import set_picks
 
