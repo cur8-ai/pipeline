@@ -1,8 +1,9 @@
 """Saved choices on the Review and Conflicts tabs, and processing them a batch at a time (0.9.6).
 
 Clicking a choice on a card only records it (reviews.choice / conflicts.choice); Previous, Next and the page
-picker save the page's choices. Nothing is moved or written until "Process batch": that refuses while any card in
-the batch has no choice, or while two cards would do opposite things to one photo (moved by two cards, or moved by
+picker save the page's choices. Nothing is moved or written until "Process": it does only the cards that are fully
+decided (0.14.1: a Conflicts card is one photo with a section per field), and puts back cards where two would do
+opposite things to one photo (moved by two cards, or moved by
 one and kept by another), and lists them. Then it runs as a job: conflicts in the order shown (dates and locations
 written, write failures acted on), or review cards (classify, small, duplicates and crops, album pages as documents
 or ignored), with album pages for ScanSplitter sent last. A card that can't be done keeps its choice and stays
@@ -199,16 +200,14 @@ def status(cfg, scope: str, batch: str = "", field: str = "", page_size: int = 2
                 b[0] += 1
                 b[1] += 1 if all(c["choice"] for c in it["rows"]) else 0
             found = clashes(m.db, rows, page_of)
-        else:
-            rows = _rows(m.db, scope, batch, field)
-            decided = lambda r: bool(r["choice"] or (r["notsame_ids"] if "notsame_ids" in r.keys() else None)  # noqa: E731
-                                     or (r["moves"] if "moves" in r.keys() else None))
-            done = [decided(r) for r in rows]
+        else:  # one card per photo (#23): a card is decided when every section of it is
+            groups = cf.photo_groups(m.db, "pending", field, batch)
+            done = [all(cf.decided(r) for r in rs) for _fid, rs in groups]
             per = {}
-            for r in _rows(m.db, scope, "", field):
-                b = per.setdefault(r["batch"] or "", [0, 0])
+            for _fid, rs in cf.photo_groups(m.db, "pending", field):
+                b = per.setdefault(rs[0]["batch"] or "", [0, 0])
                 b[0] += 1
-                b[1] += 1 if decided(r) else 0
+                b[1] += 1 if all(cf.decided(r) for r in rs) else 0
             found = []
         undecided_pages = sorted({i // page_size + 1 for i, d in enumerate(done) if not d})
         return {"total": len(done), "decided": sum(done), "undecided": len(done) - sum(done),
@@ -392,12 +391,10 @@ def process(cfg, scope: str, batch: str = "", field: str = "", rtype: str = "") 
 
     what = (REVIEW_TYPES.get(rtype, rtype) if rtype else "every type") if scope == "reviews" else \
         (f"batch {batch}" if batch else "every batch")
-    if not st["total"] or (scope == "reviews" and not st["decided"]):
+    if not st["total"] or not st["decided"]:
         say(f"Nothing {'chosen' if st['total'] else 'waiting'} on the {scope.capitalize()} tab for {what}.")
-        return {"status": "finished", "done": 0, "failed": 0, "report": None}
-    if st["undecided"] and scope == "conflicts":
-        raise NotReady(f"{st['undecided']:,} of {st['total']:,} card(s) for {what} have no choice yet - on page(s) "
-                       f"{', '.join(map(str, st['undecided_pages'][:40]))}. Nothing was done.")
+        return {"status": "finished", "done": 0, "failed": 0, "report": None, "waiting": st["undecided"],
+                "undecided_pages": st["undecided_pages"]}
     put_back = 0
     if st["clashes"]:  # safety net (#129): the rest is done; clashing cards come back for a new choice
         m = _open(cfg)
@@ -421,8 +418,10 @@ def process(cfg, scope: str, batch: str = "", field: str = "", rtype: str = "") 
     if scope == "reviews":
         say(f"Processing {st['decided']:,} chosen card(s) for {what}" +
             (f"; {st['undecided']:,} without a choice stay waiting" if st["undecided"] else ""))
-    else:
-        say(f"Processing {st['total']:,} {scope} for {what}")
+    else:  # only photos whose card is fully decided (#23); the rest wait, nothing refused
+        say(f"Processing {st['decided']:,} decided photo(s) on the Conflicts tab for {what}" +
+            (f"; {st['undecided']:,} not fully decided stay waiting (page(s) "
+             f"{', '.join(map(str, st['undecided_pages'][:40]))})" if st["undecided"] else ""))
     status_ = "finished"
     try:
         if scope == "conflicts":
@@ -444,61 +443,81 @@ def process(cfg, scope: str, batch: str = "", field: str = "", rtype: str = "") 
     say(f"Done: {done:,}" + (f", closed with nothing left to do: {closed:,}" if closed else "") +
         f", couldn't be done: {failed:,}" + (" (they keep their choice - see the report)" if failed else "") +
         (f", put back to choose again: {put_back:,}" if put_back else ""))
+    if scope == "conflicts" and st["undecided"]:
+        say(f"Waiting (not fully decided): {st['undecided']:,} photo(s)")
     return {"status": status_, "done": done, "failed": failed, "closed": closed, "put_back": put_back,
-            "report": str(report)}
+            "report": str(report), "waiting": st["undecided"], "undecided_pages": st["undecided_pages"]}
 
 
 def _process_conflicts(cfg, batch: str, field: str, rows_out: list) -> None:
+    """One card per photo (#23): only photos whose every section has a choice. Moves, Not the same photo and write
+    failures are done section by section first; then the chosen date/time, location and place go into the photo in
+    one write."""
     from imagepipe.phase2.run import Phase2
 
     p = Phase2(cfg)
     try:
-        todo = _rows(p.m.db, "conflicts", batch, field)
-        with Progress(f"Conflicts {batch or 'all batches'}", total=len(todo)) as prog:
-            for c in todo:
-                f = p.row(c["file_id"])
-                prog.update(extra=Path(f["current_path"] or "").name if f else str(c["id"]))
-                now = p.m.db.execute("SELECT status FROM conflicts WHERE id=?", (c["id"],)).fetchone()
-                if now is None or now[0] != "pending":  # settled by an earlier choice (e.g. not the same photo)
-                    rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
-                                     f["current_path"] if f else "", c["choice"], "closed",
-                                     "settled by an earlier choice in this run"])
-                    continue
-                try:
-                    ns = json.loads(c["notsame_ids"]) if "notsame_ids" in c.keys() and c["notsame_ids"] else []
-                    moves = mv.load(c["moves"] if "moves" in c.keys() else None)
-                    if moves:  # photos moved on their own first (#10); then whatever the card still has to do
-                        res = conflict_moves(p, c, moves)
-                        if res is not None:
-                            ok, msg = True, res
-                            rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
-                                             f["current_path"] if f else "", "moves", "done", msg[:300]])
-                            continue
-                        c = p.m.db.execute("SELECT c.*, f.batch AS batch FROM conflicts c JOIN files f ON "
-                                           "f.id = c.file_id WHERE c.id=?", (c["id"],)).fetchone()
-                        ns = json.loads(c["notsame_ids"]) if c["notsame_ids"] else []
-                        if c["status"] != "pending" or not (c["choice"] or ns):
-                            rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
-                                             f["current_path"] if f else "", "moves", "done",
-                                             (c["note"] or "copies moved")[:300]])
-                            continue
-                    if c["choice"] == "notsame":  # not the same photo: the merged copy comes back (#116)
-                        res = p.not_same_conflict(c["id"])
-                    elif ns:  # only the copies ticked come back; the card then closes or keeps its choice (#135)
-                        res = p.not_same_copies(c["id"], ns, c["choice"])
-                    elif c["field"] == "write":
-                        res = p.resolve_write(c["id"], c["choice"], False)
-                    else:
-                        res = cf.resolve(p.m, p.tools, c["id"], c["choice"], False)
-                    ok = res["resolved"] == 1
-                    msg = res.get("message") or "; ".join(x["why"] for x in res["failed"]) or \
-                        ("done" if ok else "option not available")
-                except (ValueError, OSError) as exc:
-                    ok, msg = False, str(exc)
-                rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
-                                 f["current_path"] if f else "", c["choice"], "done" if ok else "failed", msg[:300]])
+        groups = [(fid, rs) for fid, rs in cf.photo_groups(p.m.db, "pending", field, batch)
+                  if all(cf.decided(r) for r in rs)]
+        with Progress(f"Conflicts {batch or 'all batches'}", total=len(groups), unit="photos") as prog:
+            for fid, rs in groups:
+                f = p.row(fid)
+                prog.update(extra=Path(f["current_path"] or "").name if f else str(fid))
+                plain = []
+                for c in rs:
+                    _process_section(p, c, f, rows_out, plain)
+                if plain:
+                    f = p.row(fid)
+                    try:
+                        res = cf.resolve_photo(p.m, p.tools, [c["id"] for c in plain])
+                        ok = res["resolved"] == len(plain)
+                        msg = res.get("message") or "; ".join(x["why"] for x in res["failed"])
+                    except (ValueError, OSError) as exc:
+                        ok, msg = False, str(exc)
+                    for c in plain:
+                        rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "",
+                                         f["current_path"] if f else "", c["choice"], "done" if ok else "failed",
+                                         msg[:300]])
     finally:
         p.close()
+
+
+def _process_section(p, c, f, rows_out: list, plain: list) -> None:
+    """One section of a photo's card. A plain date/location/place choice is put in `plain` for the photo's one
+    write; everything else is done here."""
+    def out(choice, result, msg):
+        rows_out.append([c["id"], c["field"], c["batch"], f["pipeline_id"] if f else "", f["current_path"] if f else "",
+                         choice, result, msg[:300]])
+
+    now = p.m.db.execute("SELECT status FROM conflicts WHERE id=?", (c["id"],)).fetchone()
+    if now is None or now[0] != "pending":  # settled by an earlier choice (e.g. the photo was moved)
+        return out(c["choice"], "closed", "settled by an earlier choice in this run")
+    try:
+        ns = json.loads(c["notsame_ids"]) if "notsame_ids" in c.keys() and c["notsame_ids"] else []
+        moves = mv.load(c["moves"] if "moves" in c.keys() else None)
+        if moves:  # photos moved on their own first (#10); then whatever the section still has to do
+            res = conflict_moves(p, c, moves)
+            if res is not None:
+                return out("moves", "done", res)
+            c = p.m.db.execute("SELECT c.*, f.batch AS batch FROM conflicts c JOIN files f ON f.id = c.file_id "
+                               "WHERE c.id=?", (c["id"],)).fetchone()
+            ns = json.loads(c["notsame_ids"]) if c["notsame_ids"] else []
+            if c["status"] != "pending" or not (c["choice"] or ns):
+                return out("moves", "done", c["note"] or "copies moved")
+        if c["choice"] == "notsame":  # not the same photo: the merged copy comes back (#116)
+            res = p.not_same_conflict(c["id"])
+        elif ns:  # only the copies ticked come back; the section then closes or keeps its choice (#135)
+            res = p.not_same_copies(c["id"], ns, c["choice"])
+        elif c["field"] == "write":
+            res = p.resolve_write(c["id"], c["choice"], False)
+        else:
+            plain.append(c)
+            return None
+        ok = res["resolved"] == 1
+        msg = res.get("message") or "; ".join(x["why"] for x in res["failed"]) or ("done" if ok else "option not available")
+    except (ValueError, OSError) as exc:
+        ok, msg = False, str(exc)
+    out(c["choice"], "done" if ok else "failed", msg)
 
 
 def conflict_moves(p, c, moves: dict[int, str]) -> str | None:

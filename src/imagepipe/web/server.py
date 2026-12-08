@@ -555,13 +555,13 @@ class App:
         try:
             db = self._manifest_ro()
             if db is None:
-                return {"rows": [], "total": 0, "pending": {}}
+                return {"rows": [], "cards": [], "total": 0, "pending": {}}
             with db:
                 from imagepipe.phase3.recheck import outdated_count
 
-                res = cf.listing(db, q.get("status") or "pending", q.get("field") or "",
-                                 min(int(q.get("limit") or 25), 200), int(q.get("offset") or 0),
-                                 q.get("batch") or "", q.get("undecided") in ("1", "true"))
+                res = cf.photo_listing(db, q.get("status") or "pending", q.get("field") or "",
+                                       min(int(q.get("limit") or 25), 200), int(q.get("offset") or 0),
+                                       q.get("batch") or "", q.get("undecided") in ("1", "true"))  # a card per photo
                 res["outdated"] = outdated_count(db, "conflicts")
                 ids = {i for r in res["rows"] for i in [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
                 cats = {r[0]: r[1] for r in db.execute(
@@ -569,6 +569,8 @@ class App:
                 for r in res["rows"]:  # each photo's own category: not offered in its Move to list (#10)
                     r["categories"] = {str(i): cats.get(i) or "images" for i in
                                        [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
+                for c in res["cards"]:
+                    c["categories"] = {str(i): cats.get(i) or "images" for i in c["photos"]}
             from imagepipe import endpoints
 
             try:
@@ -579,7 +581,7 @@ class App:
                 res["move_list"] = []
             return res
         except sqlite3.OperationalError:
-            return {"rows": [], "total": 0, "pending": {}}
+            return {"rows": [], "cards": [], "total": 0, "pending": {}}
 
     def resolve_conflict(self, body: dict) -> dict:
         from imagepipe.manifest import Manifest

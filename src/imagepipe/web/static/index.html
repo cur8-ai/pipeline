@@ -90,6 +90,7 @@
   .conf .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
   .conf .thumbs figure { margin:0; font-size:11px; color:var(--muted); text-align:center; }
   .conf .thumbs img { max-width:180px; max-height:180px; border:1px solid var(--line); border-radius:6px; display:block; }
+  .conf .cfsec { border-top:1px dashed var(--line); padding-top:4px; }
   .conf table td { vertical-align:middle; } .conf tr.recrow td { background:rgba(47,91,211,.08); }
   a { color:var(--accent); }
   button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -503,10 +504,10 @@
     <div class="card">
       <h2>Conflicts</h2>
       <p class="sub">Dates and locations that disagree between copies of a photo, or between a photo and its Google
-        Takeout file, and photos whose ID couldn't be written into the file. Clicking an option only <b>chooses</b> it;
-        Previous, Next and the page list save the page's choices. Nothing is written or moved until you press
-        <b>Process batch</b>, which checks every conflict in the batch has a choice first. The photo waits as pending
-        meanwhile. A location recommendation is only ever a suggestion.</p>
+        Takeout file, and photos whose ID couldn't be written into the file. One card per photo, with a section for each
+        field that disagrees. Clicking an option only <b>chooses</b> it; Previous, Next and the page list save the page's
+        choices. Nothing is written or moved until you press <b>Process</b>, which does the photos whose every section
+        has a choice; the others wait. A location recommendation is only ever a suggestion.</p>
       <div class="row">
         <select id="cf-field"><option value="">everything</option><option value="date">dates</option><option value="gps">locations</option><option value="place">place guesses</option><option value="write">write failed</option></select>
         <select id="cf-status"><option value="pending">waiting</option><option value="resolved">resolved</option></select>
@@ -516,10 +517,10 @@
       </div>
       <div class="batchbar" id="cf-bar"><span id="cf-progress"></span>
         <button class="b" id="cf-next-undecided">Go to next undecided</button>
-        <span class="muted">Conflicts without a choice on this page:</span>
+        <span class="muted">Sections without a choice on this page:</span>
         <select id="cf-bulk"><option value="recommended">recommended value</option></select>
-        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every conflict on this page that has no choice yet the option picked here, where that conflict has it: the recommended value, or a source / write-failed option. Conflicts you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process batch.">?</span>
-        <button class="b danger" id="cf-process">Process batch</button><span class="hi" title="Saves this page, then checks every conflict in the chosen batch (or every batch) has a choice. If any hasn't, it lists the pages to look at and does nothing. Otherwise it runs as a job: the chosen dates and locations are written into the photos, and write failures are acted on. One that can't be done keeps its choice and stays waiting.">?</span></div>
+        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every section on this page that has no choice yet the option picked here, where that section has it: the recommended value, or a source / write-failed option. Sections you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process.">?</span>
+        <button class="b danger" id="cf-process">Process</button><span class="hi" title="Saves this page, then runs as a job for the photos whose card is fully decided (every section has a choice), in the chosen type and batch: each photo's chosen date, location and place are written into it in one go, and write failures are acted on. Photos not fully decided stay waiting; the message lists their pages. One that can't be done keeps its choices and stays waiting.">?</span></div>
       <div class="warn-banner" id="cf-outdated" hidden><span id="cf-outdated-text"></span>
         <button class="b" data-recheck="cf" data-dry="1">Re-check (dry run)</button>
         <button class="b" data-recheck="cf">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
@@ -1205,14 +1206,15 @@ async function processBatch(scope, prefix, kind, field) {
   await loadBar(scope, prefix, field);
   const st = STAT[scope], batch = $(`#${prefix}-batch`).value, what = batch ? `batch ${batch}` : "every batch";
   if (!st.total) return showMsg($(`#${prefix}-msg`), `Nothing waiting for ${what}.`, true);
-  if (st.undecided) return showHtml($(`#${prefix}-msg`), `${st.undecided.toLocaleString()} of ${st.total.toLocaleString()} ` +
-    `card(s) in ${esc(what)} have no choice yet - nothing was done. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
+  if (!st.decided) return showHtml($(`#${prefix}-msg`), `No photo in ${esc(what)} is fully decided yet - nothing to process. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
   const clash = st.clashes.length ? `\n\n${st.clashes.length} photo(s) have clashing choices: those cards are put back here to choose again (with a note), and everything else is done.` : "";
-  if (!confirm(`Process ${st.total.toLocaleString()} choice(s) for ${what}?${clash}\n\n` + (scope === "reviews" ?
+  const wait = st.undecided ? `\n\n${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting.` : "";
+  if (!confirm(`Process ${st.decided.toLocaleString()} decided photo(s) for ${what}?${wait}${clash}\n\n` + (scope === "reviews" ?
       "Photos MOVE as chosen, duplicates are merged into the kept copy, and album pages chosen for ScanSplitter are sent there." :
       "Chosen dates and locations are WRITTEN into the photos, and write failures are acted on (files may MOVE)."))) return;
   try { await api("/api/job/start", {kind, options: {batch, field: field || ""}}); lineCount = 0; $("#log").textContent = "";
-    showMsg($(`#${prefix}-msg`), "Started - follow it on the Run tab. Come back here when it has finished.", true); poll(); }
+    showHtml($(`#${prefix}-msg`), `Started: ${st.decided.toLocaleString()} decided photo(s) - follow it on the Run tab.` +
+      (st.undecided ? ` ${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting, on page(s) ` + pageLinks(prefix, st.undecided_pages) : ""), true); poll(); }
   catch (e) { showMsg($(`#${prefix}-msg`), e.message, false); }
 }
 // what each Run tab step has waiting (#139)
@@ -1276,51 +1278,34 @@ async function loadConflicts(off) {
   CF_MOVE = r.move_list || [];
   if (cfOff && cfOff >= r.total) return loadConflicts(Math.max(0, Math.floor((r.total - 1) / CF_PAGE) * CF_PAGE));
   const p = r.pending || {};
-  $("#cf-count").textContent = `${r.total.toLocaleString()} shown - waiting: ${(p.date || 0).toLocaleString()} dates, ${(p.gps || 0).toLocaleString()} locations, ${(p.write || 0).toLocaleString()} write failed`;
+  $("#cf-count").textContent = `${r.total.toLocaleString()} photo(s) shown - waiting: ${(r.photos_waiting || 0).toLocaleString()} photo(s) with ${(p.date || 0).toLocaleString()} date, ${(p.gps || 0).toLocaleString()} location, ${(p.place || 0).toLocaleString()} place guess, ${(p.write || 0).toLocaleString()} write failed`;
   $("#cf-bar").hidden = !pendingView; showOutdated("cf", pendingView ? r.outdated : 0);
-  Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]);
-  $("#cf-list").innerHTML = r.rows.map(c => {
-    CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
-    const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
-    const ids = [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])];
-    const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
-    const pending = c.status === "pending";
-    const canNs = pending ? (c.notsame_copies || []) : [];
-    const cm = cfMoves(c);
-    const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
-      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}
-      ${pending ? pmSel("conflicts", c.id, {id, category: (c.categories || {})[id]}, cm[id]) : ""}</figure>`).join("");
-    const rec = c.recommended;
-    const write = c.field === "write";
-    const help = x => write ? `${x.source}: ${x.note || ""} - done when the batch is processed.` :
-      (x.none ? "Nothing is written: the photo stays without a location." :
-      `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when the batch is processed.`);
-    const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
-    const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
-      <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
-      <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When the batch is processed: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This conflict closes, and the two are never matched again.")}</td></tr>` : "";
-    const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
-      (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
-      rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
-        <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
-        <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
-    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined || (DIRTY.conflicts[c.id] || {}).moves !== undefined;
-    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length || Object.keys(cm).length) ? " decided" : "";
-    return `<div class="conf${cls}"><div class="row" style="justify-content:space-between">
-        <b>${CF_TITLE[c.field] || c.field} - ${esc(c.pipeline_id || "")}</b>
-        <span class="muted">card ${c.id} - batch ${esc(c.batch || "")}</span></div>
-      <div class="path muted">${esc(c.current_path || "")}</div>
-      ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+  Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]); Object.keys(CF_CARDS).forEach(k => delete CF_CARDS[k]);
+  // one card per photo (0.14.1, #23): each disagreeing field is a section with its own options
+  $("#cf-list").innerHTML = (r.cards || []).map(card => {
+    CF_CARDS[card.file_id] = card;
+    const pending = card.status === "pending", cm = cardMoves(card);
+    const nsAll = new Set(), canAll = new Set();
+    card.sections.forEach(c => { CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
+      ((DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || [])).forEach(i => nsAll.add(i));
+      if (pending) (c.notsame_copies || []).forEach(i => canAll.add(i)); });
+    const secOf = id => card.sections.find(c => (c.notsame_copies || []).includes(id));
+    const thumbs = card.photos.map(id => { const sec = secOf(id);
+      return `<figure class="${nsAll.has(id) ? "ns" : ""}" data-fig="${card.file_id}:${id}">${thumbImg(id, id === card.file_id ? "kept copy" : "other copy")}
+      ${id === card.file_id ? "kept copy" : "other copy"}${canAll.has(id) && sec ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${sec.id}" data-nsfile="${id}"${nsAll.has(id) ? " checked" : ""}> Not the same photo</label>` : ""}
+      ${pending ? pmSel("conflicts", "p" + card.file_id, {id, category: (card.categories || {})[id]}, cm[id]) : ""}</figure>`; }).join("");
+    const secs = card.sections.map(c => cfSection(c, pending)).join("");
+    return `<div class="conf" data-cfcard="${card.file_id}"><div class="row" style="justify-content:space-between">
+        <b>${esc(card.pipeline_id || "")} <span class="pill" data-cfchip="${card.file_id}"></span></b>
+        <span class="muted">${card.sections.length} section(s) - batch ${esc(card.batch || "")}</span></div>
+      <div class="path muted">${esc(card.current_path || "")}</div>
       <div class="thumbs">${thumbs}</div>
-      ${canNs.length > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
-      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", c.id)}</div>` : ""}
-      <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
-      ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
-        give all ${c.similar.toLocaleString()} similar conflict(s) the same choice</label>${HELP("When this page is saved, every similar waiting conflict (same kind, same cause) gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
-        : `<div class="muted" style="margin-top:6px">No similar conflicts.</div>`)
-        : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+      ${canAll.size > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
+      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", "p" + card.file_id)}</div>` : ""}
+      ${secs}
     </div>`;
   }).join("") || `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
+  Object.values(CF_CARDS).forEach(card => cfRefresh(card.file_id));
   $$("[data-ns]").forEach(x => x.onchange = () => {   // per-copy Not the same photo (#135)
     const id = Number(x.dataset.ns), c = CF_ROWS[id], d = DIRTY.conflicts[id] || {};
     const ticked = $$(`[data-ns="${id}"]`).filter(b => b.checked).map(b => Number(b.dataset.nsfile));
@@ -1328,39 +1313,77 @@ async function loadConflicts(off) {
     const val = choice && choice !== "notsame" ? (choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice)) : null;
     if (choice === "notsame" || (val && ticked.includes(val.file_id) && val.file_id !== c.file_id)) choice = "";  // that value leaves with its copy
     DIRTY.conflicts[id] = {...d, choice, notsame: ticked};
-    $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
+    $$(`[data-fig^="${c.file_id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
     $$(`[data-nsrow^="${id}:"]`).forEach(r => { const fid = Number(r.dataset.nsrow.split(":")[1]);
       r.classList.toggle("nsrow", !!fid && fid !== c.file_id && ticked.includes(fid)); });
-    chooseButtons("conflicts", id, choice); markCard(x, "", "x");
+    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
     loadBar("conflicts", "cf", $("#cf-field").value);
   });
   $$("[data-pick]").forEach(b => b.onclick = () => {
     const id = Number(b.dataset.pick), cur = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
     const choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
-    const prev = DIRTY.conflicts[id] || {};
+    const prev = DIRTY.conflicts[id] || {}, c = CF_ROWS[id];
     DIRTY.conflicts[id] = {...prev, choice, similar};
     if (choice === "notsame") { DIRTY.conflicts[id].notsame = []; $$(`[data-ns="${id}"]`).forEach(x => { x.checked = false; });
-      $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.remove("ns")); $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
-    else { const c = CF_ROWS[id], ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
+      $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
+    else { const ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
       const val = choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice);
       if (val && ns.includes(val.file_id) && val.file_id !== c.file_id) {
         delete DIRTY.conflicts[id].choice; return showMsg($("#cf-msg"), "That value comes from a copy ticked Not the same photo - untick it first, or choose another value.", false); } }
-    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined) delete DIRTY.conflicts[id];
-    chooseButtons("conflicts", id, choice); markCard(b, CF_SAVED[id] || "", choice);
+    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined && prev.moves === undefined) delete DIRTY.conflicts[id];
+    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
     loadBar("conflicts", "cf", $("#cf-field").value);
   });
   $$("[data-similar]").forEach(x => x.onchange = () => {
     const id = Number(x.dataset.similar), choice = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
-    if (choice) DIRTY.conflicts[id] = {choice, similar: x.checked};
+    if (choice) DIRTY.conflicts[id] = {...(DIRTY.conflicts[id] || {}), choice, similar: x.checked};
   });
   fillPager("cf", r.total, cfOff, CF_PAGE);
-  // the page's bulk choices (#105): the recommendation, or any option the conflicts on this page have
+  // the page's bulk choices (#105): the recommendation, or any option the sections on this page have
   const opts = new Map();
-  r.rows.forEach(c => { CF_ROWS[c.id] = c; c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
+  r.rows.forEach(c => { c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
   $("#cf-bulk").innerHTML = `<option value="recommended">recommended value</option>` +
     [...opts].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
   if (pendingView) loadBar("conflicts", "cf", $("#cf-field").value);
 }
+function cfSection(c, pending) {   // one field of a photo's card: its options, Not the same photo, similar
+  const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
+  const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+  const rec = c.recommended, write = c.field === "write";
+  const help = x => write ? `${x.source}: ${x.note || ""} - done when you process.` :
+    (x.none ? "Nothing is written: the photo stays without a location." :
+    `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when you process.`);
+  const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
+  const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
+    <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
+    <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When you process: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This section closes, and the two are never matched again.")}</td></tr>` : "";
+  const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
+    (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
+    rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
+      <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
+      <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
+  return `<div class="cfsec" data-cfsec="${c.id}"><div class="row" style="justify-content:space-between;margin-top:8px">
+      <b>${CF_TITLE[c.field] || c.field} <span class="pill" data-secchip="${c.id}"></span></b><span class="muted">section ${c.id}</span></div>
+    ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+    <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
+    ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
+      give all ${c.similar.toLocaleString()} similar ${esc((CF_TITLE[c.field] || c.field).toLowerCase())} section(s) the same choice</label>${HELP("When this page is saved, every similar waiting section (same kind, same cause) on any photo gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
+      : `<div class="muted" style="margin-top:6px">No similar ones.</div>`)
+      : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+  </div>`;
+}
+const secDecided = c => { const d = DIRTY.conflicts[c.id] || {};
+  return !!((d.choice ?? c.choice) || (d.notsame ?? (c.notsame_ids || [])).length || Object.keys(d.moves ?? (c.moves || {})).length); };
+function cfRefresh(fid) {   // the card's status chip: decided when every section is
+  const card = CF_CARDS[fid], el = $(`[data-cfcard="${fid}"]`); if (!card || !el) return;
+  if (card.status !== "pending") { $(`[data-cfchip="${fid}"]`).textContent = "resolved"; return; }
+  const done = card.sections.filter(secDecided).length, all = done === card.sections.length;
+  const dirty = card.sections.some(c => DIRTY.conflicts[c.id]);
+  card.sections.forEach(c => { const chip = $(`[data-secchip="${c.id}"]`); if (chip) chip.textContent = secDecided(c) ? "chosen" : "to choose"; });
+  $(`[data-cfchip="${fid}"]`).textContent = all ? "decided" : `${done} of ${card.sections.length} chosen`;
+  el.classList.toggle("unsaved", dirty); el.classList.toggle("decided", all && !dirty);
+}
+const CF_CARDS = {};
 const CF_ROWS = {};
 $("#cf-bulk-go").onclick = () => {
   const key = $("#cf-bulk").value; let n = 0;
@@ -1368,11 +1391,11 @@ $("#cf-bulk-go").onclick = () => {
     if (c.status !== "pending" || ((DIRTY.conflicts[c.id] || {}).choice ?? c.choice) || !$(`[data-pick="${c.id}"]`)) return;
     const ok = key === "recommended" ? c.field !== "write" && !!c.recommended : c.candidates.some(x => x.key === key);
     if (!ok) return;
-    DIRTY.conflicts[c.id] = {choice: key, similar: false};
-    chooseButtons("conflicts", c.id, key); markCard($(`[data-pick="${c.id}"]`), c.choice || "", key); n++;
+    DIRTY.conflicts[c.id] = {...(DIRTY.conflicts[c.id] || {}), choice: key, similar: false};
+    chooseButtons("conflicts", c.id, key); cfRefresh(c.file_id); n++;
   });
   loadBar("conflicts", "cf", $("#cf-field").value);
-  showMsg($("#cf-msg"), `${n} conflict(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
+  showMsg($("#cf-msg"), `${n} section(s) on this page given a choice - check them, then Next or Process saves them.`, true);
 };
 $("#cf-field").onchange = () => goConflicts(0); $("#cf-status").onchange = () => goConflicts(0);
 $("#cf-batch").onchange = () => goConflicts(0); $("#cf-undecided").onchange = () => goConflicts(0);
@@ -1483,6 +1506,7 @@ function mallHtml(scope, key) {
 }
 const rvMoves = it => { const d = DIRTY.reviews[rvKey(it)]; return {...((d && d.moves !== undefined) ? d.moves : (it.moves || {}))}; };
 const cfMoves = c => { const d = DIRTY.conflicts[c.id]; return {...((d && d.moves !== undefined) ? d.moves : (c.moves || {}))}; };
+const cardMoves = card => Object.assign({}, ...card.sections.map(cfMoves));   // a photo card's moves (#23)
 function setRvMoves(it, moves) {
   const k = rvKey(it), prev = DIRTY.reviews[k] || {}, n = Object.keys(moves).length;
   if (it.type === "group") {
@@ -1498,26 +1522,32 @@ function setRvMoves(it, moves) {
   $$(`[data-pm="reviews"][data-pmkey="${k}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
   $(`[data-card="${it.id}"]`).classList.add("unsaved"); loadBar("reviews", "rv");
 }
-function setCfMoves(c, moves) {
-  const prev = DIRTY.conflicts[c.id] || {};
-  const choice = String(c.file_id) in moves ? "" : (prev.choice ?? CF_SAVED[c.id] ?? "");
-  DIRTY.conflicts[c.id] = {...prev, choice, moves};
-  $$(`[data-pm="conflicts"][data-pmkey="${c.id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
-  chooseButtons("conflicts", c.id, choice); markCard($(`[data-pm="conflicts"][data-pmkey="${c.id}"]`) || $(`[data-pick="${c.id}"]`), "", "x");
+function setCfMoves(card, moves) {   // stored on each section, with that section's photos
+  const own = String(card.file_id) in moves;
+  card.sections.forEach(c => {
+    const ids = new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)].map(String));
+    const sm = Object.fromEntries(Object.entries(moves).filter(([k]) => ids.has(k)));
+    const prev = DIRTY.conflicts[c.id] || {};
+    const choice = own ? "" : (prev.choice ?? CF_SAVED[c.id] ?? "");
+    DIRTY.conflicts[c.id] = {...prev, choice, moves: sm};
+    chooseButtons("conflicts", c.id, choice);
+  });
+  $$(`[data-pm="conflicts"][data-pmkey="p${card.file_id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
+  cfRefresh(card.file_id);
   loadBar("conflicts", "cf", $("#cf-field").value);
 }
 document.addEventListener("change", e => {
   const sel = e.target.closest("[data-pm]"); if (!sel) return;
   const key = sel.dataset.pmkey, fid = sel.dataset.pmfile;
-  if (sel.dataset.pm === "conflicts") { const c = CF_ROWS[key], m = cfMoves(c); if (sel.value) m[fid] = sel.value; else delete m[fid]; return setCfMoves(c, m); }
+  if (sel.dataset.pm === "conflicts") { const card = CF_CARDS[String(key).replace(/^p/, "")], m = cardMoves(card); if (sel.value) m[fid] = sel.value; else delete m[fid]; return setCfMoves(card, m); }
   const it = RV_ITEMS[String(key).replace(/^g/, "")], m = rvMoves(it); if (sel.value) m[fid] = sel.value; else delete m[fid]; setRvMoves(it, m);
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-mallgo]"); if (!b) return;
   const scope = b.dataset.mallgo, key = b.dataset.mallkey, to = $(`[data-mall="${scope}"][data-mallkey="${key}"]`).value;
   if (!to) return showMsg($(scope === "conflicts" ? "#cf-msg" : "#rv-msg"), "Pick a place in the Move all list first.", false);
-  if (scope === "conflicts") { const c = CF_ROWS[key], m = {};
-    [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])].forEach(id => { m[id] = to; }); return setCfMoves(c, m); }
+  if (scope === "conflicts") { const card = CF_CARDS[String(key).replace(/^p/, "")], m = {};
+    card.photos.forEach(id => { m[id] = to; }); return setCfMoves(card, m); }
   const it = RV_ITEMS[String(key).replace(/^g/, "")], m = {};
   (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).forEach(f => { m[f.id] = to; });
   setRvMoves(it, m);

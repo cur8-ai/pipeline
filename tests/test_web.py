@@ -345,7 +345,8 @@ def test_endpoints_in_settings_schema(tmp_path, monkeypatch):
 
 
 def test_conflicts_staged_choices_then_process(tmp_path, monkeypatch):
-    """0.9.6: a choice is only saved (similar ones too); Process batch refuses while one has no choice."""
+    """0.9.6: a choice is only saved (similar ones too). 0.14.1 (#23): Process does the decided photos only; the
+    others stay waiting."""
     import shutil as _sh
 
     if _sh.which("exiftool") is None:
@@ -374,18 +375,20 @@ def test_conflicts_staged_choices_then_process(tmp_path, monkeypatch):
     st = decisions.status(cfg, "conflicts", batch)
     assert (st["total"], st["decided"], st["undecided_pages"]) == (3, 1, [1])
     assert app.conflicts({"undecided": "1"})["total"] == 2
-    with pytest.raises(decisions.NotReady, match="2 of 3"):
-        decisions.process(cfg, "conflicts", batch)
-    assert app.meta()["conflicts_pending"] == 3                         # nothing written
+    res = decisions.process(cfg, "conflicts", batch)
+    assert (res["done"], res["waiting"], res["undecided_pages"]) == (1, 2, [1])
+    assert app.meta()["conflicts_pending"] == 2                         # the undecided two wait
+    rows = app.conflicts({})["rows"]
+    assert len(rows) == 2 and rows[0]["similar"] == 1
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     try:
         out = post(base, "/api/decisions/save", {"scope": "conflicts",
                                                  "items": [{"id": rows[0]["id"], "choice": "takeout", "similar": True}]})
-        assert out["similar"] == 2
+        assert out["similar"] == 1
         st = get(base, f"/api/decisions/status?scope=conflicts&batch={batch}&page_size=25")
-        assert st["undecided"] == 0 and st["batches"] == [{"name": batch, "total": 3, "decided": 3}]
+        assert st["undecided"] == 0 and st["batches"] == [{"name": batch, "total": 2, "decided": 2}]
         assert "error" in post(base, "/api/conflicts/resolve", {"id": rows[0]["id"], "choice": "takeout"})
         with urllib.request.urlopen(f"{base}/api/thumb?file_id={rows[0]['file_id']}&size=1080", timeout=30) as r:
             from PIL import Image as _Im
@@ -395,7 +398,7 @@ def test_conflicts_staged_choices_then_process(tmp_path, monkeypatch):
     finally:
         httpd.shutdown()
     res = decisions.process(cfg, "conflicts", batch)
-    assert (res["done"], res["failed"]) == (3, 0) and app.meta()["conflicts_pending"] == 0
+    assert (res["done"], res["failed"]) == (2, 0) and app.meta()["conflicts_pending"] == 0
     assert build_argv("process-conflicts", {"batch": batch, "field": "date"}) == \
         ["phase3", "process", "--scope", "conflicts", "--batch", batch, "--field", "date"]
     assert build_argv("process-reviews", {}) == ["phase3", "process", "--scope", "reviews"]
@@ -565,8 +568,15 @@ def _page_fixture():
                 "choice": "moves", "moves": {"21": "sorted/documents"}, "file": file1, "other": file2,
                 "detail": {"emb": 97, "hash": 95}}]
     conflict["moves"] = {"12": "sorted/documents"}
-    return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 1}, "outdated": 0,
-                                       "rows": [conflict, done, gps]},
+    gps11 = dict(gps, id=10, file_id=11, candidates=[{"key": "takeout", "source": "takeout", "lat": -27.4, "lon": 153.0,
+                                                      "file_id": 12}])
+    card = lambda secs, st: {"file_id": secs[0]["file_id"], "pipeline_id": secs[0]["pipeline_id"], "batch": "b1",  # noqa: E731
+                             "current_path": "/x/a.jpg", "status": st, "sections": secs,
+                             "photos": sorted({secs[0]["file_id"]} | {x["file_id"] for c in secs for x in c["candidates"]}),
+                             "decided": False}
+    cards = [card([conflict, gps11], "pending"), card([gps], "pending"), card([done], "resolved")]  # one per photo (#23)
+    return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 2}, "outdated": 0, "photos_waiting": 2,
+                                       "cards": cards, "rows": [conflict, gps11, gps, done]},
                     "/api/reviews": {"total": 6, "outdated": 0, "items": reviews,
                                      "move_list": [{"key": "sorted/documents", "label": "documents"}]},
                     "/api/decisions/status": {"batches": [{"name": "b1", "decided": 0, "total": 3}], "decided": 0,
@@ -605,8 +615,58 @@ def test_page_script_draws_conflict_and_review_cards(tmp_path):
                        timeout=60)
     assert p.returncode == 0, p.stderr
     out = json.loads(p.stdout)
-    assert out["#cf-list"].count('class="conf') == 3 and "Not the same photo" in out["#cf-list"]
+    assert out["#cf-list"].count('class="conf"') == 3 and "Not the same photo" in out["#cf-list"]
+    assert out["#cf-list"].count('class="cfsec"') == 4 and "2 section(s)" in out["#cf-list"]
     assert 'data-card="31"' in out["#rv-list"] and 'data-card="32"' in out["#rv-list"]
     assert "Keep enhanced" in out["#rv-list"] and "enh=21" in out["#rv-list"] and "Move all" in out["#rv-list"]
     assert "move on its own" in out["#rv-list"] and "Move all" in out["#cf-list"]
     assert "face=1" in out["#pp-list"] and "Leave unnamed" in out["#pp-list"] and "Remove" in out["#pp-list"]
+
+
+def test_one_conflict_card_per_photo(tmp_path, monkeypatch):
+    """0.14.1 #23: a photo's date and location disagreements are one card with two sections; it is decided only when
+    both are, and Process writes the photo once."""
+    import shutil as _sh
+
+    if _sh.which("exiftool") is None:
+        pytest.skip("exiftool not installed")
+    from tests.test_phase2 import jpeg, make_cfg
+
+    from imagepipe.manifest import Manifest
+    from imagepipe.phase2 import conflicts as cf
+    from imagepipe.phase2 import meta
+    from imagepipe.phase2.run import run_phase2
+    from imagepipe.phase3 import decisions
+
+    cfg, stack = make_cfg(tmp_path, monkeypatch)
+    images = stack / "sorted" / "images"
+    images.mkdir(parents=True)
+    (images / "a.jpg").write_bytes(jpeg(date="2020:01:05 14:00:00", color=(90, 20, 20)))
+    run_phase2(cfg)
+    m = Manifest(cfg.manifest, cfg.tz)
+    fid = m.db.execute("SELECT id FROM files").fetchone()[0]
+    d = cf.add(m, fid, "date", "date:test", [{"key": "a", "source": "camera", "date": "2020:01:05 14:00:00"},
+                                            {"key": "b", "source": "takeout", "date": "2020:01:06 09:30:00"}], None)
+    g = cf.add(m, fid, "gps", "gps:test", [{"key": "x", "source": "takeout", "lat": -27.47, "lon": 153.02}], None)
+    m.db.execute("UPDATE files SET status='pending-conflict' WHERE id=?", (fid,))
+    m.db.commit()
+    m.close()
+    app = App(cfg.path)
+    res = app.conflicts({})
+    assert res["total"] == 1 and [s["field"] for s in res["cards"][0]["sections"]] == ["date", "gps"]
+    decisions.save(cfg, "conflicts", [{"id": d, "choice": "b"}])
+    st = decisions.status(cfg, "conflicts")
+    assert (st["total"], st["decided"]) == (1, 0)                        # half a card isn't decided
+    assert decisions.process(cfg, "conflicts")["done"] == 0
+    decisions.save(cfg, "conflicts", [{"id": g, "choice": "x"}])
+    writes = []
+    real = meta.safe_write
+    monkeypatch.setattr(meta, "safe_write", lambda *a, **k: writes.append(1) or real(*a, **k))
+    res = decisions.process(cfg, "conflicts")
+    assert (res["done"], res["failed"], res["waiting"]) == (2, 0, 0) and len(writes) == 1
+    m = Manifest(cfg.manifest, cfg.tz)
+    f = m.db.execute("SELECT * FROM files WHERE id=?", (fid,)).fetchone()
+    assert f["status"] == "processed" and f["date_taken"] == "2020:01:06 09:30:00" and abs(f["gps_lat"] + 27.47) < 1e-6
+    md = meta.read_meta(meta.Tools().r, f["current_path"])
+    m.close()
+    assert md["date"] == "2020:01:06 09:30:00" and abs(md["gps"][0] + 27.47) < 1e-5
