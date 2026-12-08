@@ -469,3 +469,42 @@ def test_final_write_twice_and_redo(tmp_path, monkeypatch):
         assert batch_summary(cfg)[0]["written"] == 1
     finally:
         fake.close()
+
+
+def test_face_tie_and_unexpected_error_never_stop_the_run(tmp_path, monkeypatch):
+    """0.14.2: two faces equally overlapping one face didn't compare (TypeError); and any unexpected error in one photo
+    is recorded against it while the run carries on."""
+    from imagepipe.step5.run import Step5, run_step5
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch, describe=False, faces=False)
+    try:
+        p = Step5(cfg)
+        try:
+            e = [1.0, 0, 0, 0]
+            monkeypatch.setattr(p.enh, "faces", lambda data: [{"box": FACE, "emb": e}] if data == b"a" else
+                                [{"box": [0.9, 0.9, 0.05, 0.05], "emb": e}, {"box": [0.0, 0.9, 0.05, 0.05], "emb": e}])
+            assert p.face_sim(b"a", b"b") == 0.0                       # tie at no overlap: face not found again
+        finally:
+            p.close()
+        img = stack / "sorted" / "images" / "p"
+        save(picture(530), img / "a.jpg", date="2011:03:04 10:00:00")
+        save(picture(531), img / "b.jpg", date="2011:03:04 11:00:00")
+        run_phase2(cfg)
+        finish_steps_3_4(cfg)
+        calls = []
+
+        def boom(self, f):
+            calls.append(f["id"])
+            if len(calls) == 1:
+                raise TypeError("something unexpected")
+            return "done"
+
+        monkeypatch.setattr(Step5, "enhance_one", boom)
+        res = run_step5(cfg, count=None)
+        assert res["status"] == "finished" and len(calls) == 2 and res["stats"]["errors"] == 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        notes = [r[0] for r in m.db.execute("SELECT note FROM p5_files WHERE note IS NOT NULL")]
+        m.close()
+        assert any("TypeError" in n for n in notes)
+    finally:
+        fake.close()

@@ -55,7 +55,9 @@ Run tab shows Step 5's progress and ETA across every batch of the run (#22).
    picture is a document and whether it looks accidental. The answer is capped in length and repeats are penalised
    so the model can't loop (0.14.1, #21). An empty answer or an error from Ollama about one photo is asked once more;
    still nothing -> an error recorded against that photo (it isn't marked described, the run carries on, and the next
-   run or Redo asks again, #17). Only Ollama itself being unreachable stops the run.
+   run or Redo asks again, #17). Only Ollama itself being unreachable stops the run. From 0.14.2 the same holds for
+   any unexpected error in any part of Step 5: it is recorded against that photo (Logs tab report, and `note` in
+   `p5_files`) and the run carries on.
    - **Final document check**: the model says document and the words read agree (Step 3's `ocr_words` rule) ->
      keyword `document/possible`, moved to `sorted/quarantine/document-possible`, no card.
    - **Blurry**: the score after enhancement (or the original's, if kept) below `blurry_score` (30) -> keyword
