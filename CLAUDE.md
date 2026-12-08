@@ -22,6 +22,8 @@ file pipeline (documents, email, code ...), not just images.
 - `src/imagepipe/step5/` - Step 5 (0.14.0): damage check, enhance + score, AI description, faces + People tab
   (`faces.py`), final write (`ops.py`), `gpu.py` (one GPU job at a time across Cur8 - Steps 3, 4, 5 take the turn); Redo Step 5
   (`run.batch_summary` / `run_redo`, 0.14.1)
+- `src/imagepipe/phase3/upright.py` (turn photos upright: Step 3 start + Tools > Turn upright, #33) and
+  `src/imagepipe/stacks.py` (kept-together photos, `stack/S...` keyword, Stacks view, backfill, #34)
 - `src/imagepipe/moving.py` (a photo in the flow moved to any endpoint - Move to on every card, #10) and
   `byname.py` (Tools > Files by name: Send to ScanSplitter #12, Move files #13)
 - `src/imagepipe/web/` - `imagepipe serve` web UI (stdlib only); `schema.py` describes every config key for the
