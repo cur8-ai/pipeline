@@ -15,6 +15,9 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.14.2** - Step 5: the face check no longer crashes when two faces in the enhanced picture overlap one face
+equally, and any unexpected error in one photo is recorded against that photo while the run carries on.
+
 **0.14.1** - Step 5 fixes: stops at the start with a clear message when cur8-enhance or Ollama is needed but not set
 up or answering (#15); an empty Ollama answer is an error for that photo, not "described" (#17); a final write with
 nothing to change is done (#18); cur8-enhance runs every model in full precision (#20); one photo's service error

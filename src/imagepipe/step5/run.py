@@ -34,7 +34,7 @@ from pathlib import Path
 
 from imagepipe.phase2 import meta
 from imagepipe.phase2.run import Phase2
-from imagepipe.phase3.features import MLDown, MLError
+from imagepipe.phase3.features import MLDown
 from imagepipe.progress import Progress
 from imagepipe.step5 import client as cl
 from imagepipe.step5 import faces as fc
@@ -174,7 +174,8 @@ class Step5(Phase2):
             return None
         low = 1.0
         for x in fa:
-            best = max((fc.iou(x["box"], y["box"]), y) for y in fb if y.get("emb")) if fb else (0, None)
+            cands = [(fc.iou(x["box"], y["box"]), y) for y in fb if y.get("emb")]
+            best = max(cands, key=lambda c: c[0]) if cands else (0, None)  # a tie never compares the faces
             if best[1] is None or best[0] < 0.3:
                 return 0.0
             va, vb = np.asarray(x["emb"], np.float32), np.asarray(best[1]["emb"], np.float32)
@@ -372,7 +373,7 @@ class Step5(Phase2):
                         raise
                     except MLDown as exc:  # the service went away mid-run: a whole-run problem
                         raise cl.ServiceDown(str(exc)) from exc
-                    except (OSError, ValueError, KeyError, MLError) as exc:  # one bad photo never stops the run (#21)
+                    except Exception as exc:  # noqa: BLE001 - one bad photo never stops the run (#21)
                         self.m.db.rollback()
                         ops.p5set(self.m.db, f["id"], note=f"{label}: {type(exc).__name__}: {exc}"[:300])
                         self.bump("errors")
@@ -441,7 +442,8 @@ class Step5(Phase2):
                         try:
                             rec(f, "final", ops.final_write(self, f, self.s5, self.s5.faces and self.enh is not None))
                             self.bump("finished")
-                        except (OSError, ValueError) as exc:
+                        except Exception as exc:  # noqa: BLE001 - one bad photo never stops the run
+                            self.m.db.rollback()
                             ops.p5set(self.m.db, f["id"], note=str(exc)[:300])
                             self.bump("errors")
                             rec(f, "final", f"error: {exc}"[:200])
