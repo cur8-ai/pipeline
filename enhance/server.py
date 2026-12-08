@@ -120,9 +120,7 @@ class Backend:
             from spandrel import ModelLoader
 
             m = ModelLoader().load_from_file(self._weights(key))
-            m.to(self.device).eval()
-            if self.device == "cuda":
-                m.half()
+            m.to(self.device).eval()  # full precision for every model (#20): same quality, no per-model exceptions
             self.models[key] = m
         return self.models[key]
 
@@ -150,8 +148,7 @@ class Backend:
         import numpy as np
 
         t = self.torch.from_numpy(np.asarray(im).astype(np.float32) / 255.0).permute(2, 0, 1).unsqueeze(0)
-        t = t.to(self.device)
-        return t.half() if self.device == "cuda" else t
+        return t.to(self.device)
 
     def _from_t(self, t):
         import numpy as np
@@ -185,7 +182,7 @@ class Backend:
             for im in ims:
                 im = im.copy()
                 im.thumbnail((1024, 1024))
-                t = self._to_t(im).float()
+                t = self._to_t(im)
                 with self.torch.no_grad():
                     musiq = float(self._iqa("musiq")(t).item())            # about 0-100
                     topiq = float(self._iqa("topiq_nr")(t).item()) * 100   # 0-1

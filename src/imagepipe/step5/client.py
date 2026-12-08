@@ -75,12 +75,31 @@ DESCRIBE_PROMPT = (
 )
 
 
-def describe(ollama: tuple[str, str], jpeg: bytes, max_tags: int) -> dict:
-    """Ask the vision model (Ollama) about one photo; keep_alive 0 is sent with the last call of a run instead."""
+def ollama_health(ollama: tuple[str, str]) -> None:
+    import urllib.request
+
+    url, _model = ollama
+    try:
+        with urllib.request.urlopen(f"{url.rstrip('/')}/api/tags", timeout=30) as r:
+            r.read()
+    except Exception as exc:  # noqa: BLE001
+        raise ServiceDown(f"can't reach Ollama at {url}: {exc}") from exc
+
+
+def describe(ollama: tuple[str, str], jpeg: bytes, max_tags: int, temperature: float = 0.0) -> dict:
+    """Ask the vision model (Ollama) about one photo. The answer is capped in length and repeats are penalised, so
+    the model can't loop (#21)."""
     url, model = ollama
-    res = _post(f"{url.rstrip('/')}/api/generate", {
-        "model": model, "prompt": DESCRIBE_PROMPT.replace("{n}", str(max_tags)), "images": [b64(jpeg)],
-        "stream": False, "format": "json", "options": {"temperature": 0}}, timeout=600)
+    try:
+        res = _post(f"{url.rstrip('/')}/api/generate", {
+            "model": model, "prompt": DESCRIBE_PROMPT.replace("{n}", str(max_tags)), "images": [b64(jpeg)],
+            "stream": False, "format": "json",
+            "options": {"temperature": temperature, "num_predict": 400, "repeat_penalty": 1.2, "repeat_last_n": 128}},
+            timeout=600)
+    except MLDown as exc:
+        raise ServiceDown(f"Ollama: {exc}") from exc
+    except MLError as exc:  # it answered with an error about this photo (e.g. a repeat loop)
+        raise PhotoError(str(exc)) from exc
     try:
         ans = json.loads(res.get("response") or "{}")
     except ValueError:
@@ -95,6 +114,22 @@ def describe(ollama: tuple[str, str], jpeg: bytes, max_tags: int) -> dict:
             tags.append(t)
     return {"description": desc, "tags": tags[:max_tags], "document": ans.get("document") is True,
             "accidental": ans.get("accidental") is True}
+
+
+def describe_retry(ollama: tuple[str, str], jpeg: bytes, max_tags: int) -> dict:
+    """describe(), asked once more (a little less strict) when the model loops or answers with nothing; still
+    nothing -> PhotoError, so the photo isn't marked described and the next run asks again (#17)."""
+    last = None
+    for temp in (0.0, 0.4):
+        try:
+            ans = describe(ollama, jpeg, max_tags, temp)
+        except PhotoError as exc:
+            last = exc
+            continue
+        if ans["description"]:
+            return ans
+        last = PhotoError("the vision model gave an empty answer")
+    raise PhotoError(f"no description after a retry: {last}")
 
 
 def ollama_unload(ollama: tuple[str, str] | None) -> None:

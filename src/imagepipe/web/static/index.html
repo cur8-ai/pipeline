@@ -382,6 +382,17 @@
           <div class="when">When: once, before the first Step 5 run.</div></div>
         <div class="do"><button class="b" data-job="step5-aeye-scan">Scan</button></div>
       </div>
+      <div class="tool">
+        <div class="what"><b>Redo Step 5</b>
+          <div class="sub">Runs Step 5 again for batches it has already finished, so their photos get the parts they missed (enhancement, description, faces). A photo already enhanced isn't enhanced again; names already given are kept; every photo gets its final write again.</div>
+          <div class="when">When: a batch ran while cur8-enhance or Ollama wasn't set up or answering.</div></div>
+        <div class="do"><label class="stack">Batches (name or wildcard, comma between)<input type="text" id="redo-filter" placeholder="e.g. 1997-*, pp-2003-*, undated-*" style="width:280px"></label>
+          <label class="inline"><input type="checkbox" id="redo-missing" checked> Only batches missing enhancement or faces</label></div>
+      </div>
+      <div id="redo-list"></div>
+      <div class="row"><button class="b danger" id="redo-go">Redo all shown (0)</button><span class="muted">Untick a batch to leave it out.</span></div>
+      <div class="msg" id="redo-msg"></div>
+
     </div>
   </section>
 
@@ -648,7 +659,7 @@ function gotoTab(name) {
 }
 const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
   conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
-  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0)};
+  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0), tools: () => loadRedo()};
 function showSection(sec) {
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
   $$("#review-sub [data-rsub]").forEach(x => x.classList.toggle("primary", x.dataset.rsub === sec));
@@ -1041,6 +1052,33 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", e => { const s = e.target.closest("[data-ppmove]"); if (!s) return;
   ppAct({action: "move_photo", file: Number(s.dataset.ppmove), dest: s.value}); });
 $("#pp-prev").onclick = () => loadPeople(PPVIEW, PPOFF - PP_PAGE); $("#pp-next").onclick = () => loadPeople(PPVIEW, PPOFF + PP_PAGE);
+
+// ---------- Tools: Redo Step 5 (0.14.1, #16)
+let REDO = [], REDO_OFF = {};
+const redoMatch = (name, f) => { f = (f || "").trim(); if (!f) return true;
+  return f.split(",").map(p => p.trim()).filter(Boolean).some(p => new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i").test(name)); };
+function redoShown() { const f = $("#redo-filter").value, miss = $("#redo-missing").checked;
+  return REDO.filter(b => redoMatch(b.name, f) && (!miss || b.missing)); }
+function redoDraw() {
+  const rows = redoShown(), yn = (n, of) => n >= of ? `<span style="color:#047857">yes</span>` : n ? `<span class="warn">${n} of ${of}</span>` : `<span class="warn">no</span>`;
+  $("#redo-list").innerHTML = rows.length ? `<table><thead><tr><th></th><th>Batch</th><th>Photos</th><th>Enhanced</th><th>Described</th><th>Faces</th><th>Final write</th></tr></thead><tbody>` +
+    rows.map(b => `<tr><td><input type="checkbox" data-redo="${esc(b.name)}"${REDO_OFF[b.name] ? "" : " checked"} aria-label="redo ${esc(b.name)}"></td><td><b>${esc(b.name)}</b></td><td>${b.photos}</td>
+      <td>${yn(b.enhanced, b.photos)}</td><td>${yn(b.described, b.photos)}</td><td>${yn(b.faces, b.photos)}</td>
+      <td>${yn(b.written, b.photos)}${b.failed ? ` <span class="warn">(${b.failed} failed)</span>` : ""}</td></tr>`).join("") + `</tbody></table>`
+    : `<p class="muted">${REDO.length ? "No batches match." : "No batches have been through Step 5 yet."}</p>`;
+  $("#redo-go").textContent = `Redo all shown (${rows.filter(b => !REDO_OFF[b.name]).length})`;
+}
+async function loadRedo() { try { REDO = (await api("/api/step5/batches")).batches; } catch (e) { REDO = []; } redoDraw(); }
+$("#redo-filter").oninput = redoDraw; $("#redo-missing").onchange = redoDraw;
+document.addEventListener("change", e => { const c = e.target.closest("[data-redo]"); if (!c) return; REDO_OFF[c.dataset.redo] = !c.checked; redoDraw(); });
+$("#redo-go").onclick = async () => {
+  const names = redoShown().filter(b => !REDO_OFF[b.name]).map(b => b.name);
+  if (!names.length) return showMsg($("#redo-msg"), "Tick at least one batch.", false);
+  if (!confirm(`Redo Step 5 for ${names.length} batch(es)?\n\n${names.slice(0, 30).join(", ")}${names.length > 30 ? " ..." : ""}\n\nThis writes into the photos: enhanced pictures can replace originals (the original moves to excluded/16-enhance-not-chosen), and faces not named for sure wait on the People tab.`)) return;
+  try { await api("/api/job/start", {kind: "step5-redo", options: {batches: names}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#redo-msg"), "Started - follow it in the job box on the Run tab.", true); }
+  catch (err) { showMsg($("#redo-msg"), err.message, false); }
+};
 // ---------- Tools: files by name (0.14.0, #12 Send to ScanSplitter, #13 Move files)
 const bynameThumb = e => `<img class="zoomable" loading="lazy" src="/api/thumb?${e.kind === "flow" ? "file_id=" + e.id : "triage=" + e.id}" data-${e.kind === "flow" ? "file" : "triage"}="${e.id}" data-label="${esc(e.name)}" alt="" style="max-height:90px"
   onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">`;

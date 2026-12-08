@@ -80,6 +80,7 @@ JOBS = {
     "step5-run": "Step 5: enhance, describe, faces (writes into the photos)",
     "step5-enhance-test": "Step 5: Enhance test",
     "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
+    "step5-redo": "Step 5: redo chosen batches (writes into the photos)",
 }
 
 
@@ -189,6 +190,13 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["step5", "enhance-test"]
     if job == "step5-aeye-scan":
         return ["step5", "aeye-scan"]
+    if job == "step5-redo":
+        names = [str(b).strip() for b in (opts.get("batches") or []) if str(b).strip()]
+        if not names:
+            raise ValueError("Tick at least one batch")
+        if any(not all(c.isalnum() or c == "-" for c in b) for b in names):
+            raise ValueError("A batch name has only letters, digits and hyphens")
+        return ["step5", "redo"] + [x for b in names for x in ("--batch", b)]
     if job == "step5-run":
         argv = ["step5", "run"]
         batch = str(opts.get("batch") or "").strip()
@@ -1054,6 +1062,10 @@ def make_handler(app: App):
                     res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
                         if cfg.triage is not None else []
                     self._json(res)
+                elif url.path == "/api/step5/batches":  # Tools > Redo Step 5 (#16)
+                    from imagepipe.step5.run import batch_summary
+
+                    self._json({"batches": batch_summary(app.cfg())})
                 elif url.path == "/api/conflicts":
                     self._json(app.conflicts(q))
                 elif url.path == "/api/reviews":

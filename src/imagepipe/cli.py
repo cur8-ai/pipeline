@@ -578,6 +578,21 @@ def cmd_step5_aeye_scan(cfg, args) -> int:
     return 0 if run_aeye_scan(cfg, args.count)["status"] == "finished" else 130
 
 
+def cmd_step5_redo(cfg, args) -> int:
+    from imagepipe.step5.run import batch_summary, run_redo
+
+    if cfg.triage is not None:
+        _triage_cfg(cfg)
+    names = list(args.batch or [])
+    if args.missing:
+        names += [b["name"] for b in batch_summary(cfg) if b["missing"]]
+    if not names:
+        print("No batches given (--batch NAME, or --missing for every batch missing enhancement or faces).")
+        return 1
+    res = run_redo(cfg, names)
+    return 0 if res["status"] == "finished" else 130
+
+
 def cmd_step5_status(cfg, args) -> int:
     from imagepipe.step5.run import status_text
 
@@ -878,6 +893,10 @@ def build_parser() -> argparse.ArgumentParser:
     s5a = s5sub.add_parser("aeye-scan", help="read-only: descriptions and keywords in a sample, grouped by pattern")
     s5a.add_argument("--count", type=int, default=500, help="photos to look at (default 500)")
     s5a.set_defaults(func=cmd_step5_aeye_scan)
+    s5d = s5sub.add_parser("redo", help="Step 5 again for finished batches (the parts their photos missed, #16)")
+    s5d.add_argument("--batch", action="append", help="a batch by name (repeatable)")
+    s5d.add_argument("--missing", action="store_true", help="every finished batch missing enhancement or faces")
+    s5d.set_defaults(func=cmd_step5_redo)
     s5s = s5sub.add_parser("status", help="batches done and waiting, faces on the People tab")
     s5s.set_defaults(func=cmd_step5_status)
 
