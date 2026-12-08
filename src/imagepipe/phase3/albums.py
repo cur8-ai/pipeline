@@ -188,7 +188,7 @@ class Albums:
         return self._ss
 
     # -- send ------------------------------------------------------------------------------------
-    def project_for(self, batch: str) -> str:
+    def project_for(self, batch: str, name: str | None = None) -> str:
         row = self.m.db.execute("SELECT project FROM album_projects WHERE batch=?", (batch,)).fetchone()
         if row is not None:
             try:
@@ -197,7 +197,7 @@ class Albums:
             except ScanSplitterError as exc:
                 if "HTTP 404" not in str(exc):
                     raise
-        name = f"ImagePipe album pages {batch}"
+        name = name or f"ImagePipe album pages {batch}"
         pid = self.ss().create_project(name)
         if self.ss_cfg is not None:
             self.ss().update_settings(pid, self.ss_cfg.project_settings())

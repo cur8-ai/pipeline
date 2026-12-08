@@ -92,6 +92,7 @@ triage:
 #   immich:       {url: http://<host>:2283, api_key: ""}
 #   a_eye:        {url: http://<host>:8000, username: "", password: ""}
 #   digikam:      {url: https://<host>:3011, username: "", password: ""}
+#   enhance:      {url: http://127.0.0.1:8040}      # cur8-enhance (Step 5)
 
 # PhotoPrism export: copies PhotoPrism's originals into <filestack>/imagepipe/intake/photoprism
 # with your albums, named faces, favourites, captions and edits written into the copies.
@@ -111,3 +112,22 @@ triage:
 #   burst_gap_seconds: 2        # burst = photos from one camera this close together...
 #   burst_min: 3                # ...at least this many in a row (flagged only)
 #   low_res_pixels: 1000        # long edge below this is flagged low resolution
+
+# Step 5: enhance, describe, faces (0.14.0). Uses tools.enhance (cur8-enhance) and tools.ollama.
+# Starting values - check them with the Enhance test (Tools tab) first.
+# step5:
+#   manual_check: false          # true: every enhancement goes to the viewer (Review tab)
+#   skip_restore_score: 70       # quality (0-100) this high: no AI restore, auto-levels only
+#   upscale_below_px: 2000       # 2x larger only when the long edge is under this
+#   keep_gain_pct: 10            # enhanced kept automatically when the score is up this much (faces unchanged)
+#   face_same: 0.80              # faces unchanged at this similarity or more ...
+#   face_changed: 0.60           # ... changed below this (between: the viewer)
+#   blurry_score: 30
+#   accidental_score: 20
+#   corrupt_pct: 50              # more of the picture damaged: moved to excluded/10-corrupt
+#   face_auto: 0.68              # ArcFace cosine similarity: auto-tagged
+#   face_suggest: 0.50           # "Is this ...?" card from here
+#   face_group: 0.55
+#   max_keywords: 10
+#   aeye_description_patterns: []   # from the A-Eye scan
+#   aeye_keyword_patterns: []

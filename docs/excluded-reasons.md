@@ -13,11 +13,12 @@ reason.
 | `07-meme-graphic` | stage 5 | Meme, graphic or other non-photo image |
 | `08-size-dup` | stage 6 (phase 3) | Same photo as a better copy: smaller, cropped, rotated or re-compressed (the `similarity` column says how alike) |
 | `09-small-no-match` | stage 6 | Small image with no larger match yet; checked again on every drop |
-| `10-corrupt` | stage 2, Review tab | Unreadable or truncated; or marked **Corrupt** on the Review tab |
+| `10-corrupt` | stage 2, Review tab, Step 5 | Unreadable or truncated; or marked **Corrupt** on the Review tab; or more than Settings > Step 5 > corrupt % of the picture damaged (`quality/corrupt-partial`) |
 | `12-blurry-accidental` | stage 9 | A-Eye reject: blurry, badly exposed or accidental |
 | `14-sidecars` | stage 9 | A sidecar whose contents were merged into its image |
+| `16-enhance-not-chosen` | Step 5 | The original of a photo whose enhanced picture was kept (automatically or on the Review tab) |
 | `17-write-failed` | Conflicts tab | The ID couldn't be written and you chose **Exclude** (e.g. BMP), or the original of a photo converted to PNG. A BMP saved as PNG can be dropped back in for processing |
-| `18-junk` | Review tab | Removed on purpose: you chose **Move** to `excluded/18-junk` on a *Not a photo?* card (#119) |
+| `18-junk` | Review tab, Tools | Removed on purpose: you chose **Move** to `excluded/18-junk` on a card (#119, every card from 0.14.0) or with Tools > Move files |
 | `album-page-split` | Review tab (phase 3) | An album page whose photos were split out in ScanSplitter; the photos are in `sorted/images/album-pages/` |
 | `album-reprocessed` | Fetch split photos | Photos from an album page approved again in ScanSplitter and exported again |
 | `pdf-source` | triage | The original PDF, after ScanSplitter split its photo pages out (#58) |

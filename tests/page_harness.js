@@ -63,9 +63,9 @@ process.on("unhandledRejection", e => { errors.push(e); });
 
 (async () => {
   try {
-    vm.runInContext(m[1] + "\n;globalThis.__page = {loadConflicts, loadReviews};", ctx, {filename: "index.html"});
+    vm.runInContext(m[1] + "\n;globalThis.__page = {loadConflicts, loadReviews, loadPeople};", ctx, {filename: "index.html"});
     await new Promise(r => setImmediate(r));
-    for (const name of fixture.call || []) await ctx.__page[name](0);
+    for (const name of fixture.call || []) await ctx.__page[name](...((fixture.args || {})[name] || [0]));
   } catch (e) { errors.push(e); }
   await new Promise(r => setImmediate(r));
   if (errors.length) { errors.forEach(e => console.error(e && e.stack || e)); process.exit(1); }

@@ -11,9 +11,15 @@ then on a small real drop, before the next begins.
 | 2 | Feeder (copies from read-only sources, throttled by free space; extracts image files from zip archives, recording `<zip> → <member>` as the source), Google Takeout JSON reader (restores dates and GPS kept only in Takeout's `.json` files), stages 1-4 (inbox, ID check + fingerprint, PDFs via ScanSplitter, exact dupes), excluded folders + CSV log, cross-dataset copy-verify-remove, status web page | In progress (0.5): stages 1, 2 and 4, Takeout dates/GPS, excluded folders + CSV log, conflict review, decode/orientation/burst/low-res flags and the ready check are built; PDFs moved to triage (`check-pdfs`). Not yet: feeder from read-only sources, cross-dataset copy |
 | 3 | Stage 5 classify (SigLIP/CLIP, OCR, vision tiebreak), stage 6 similar dupes (rotation/crop aware, keeper scoring, metadata merge), RAW working copies, small-image recheck | Done (0.9.x): plus album pages via ScanSplitter, the Review tab |
 | 4 | Stage 7 dates, stage 8 location (time neighbours, GeoCLIP, vision guess) | Built (0.10.0) - see [Phase 4](stages/phase4.md) |
-| 5 | Stage 10 digiKam pause and release | Planned |
+| 5 | **Step 5**: partial-corruption check, enhancement with quality scores and a face check (viewer for close calls), AI description and tags (Ollama) with the final document check and blurry/accidental cards, faces matched by Cur8 with the People tab (names, Ignore face, Leave unnamed, groups, families), one final write. New `cur8-enhance` GPU image. A-Eye and digiKam are no longer pipeline steps (digiKam stays an optional tool) | Built (0.14.0) - see [Step 5](stages/step5.md) |
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
+
+**0.14.0** - Step 5 (#11): see [Step 5](stages/step5.md); one GPU job at a time across Cur8 (Steps 3, 4 and 5 take
+the GPU turn); new `cur8-enhance` image. Move to on every review card (#10): one-picture cards get a Move to list;
+cards with several photos (pairs, groups, Conflicts) get a list per photo and **Move all** - a photo moved this way
+isn't a duplicate, nothing is merged from it (on a Conflicts card a merged copy comes back first). Tools > Files by
+name: Send to ScanSplitter (#12) and Move files (#13).
 
 **0.13.0** - Review cards by type (a button per type with its count), each with its own Process that does the
 chosen cards and leaves the rest waiting; screenshot rules (Ollama must agree unless a screenshot name or folder

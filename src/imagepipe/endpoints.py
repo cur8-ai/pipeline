@@ -18,16 +18,18 @@ EXCLUDED = {
     "01-exact-dup": "byte-identical copy", "02-pixel-dup": "same pixels", "06-screenshot": "screenshot",
     "07-meme-graphic": "meme or graphic", "08-size-dup": "similar duplicate", "09-small-no-match": "small, no match",
     "10-corrupt": "corrupt", "12-blurry-accidental": "blurry or accidental", "14-sidecars": "merged sidecar",
+    "16-enhance-not-chosen": "original not chosen after enhancement",
     "17-write-failed": "ID couldn't be written", "18-junk": "junk - removed on purpose",
     "album-page-split": "album page split", "album-reprocessed": "album page re-exported",
     "pdf-source": "PDF split into photos", "pdf-reprocessed": "PDF page re-exported",
     "triage-duplicate": "triage duplicate",
 }
-QUARANTINE = tuple(QUARANTINE_REASONS) + ("pdf-uncertain", "uncertain", "unsupported")
+QUARANTINE = tuple(QUARANTINE_REASONS) + ("pdf-uncertain", "uncertain", "unsupported", "document-possible")
 # off by default (decided 1 Dec 2026): only make sense when a particular job does them
 NOT_LISTED = {
     "excluded/01-exact-dup", "excluded/02-pixel-dup", "excluded/08-size-dup", "excluded/09-small-no-match",
-    "excluded/12-blurry-accidental", "excluded/14-sidecars", "excluded/17-write-failed",
+    "excluded/12-blurry-accidental", "excluded/14-sidecars", "excluded/16-enhance-not-chosen",
+    "excluded/17-write-failed",
     "excluded/album-page-split", "excluded/album-reprocessed", "excluded/pdf-source", "excluded/pdf-reprocessed",
     "excluded/triage-duplicate", "quarantine/unsupported",
     "sorted/fonts", "sorted/software", "sorted/disk-images", "sorted/other-known",

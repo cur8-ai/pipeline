@@ -306,7 +306,8 @@ def listing_where(db, status: str = "pending", field: str = "", batch: str = "",
         params.append(batch)
     if undecided and status == "pending" and has_choice(db):
         cols = {r[1] for r in db.execute("PRAGMA table_info(conflicts)")}
-        where.append("c.choice IS NULL" + (" AND c.notsame_ids IS NULL" if "notsame_ids" in cols else ""))
+        where.append("c.choice IS NULL" + (" AND c.notsame_ids IS NULL" if "notsame_ids" in cols else "") +
+                     (" AND c.moves IS NULL" if "moves" in cols else ""))
     return " AND ".join(where), params
 
 
@@ -335,6 +336,7 @@ def listing(db, status: str = "pending", field: str = "", limit: int = 50, offse
         d["notsame_copies"] = merged_similar(db, r) if d["status"] == "pending" else []  # can be ticked (#135)
         d["notsame"] = bool(d["notsame_copies"])
         d["notsame_ids"] = json.loads(d["notsame_ids"]) if d.get("notsame_ids") else []
+        d["moves"] = json.loads(d["moves"]) if d.get("moves") else {}  # each photo moved on its own (#10)
         d["similar"] = sigs.get(d["signature"], 1) - (1 if d["status"] == "pending" else 0)
         out.append(d)
     counts = {r[0]: r[1] for r in db.execute("SELECT field, COUNT(*) FROM conflicts WHERE status='pending' "

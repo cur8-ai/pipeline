@@ -115,3 +115,31 @@ if set, `tools.ollama`.
 
 `tools.ml.url` - cur8-ml, e.g. `http://10.10.1.30:8030`.
 `tools.ollama.url`, `tools.ollama.model` - e.g. `http://10.10.1.30:11434`, `qwen2.5vl:7b`.
+
+## `step5`
+
+Optional (0.14.0, #11). See [Step 5](stages/step5.md). Uses `tools.enhance` (cur8-enhance) and `tools.ollama`.
+Starting values decided 7-8 Dec 2026 - check them with the Enhance test.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enhance` / `describe` / `faces` | `true` | Each part on or off |
+| `manual_check` | `false` | Manual check of every enhancement: every photo goes to the viewer |
+| `skip_restore_score` | `70` | Quality this high or more: no AI restore, auto-levels only (kept only if it scores higher) |
+| `upscale_below_px` | `2000` | 2x larger only when the long edge is under this |
+| `keep_gain_pct` | `10` | Enhanced kept automatically when the score is up this much and faces are unchanged |
+| `face_same` / `face_changed` | `0.80` / `0.60` | ArcFace similarity original vs enhanced: unchanged / changed; between: viewer |
+| `blurry_score` | `30` | Quality after enhancement below this: `quality/blurry` + Review card |
+| `accidental_score` | `20` | Below this and the vision model says accidental: `quality/accidental` + Review card |
+| `corrupt_pct` | `50` | More of the picture damaged than this: moved to `excluded/10-corrupt`, no card |
+| `face_auto` | `0.68` | ArcFace cosine similarity: auto-tagged at or above this |
+| `face_suggest` | `0.50` | From here up to `face_auto`: an "Is this ...?" card |
+| `face_group` | `0.55` | Unknown faces this alike are one group card |
+| `max_keywords` | `10` | AI tags per photo |
+| `min_free_gpu_mb` | `3000` | Each GPU part waits for this much free GPU memory |
+| `service_wait_minutes` | `60` | cur8-enhance / Ollama down or the GPU full: wait this long, then stop cleanly |
+| `test_count` | `200` | Photos in the Enhance test |
+| `aeye_description_patterns` | `[]` | Regular expressions: captions written by A-Eye (replaced) |
+| `aeye_keyword_patterns` | `[]` | Wildcards: keywords written by A-Eye (taken out of those photos) |
+
+`tools.enhance.url` - cur8-enhance, e.g. `http://127.0.0.1:8040`.

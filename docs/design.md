@@ -172,3 +172,21 @@ Everything goes back through the full pipeline:
 5. **Switch over** when verified: PhotoPrism gets a new database, albums and
    favourites are rebuilt from keywords through its API; face names in
    PhotoPrism are best-effort.
+
+## Step 5 (decided 7-8 Dec 2026, built 0.14.0)
+
+Full description: [Step 5](stages/step5.md). In short: one GPU job at a time across Cur8; batch by batch, one part
+at a time; damaged pictures (more than 50 %) to 10-corrupt without a card; enhancement kept or dropped by quality
+scores and a face check, close calls (or everything, with Manual check) to the viewer; only the chosen image goes on
+(the original not chosen to 16-enhance-not-chosen, an enhanced copy not chosen deleted); Ollama's description goes
+after your caption as `| AI: ...` and A-Eye's text is replaced (patterns you confirm after the A-Eye scan); likely
+documents to quarantine/document-possible without a card; blurry/accidental get a keyword and a card; Cur8 matches
+faces itself (auto-tag at 0.68 cosine similarity), every other face needs a state on the People tab (Name, Ignore
+face, Leave unnamed), grouped faces with bulk actions and Remove; `People: ...` and family keywords in the final
+write. digiKam and A-Eye are no longer pipeline steps.
+
+## Move to everywhere (decided 8 Dec 2026, built 0.14.0, #10)
+
+Every Review and Conflicts card has Move to; cards with several photos have it per photo plus Move all. A photo moved
+this way is not a duplicate: nothing is merged from it and it keeps its own metadata; if every photo on a card is
+moved, nothing from that card goes on to the library.
