@@ -23,6 +23,11 @@ its model, runs the batch, then unloads (Ollama is told `keep_alive: 0`). Before
 `min_free_gpu_mb` free; if something outside Cur8 holds it, Step 5 waits and retries (a line every minute) up to
 `service_wait_minutes`. There is no time-of-day schedule.
 
+**Before anything (0.14.1, #15):** with enhancement or faces switched on, cur8-enhance must be set up (Settings >
+External tools > cur8-enhance) and answering; with AI description on, Ollama must be. If not, Step 5 stops at once
+with a message saying which and where to set it - no batch is touched or marked done. The **Whole job** bar on the
+Run tab shows Step 5's progress and ETA across every batch of the run (#22).
+
 1. **Partial-corruption check** (no GPU). How much of the picture is damaged: the file ends early, grey bands,
    repeated rows or a colour-smeared lower part. Plain even areas of a real photo (sky, a wall, black night) aren't
    counted. More than `corrupt_pct` (50 %) -> moved to `sorted/excluded/10-corrupt` (reason
@@ -47,7 +52,10 @@ its model, runs the batch, then unloads (Ollama is told `keep_alive: 0`). Before
    with a new ID, recorded as a different photo from the original.
 5. **AI description and tags** (Ollama, the model set in External tools - qwen3-vl:8b-instruct on amd9): one or two
    English sentences and up to `max_keywords` (10) tags, lowercase and singular. The same answer says whether the
-   picture is a document and whether it looks accidental.
+   picture is a document and whether it looks accidental. The answer is capped in length and repeats are penalised
+   so the model can't loop (0.14.1, #21). An empty answer or an error from Ollama about one photo is asked once more;
+   still nothing -> an error recorded against that photo (it isn't marked described, the run carries on, and the next
+   run or Redo asks again, #17). Only Ollama itself being unreachable stops the run.
    - **Final document check**: the model says document and the words read agree (Step 3's `ocr_words` rule) ->
      keyword `document/possible`, moved to `sorted/quarantine/document-possible`, no card.
    - **Blurry**: the score after enhancement (or the original's, if kept) below `blurry_score` (30) -> keyword
@@ -90,6 +98,17 @@ finds every photo with any member of it, whoever else is in the shot. The file f
 area, so family keywords are on the photo. Changing someone's families updates their photos still in Cur8 at the
 next run; photos already in the library are part of Step 6 (not designed yet).
 
+## Redo Step 5 (0.14.1, #16)
+
+Tools tab > **Redo Step 5**: runs Step 5 again for batches it has already finished, so their photos get the parts
+they missed - for example batches that ran while cur8-enhance wasn't set up. Type batch names in the box (wildcards,
+comma between: `1997-*, pp-2003-*`); **Only batches missing enhancement or faces** is ticked by default. The list
+shows each finished batch with photos, Enhanced, Described, Faces and Final write (with failures); batches with no
+photos left aren't listed. Every row is ticked; untick any to leave it out. **Redo all shown (n)** asks OK/Cancel and
+runs as a job. A photo already enhanced isn't enhanced again, names already given are kept, photos whose description
+was empty are asked again, and every photo gets its final write again (a write with nothing to change counts as
+done, #18). Command line: `cur8 step5 redo --batch NAME` (repeatable) or `cur8 step5 redo --missing`.
+
 ## The Enhance test
 
 Tools tab > Enhance test: `test_count` (200) random photos through enhancement, scoring and the face check with the
@@ -102,7 +121,9 @@ The GPU helper image `ghcr.io/cur8-ai/cur8-enhance:latest` (built from `enhance/
 Deployment decided 7 Dec 2026: in the cur8 compose file beside cur8 and cur8-ml, `network_mode: host`, port 8040,
 models in `/appdata/cur8/enhance` mounted at `/models`, user 1000:1000, NVIDIA GPU reservation; Settings > External
 tools > cur8-enhance = `http://127.0.0.1:8040`. Models download on first use: Real-ESRGAN x2plus, GFPGAN 1.4,
-pyiqa's MUSIQ and TOPIQ, InsightFace buffalo_l (RetinaFace + ArcFace).
+pyiqa's MUSIQ and TOPIQ, InsightFace buffalo_l (RetinaFace + ArcFace). Every model runs in full precision (fp32)
+from 0.14.1 (#20): GFPGAN can't run in half precision, and one setting for all keeps results the same everywhere.
+Step 3 also uses its quality score to choose which duplicate to keep, so it must be running for Step 3 (0.14.1, #25).
 
 Not included: "Bringing Old Photos Back to Life" (scratches and fading on scans) - it has no maintained package; the
 restore uses Real-ESRGAN and GFPGAN only.

@@ -20,7 +20,8 @@ file pipeline (documents, email, code ...), not just images.
 - `src/imagepipe/phase3/` - similar photos / crops / classify (Review tab), `decisions.py` (Process batch), albums
 - `src/imagepipe/phase4/` - stage 7 dates, stage 8 location (time neighbours, GeoCLIP, vision guess)
 - `src/imagepipe/step5/` - Step 5 (0.14.0): damage check, enhance + score, AI description, faces + People tab
-  (`faces.py`), final write (`ops.py`), `gpu.py` (one GPU job at a time across Cur8 - Steps 3, 4, 5 take the turn)
+  (`faces.py`), final write (`ops.py`), `gpu.py` (one GPU job at a time across Cur8 - Steps 3, 4, 5 take the turn); Redo Step 5
+  (`run.batch_summary` / `run_redo`, 0.14.1)
 - `src/imagepipe/moving.py` (a photo in the flow moved to any endpoint - Move to on every card, #10) and
   `byname.py` (Tools > Files by name: Send to ScanSplitter #12, Move files #13)
 - `src/imagepipe/web/` - `imagepipe serve` web UI (stdlib only); `schema.py` describes every config key for the

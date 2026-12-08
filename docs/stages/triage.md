@@ -537,7 +537,9 @@ copies have sidecars, both copies stay so Cur8 stage 4 can merge their
 metadata.
 
 PDFs: a duplicate waiting for review has its pages taken out of its ScanSplitter
-project; a duplicate already split stays in `excluded/pdf-source` and is only
+project - but pages you have already approved there are exported first, to `sorted/images` as Check PDFs would,
+so no approval work is lost (0.14.1, #19). If ScanSplitter can't be reached for that, the duplicate is left where
+it is (counted `kept-scansplitter-error`) and tried again next run. A duplicate already split stays in `excluded/pdf-source` and is only
 recorded.
 
 Every duplicate is recorded against the kept copy (the `duplicates` table in the

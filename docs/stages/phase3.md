@@ -97,8 +97,13 @@ photo are checked for a crop (exact and near duplicates are looked for among the
 10 most similar), each image's feature points are worked out once and remembered,
 and the checks run in parallel (`workers`). The summary counts `crop-checks`.
 
-The better copy is chosen as in stage 4: pixel count, format, metadata, file size;
-on a tie the one with faces wins. For a **crop**, the copy that shows **more of the
+The better copy (0.14.1, #25) is the one showing **the most picture**: plain borders - white, black or any flat
+colour round the edge - are trimmed off before measuring, so a scan with a big margin doesn't win on pixels it
+doesn't show, and the DPI label is ignored. A smaller copy is kept instead only when cur8-enhance scores its quality
+(MUSIQ + TOPIQ, 0-100) at least **Keep a smaller duplicate only if its quality is better by** (`dup_quality_margin`,
+15) points higher **and** it is at least as sharp (a sharpness check on the viewable part). Same viewable size: the
+order of stage 4 (format, metadata, file size; on a tie the one with faces). The card's facts line says which rule
+chose it, with the sizes and scores. Step 3 stops at the start if cur8-enhance isn't set up or answering. For a **crop**, the copy that shows **more of the
 scene** (the one the other is cut from) is kept, even if it has fewer pixels; the
 review card says why and notes when the kept copy has fewer pixels (#94). A
 photo lying on a **page scan** (#103) is kept over the page: when the crop covers
