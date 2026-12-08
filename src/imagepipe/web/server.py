@@ -80,6 +80,7 @@ JOBS = {
     "step5-run": "Step 5: enhance, describe, faces (writes into the photos)",
     "step5-enhance-test": "Step 5: Enhance test",
     "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
+    "step5-redo": "Step 5: redo chosen batches (writes into the photos)",
 }
 
 
@@ -189,6 +190,13 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["step5", "enhance-test"]
     if job == "step5-aeye-scan":
         return ["step5", "aeye-scan"]
+    if job == "step5-redo":
+        names = [str(b).strip() for b in (opts.get("batches") or []) if str(b).strip()]
+        if not names:
+            raise ValueError("Tick at least one batch")
+        if any(not all(c.isalnum() or c == "-" for c in b) for b in names):
+            raise ValueError("A batch name has only letters, digits and hyphens")
+        return ["step5", "redo"] + [x for b in names for x in ("--batch", b)]
     if job == "step5-run":
         argv = ["step5", "run"]
         batch = str(opts.get("batch") or "").strip()
@@ -547,13 +555,13 @@ class App:
         try:
             db = self._manifest_ro()
             if db is None:
-                return {"rows": [], "total": 0, "pending": {}}
+                return {"rows": [], "cards": [], "total": 0, "pending": {}}
             with db:
                 from imagepipe.phase3.recheck import outdated_count
 
-                res = cf.listing(db, q.get("status") or "pending", q.get("field") or "",
-                                 min(int(q.get("limit") or 25), 200), int(q.get("offset") or 0),
-                                 q.get("batch") or "", q.get("undecided") in ("1", "true"))
+                res = cf.photo_listing(db, q.get("status") or "pending", q.get("field") or "",
+                                       min(int(q.get("limit") or 25), 200), int(q.get("offset") or 0),
+                                       q.get("batch") or "", q.get("undecided") in ("1", "true"))  # a card per photo
                 res["outdated"] = outdated_count(db, "conflicts")
                 ids = {i for r in res["rows"] for i in [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
                 cats = {r[0]: r[1] for r in db.execute(
@@ -561,6 +569,8 @@ class App:
                 for r in res["rows"]:  # each photo's own category: not offered in its Move to list (#10)
                     r["categories"] = {str(i): cats.get(i) or "images" for i in
                                        [r["file_id"]] + [x.get("file_id") for x in r["candidates"]] if i}
+                for c in res["cards"]:
+                    c["categories"] = {str(i): cats.get(i) or "images" for i in c["photos"]}
             from imagepipe import endpoints
 
             try:
@@ -571,7 +581,7 @@ class App:
                 res["move_list"] = []
             return res
         except sqlite3.OperationalError:
-            return {"rows": [], "total": 0, "pending": {}}
+            return {"rows": [], "cards": [], "total": 0, "pending": {}}
 
     def resolve_conflict(self, body: dict) -> dict:
         from imagepipe.manifest import Manifest
@@ -1054,6 +1064,10 @@ def make_handler(app: App):
                     res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
                         if cfg.triage is not None else []
                     self._json(res)
+                elif url.path == "/api/step5/batches":  # Tools > Redo Step 5 (#16)
+                    from imagepipe.step5.run import batch_summary
+
+                    self._json({"batches": batch_summary(app.cfg())})
                 elif url.path == "/api/conflicts":
                     self._json(app.conflicts(q))
                 elif url.path == "/api/reviews":

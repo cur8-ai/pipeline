@@ -19,7 +19,7 @@ from imagepipe.manifest import Manifest
 from imagepipe.phase2.run import run_phase2
 from imagepipe.phase3 import features as ft
 from imagepipe.phase3.run import decide, list_reviews, run_phase3
-from imagepipe.tools import MLTool, OllamaTool, ToolsConfig
+from imagepipe.tools import EnhanceTool, MLTool, OllamaTool, ToolsConfig
 from tests.test_phase2 import exif_set, make_cfg
 
 needs_exiftool = pytest.mark.skipif(shutil.which("exiftool") is None, reason="exiftool not installed")
@@ -38,6 +38,7 @@ def fake_vec(im: Image.Image) -> list[float]:
 class FakeServers:
     def __init__(self, ollama_answer=None, album_photos=None):
         self.calls = {"embed": 0, "ollama": 0, "album": 0}
+        self.quality: dict[int, float] = {}
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -76,6 +77,14 @@ class FakeServers:
                         logits.append([8.0 if c == kind else 0.0 for c, _t in ft.LABELS] +
                                       [album] * len(ft.ALBUM_LABELS))
                     return self.send({"embeddings": embs, "logits": logits})
+                if self.path == "/score":  # cur8-enhance quality (#25): fake.quality by picture width, else 50
+                    out = []
+                    for b in data["images"]:
+                        im = Image.open(io.BytesIO(base64.b64decode(b)))
+                        out.append(float(fake.quality.get(im.size[0], 50.0)))
+                    return self.send({"scores": out})
+                if self.path == "/unload":
+                    return self.send({"ok": True})
                 if self.path == "/geo/gallery":  # GeoCLIP limited to your places (#137)
                     fake.calls["gallery"] = len(data.get("points") or [])
                     return self.send({"ok": True, "points": len(data.get("points") or [])})
@@ -128,7 +137,7 @@ def setup(tmp_path, monkeypatch, ollama=None, album_photos=None):
     cfg, stack = make_cfg(tmp_path, monkeypatch)
     fake = FakeServers(ollama, album_photos)
     cfg.tools = ToolsConfig(ml=MLTool(url=fake.url), ollama=OllamaTool(url=fake.url, model="fake-vl") if ollama
-                            else OllamaTool())
+                            else OllamaTool(), enhance=EnhanceTool(url=fake.url))
     return cfg, stack, fake
 
 
@@ -1535,5 +1544,62 @@ def test_ollama_recheck_changes_recommendations_only(tmp_path, monkeypatch):
         m.db.commit()
         m.close()
         assert oc.run_ollama_recheck(cfg)["checked"] == 1
+    finally:
+        fake.close()
+
+
+def test_duplicate_keeper_by_viewable_size_then_quality(tmp_path, monkeypatch):
+    """0.14.1 #25: plain borders don't count; the bigger viewable picture wins, a smaller one only when cur8-enhance
+    scores it 15+ points better and it is at least as sharp. The DPI label is ignored."""
+    from PIL import ImageFilter
+
+    from imagepipe.phase2.run import run_phase2
+    from imagepipe.phase3.run import Phase3, view_box
+
+    base = picture(77, size=(900, 675))
+    framed = Image.new("RGB", (1000, 800), (255, 255, 255))
+    framed.paste(base.resize((500, 375)), (250, 212))
+    vw, vh, _ = view_box(framed)
+    assert abs(vw - 500) <= 6 and abs(vh - 375) <= 6
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "k"
+        save(framed, img / "framed.jpg")                                        # more pixels, less picture
+        save(base, img / "full.jpg")
+        save(base.resize((700, 525)), img / "small_sharp.jpg")
+        save(base.filter(ImageFilter.GaussianBlur(4)), img / "big_blurry.jpg")
+        framed.save(img / "dpi.jpg", "JPEG", dpi=(1200, 1200))
+        run_phase2(cfg)
+        p = Phase3(cfg)
+        try:
+            r = {Path(p.first_name(x) or x["rel_path"]).stem: x for x in p.m.db.execute("SELECT * FROM files")}
+            keep, lose, why = p.keeper_why(r["framed"], r["full"])
+            assert keep[0]["id"] == r["full"]["id"] and "viewable" in why
+            keep, _l, _w = p.keeper_why(r["dpi"], r["full"])                    # 1200 dpi label: still loses
+            assert keep[0]["id"] == r["full"]["id"]
+            fake.quality = {700: 80.0, 900: 50.0}
+            keep, lose, why = p.keeper_why(r["big_blurry"], r["small_sharp"])
+            assert keep[0]["id"] == r["small_sharp"]["id"] and "better quality" in why
+            fake.quality = {700: 60.0, 900: 50.0}                              # 10 points: not enough
+            p._view.clear()
+            keep, lose, why = p.keeper_why(r["big_blurry"], r["small_sharp"])
+            assert keep[0]["id"] == r["big_blurry"]["id"]
+        finally:
+            p.close()
+    finally:
+        fake.close()
+
+
+def test_step3_needs_cur8_enhance(tmp_path, monkeypatch):
+    from imagepipe.phase2.run import Phase2Error, run_phase2
+    from imagepipe.phase3.run import run_phase3
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        save(picture(5), stack / "sorted" / "images" / "a.jpg")
+        run_phase2(cfg)
+        cfg.tools.enhance = None
+        with pytest.raises(Phase2Error, match="cur8-enhance"):
+            run_phase3(cfg)
     finally:
         fake.close()

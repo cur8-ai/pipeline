@@ -15,6 +15,16 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.14.1** - Step 5 fixes: stops at the start with a clear message when cur8-enhance or Ollama is needed but not set
+up or answering (#15); an empty Ollama answer is an error for that photo, not "described" (#17); a final write with
+nothing to change is done (#18); cur8-enhance runs every model in full precision (#20); one photo's service error
+never stops the run, and Ollama's answers are capped and retried once (#21); Step 5 feeds the Whole job bar (#22);
+Tools > Redo Step 5 for chosen batches (#16). Remove duplicates exports ScanSplitter pages you approved before it
+takes a duplicate PDF's pages out (#19). Conflicts: one card per photo with a section per field; Process does the
+decided photos only, one write each (#23). Review cards: equal tiles with Keep | Merge | Move and a result band
+(#24). Duplicate keeper: the most viewable picture with plain borders trimmed, a smaller copy only when clearly
+better quality and as sharp, DPI ignored - Step 3 now needs cur8-enhance (#25).
+
 **0.14.0** - Step 5 (#11): see [Step 5](stages/step5.md); one GPU job at a time across Cur8 (Steps 3, 4 and 5 take
 the GPU turn); new `cur8-enhance` image. Move to on every review card (#10): one-picture cards get a Move to list;
 cards with several photos (pairs, groups, Conflicts) get a list per photo and **Move all** - a photo moved this way

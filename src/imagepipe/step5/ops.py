@@ -256,6 +256,8 @@ def final_write(p, f, s5, with_faces: bool) -> str:
     if with_faces and parts["had_faces"] and not regions:
         tags["XMP-mwg-rs:RegionInfo"] = ""  # every face was ignored: no areas left
     ok, msg = meta.safe_write(p.tools, path, tags, ident=f["pipeline_id"] if not raw else None, regions_json=regions)
+    if not ok and "0 image files updated" in msg and "unchanged" in msg:
+        ok = True  # nothing to change: the file already says all of it (#18)
     if not ok:
         raise ValueError(f"final write failed: {msg}")
     p.update(f["id"], sha256_written=meta.sha256_file(path))

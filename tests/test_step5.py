@@ -35,6 +35,7 @@ class FakeEnhance:
     def __init__(self, ollama: dict | None = None):
         self.made: set[str] = set()
         self.calls: dict[str, int] = {}
+        self.options: list[dict] = []
         fake = self
 
         class H(BaseHTTPRequestHandler):
@@ -53,6 +54,8 @@ class FakeEnhance:
                 if self.path == "/health":
                     return self.send({"ok": True, "device": "cuda", "loaded": [], "can": {"spandrel": True},
                                       "gpu": {"name": "Fake GPU", "total_mb": 16000, "free_mb": 12000}})
+                if self.path == "/api/tags":
+                    return self.send({"models": [{"name": "fake-vl"}]})
                 self.send({}, 404)
 
             def do_POST(self):
@@ -81,6 +84,9 @@ class FakeEnhance:
                 if self.path == "/api/generate":
                     if "prompt" not in data:  # keep_alive 0
                         return self.send({})
+                    fake.options.append(data.get("options") or {})
+                    if ollama == "loop":
+                        return self.send({"error": "token repeat limit reached"}, 500)
                     return self.send({"response": json.dumps(ollama or {
                         "description": "Two people on a beach at sunset", "tags": ["beach", "Sunset", "people"],
                         "document": False, "accidental": False})})
@@ -384,3 +390,82 @@ def test_enhance_server_handler():
         assert post("/unload", {})["ok"]
     finally:
         srv.shutdown()
+
+
+# -- 0.14.1 ----------------------------------------------------------------------------------------------------------
+def test_preflight_stops_before_anything(tmp_path, monkeypatch):
+    """#15: enhancement on and cur8-enhance not set up -> Step 5 doesn't start and no batch is marked done."""
+    from imagepipe.step5.run import run_step5
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch)
+    try:
+        save(picture(500), stack / "sorted" / "images" / "p" / "a.jpg", date="2010:01:02 10:00:00")
+        run_phase2(cfg)
+        finish_steps_3_4(cfg)
+        cfg.tools.enhance = None
+        res = run_step5(cfg, count=None)
+        assert res["status"] == "stopped" and "cur8-enhance" in res["why"] and res["batches"] == []
+        cfg.tools = ToolsConfig(enhance=EnhanceTool(url=fake.url), ollama=OllamaTool(url="http://127.0.0.1:9",
+                                                                                     model="x"))
+        res = run_step5(cfg, count=None)
+        assert res["status"] == "stopped" and "Ollama" in res["why"]
+        m = Manifest(cfg.manifest, cfg.tz)
+        ops.schema(m.db)
+        assert m.db.execute("SELECT COUNT(*) FROM p5_batches").fetchone()[0] == 0
+        m.close()
+    finally:
+        fake.close()
+
+
+@needs_exiftool
+@pytest.mark.parametrize("answer", [{"description": "", "tags": []}, "loop"])
+def test_bad_description_is_an_error_for_that_photo(tmp_path, monkeypatch, answer):
+    """#17 #21: an empty answer or an Ollama error is retried once, then recorded against the photo; the run goes
+    on, the photo isn't marked described, and the answer length / repeats are capped."""
+    from imagepipe.step5.run import run_step5
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch, ollama=answer, enhance=False, faces=False)
+    try:
+        save(picture(500), stack / "sorted" / "images" / "p" / "a.jpg", date="2010:01:02 10:00:00")
+        run_phase2(cfg)
+        finish_steps_3_4(cfg)
+        res = run_step5(cfg, count=None)
+        assert res["status"] == "finished" and res["stats"].get("errors", 0) >= 1
+        assert len(fake.options) == 2 and fake.options[0]["num_predict"] > 0 and fake.options[0]["repeat_penalty"] > 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        r = m.db.execute("SELECT described_at, note FROM p5_files").fetchone()
+        m.close()
+        assert r[0] is None and "describe" in r[1]
+    finally:
+        fake.close()
+
+
+@needs_exiftool
+def test_final_write_twice_and_redo(tmp_path, monkeypatch):
+    """#18: a final write with nothing to change is done; #16: Redo adds what a batch missed and keeps the rest."""
+    from imagepipe.step5.run import batch_summary, people_act, people_listing, run_redo, run_step5
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch, enhance=False, faces=False)
+    try:
+        save(picture(500), stack / "sorted" / "images" / "p" / "a.jpg", date="2010:01:02 10:00:00")
+        run_phase2(cfg)
+        names = finish_steps_3_4(cfg)
+        run_step5(cfg, count=None)
+        cfg.step5 = Step5Config()                       # enhancement and faces switched on afterwards
+        summ = batch_summary(cfg)
+        assert [b["name"] for b in summ] == names and summ[0]["missing"] and summ[0]["enhanced"] == 0
+        assert summ[0]["written"] == 1 and summ[0]["described"] == 1
+        res = run_redo(cfg, names + ["no-such-batch"])
+        assert res["status"] == "finished" and res["batches"] == names
+        after = batch_summary(cfg)[0]
+        assert after["faces"] == 1 and after["enhanced"] == 1 and not after["missing"] and after["failed"] == 0
+        assert after["written"] == 0                    # its new face waits on the People tab
+        people_act(cfg, {"action": "unnamed", "faces": [people_listing(cfg, "groups")["items"][0]["faces"][0]["id"]]})
+        run_step5(cfg, count=None)                      # the next run finishes it
+        assert batch_summary(cfg)[0]["written"] == 1
+        n_enh = fake.calls.get("/enhance", 0)
+        res = run_redo(cfg, names)                      # again: the same file, nothing new to write
+        assert res["stats"].get("errors", 0) == 0 and fake.calls.get("/enhance", 0) == n_enh
+        assert batch_summary(cfg)[0]["written"] == 1
+    finally:
+        fake.close()

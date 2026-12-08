@@ -14,10 +14,10 @@ There is **no login**: keep it on your LAN.
 | Page | What it does |
 |---|---|
 | Run | The running job at the top - a whole-job progress bar, done / total, rate, elapsed, ETA and what it is doing now, with **Pause** and **Stop** - and a 150 px log (whole-job lines hidden; the big log is on the Logs tab). Below, the four steps in process order: **Step 1 Triage**, **Step 2 Fingerprinting** (phase 2), **Step 3 Cleanup** (phase 3), **Step 4 Enrich** (phase 4). Each shows how many are ready (big number), its fields, and one Run button with a **Dry run** tick box, on by default: the button says **Dry run**, or **Moves files** (Enrich: **Writes into photos**) in orange when unticked. While a job runs every Run button waits (one job at a time). (#144) |
-| Tools | (0.14.0) **Files by name**: paste names (current file name, ID or original name), **Find** shows where each is now (in the flow or in sorted/) and what it waits on; **Send to ScanSplitter** sends them to a new project "Cur8 manual <date time>" (no dry run; handled like album pages, #12); **Move files** moves each (its own Move to list, or **Move all**) after an OK - files in the flow leave it and their waiting cards close (#13). **Step 5 tools**: Enhance test, A-Eye scan. (0.11.0) One-off and fix-up jobs, each with what it does in plain words, a **When:** line and its own **Dry run** tick box where it has one: **Catalogue (inventory)** and **PhotoPrism export**; Triage tools (Duplicates, Check PDFs, Redo a ScanSplitter project, Export list of files); Fingerprinting tools (Ready check); Cleanup tools (Re-check waiting Review cards with Ollama, Review set-aside camera photos, Fetch split photos, Resize boxes to the current setting, ScanSplitter clean-up); Enrich tools (Location guessing test). The running job shows at the top here too. (#144) |
+| Tools | (0.14.0) **Files by name**: paste names (current file name, ID or original name), **Find** shows where each is now (in the flow or in sorted/) and what it waits on; **Send to ScanSplitter** sends them to a new project "Cur8 manual <date time>" (no dry run; handled like album pages, #12); **Move files** moves each (its own Move to list, or **Move all**) after an OK - files in the flow leave it and their waiting cards close (#13). **Step 5 tools**: Enhance test, A-Eye scan, **Redo Step 5** for chosen batches (0.14.1, #16 - see [Step 5](stages/step5.md#redo-step-5-0141-16)). (0.11.0) One-off and fix-up jobs, each with what it does in plain words, a **When:** line and its own **Dry run** tick box where it has one: **Catalogue (inventory)** and **PhotoPrism export**; Triage tools (Duplicates, Check PDFs, Redo a ScanSplitter project, Export list of files); Fingerprinting tools (Ready check); Cleanup tools (Re-check waiting Review cards with Ollama, Review set-aside camera photos, Fetch split photos, Resize boxes to the current setting, ScanSplitter clean-up); Enrich tools (Location guessing test). The running job shows at the top here too. (#144) |
 | Status | Every step - processed, ready, in progress, waiting on you, errors, last run, time left; click a step for where its files ended up (total and since the last saved report) and its top error reasons - the services (up or down, files done, errors, confidence spread, how often you agreed), file types and free space. **Save report** writes `status-<time>.md` and `.csv` under `reports/status/` (Logs tab). The same as `cur8 status` (`--save` saves it). (#141) |
 | Files | Search the files triage has placed and move them to another triage destination - see [Moving files by hand](stages/triage.md#moving-files-by-hand-files-tab) |
-| Review | (0.12.0, #2: one tab with three sub-tabs; the waiting-conflicts count shows on **Review** and on **Conflicts**.) **Plan review**: every file the last triage plan placed - from, to, bucket, rule, date and smartname and where each came from - filterable by bucket and rule, and searchable; nothing here has moved yet. **Conflicts**: dates/times (time zone included) and locations that disagree, and photos whose ID couldn't be written - see [Conflicts](#conflicts). **Review cards**: Step 3 Cleanup's calls that need you, one type at a time (0.13.0: a button per type with its count - Duplicates, Crops, Groups, Screenshots, Memes/graphics, Documents, Uncertain, Album pages, Small photos, Set-aside camera photos, PDFs); choose, then **Process [type]**, which does the cards of that type that have a choice and leaves the rest waiting - and the last dry run's list (read-only, each marked automatic or review) - see [Phase 3](stages/phase3.md#dry-run-and-review). Choices are saved when you change sub-tab |
+| Review | (0.12.0, #2: one tab with three sub-tabs; the waiting-conflicts count shows on **Review** and on **Conflicts**.) **Plan review**: every file the last triage plan placed - from, to, bucket, rule, date and smartname and where each came from - filterable by bucket and rule, and searchable; nothing here has moved yet. **Conflicts**: dates/times (time zone included) and locations that disagree, and photos whose ID couldn't be written - see [Conflicts](#conflicts). **Review cards**: Step 3 Cleanup's calls that need you, one type at a time (0.13.0: a button per type with its count - Duplicates, Crops, Groups, Screenshots, Memes/graphics, Documents, Uncertain, Album pages, Small photos, Set-aside camera photos, PDFs); choose, then **Process [type]**, which does the cards of that type that have a choice and leaves the rest waiting - and the last dry run's list (read-only, each marked automatic or review) - see [Phase 3](stages/phase3.md#dry-run-and-review). Choices are saved when you change sub-tab. (0.14.1, #24) Duplicate, crop and group cards show every picture as an equal tile with **Keep | Merge | Move**: Keep stays, Merge puts its details into the first kept picture and moves it to the place in **Merged pictures go to** (right of the action row; 08-size-dup by default), Move sends it on its own to the list that appears under it. A coloured band on each picture says what will happen (KEEP, MERGED into Image n, MOVES to ...). Action row: **Use recommended**, **Keep all**, **Move all**, **Clear** (pairs also **Image 1 is corrupt**). A chip by the title says *waiting for you*, *decided* or *keep at least one to merge into*; a facts line under the tiles gives the scores and why the recommended copy was chosen |
 | People | (0.14.0, #11) Faces Step 5 couldn't name for sure. **Unknown faces**: look-alike faces as one group card - Name (type or pick), Ignore face, Leave unnamed for the whole group; Remove on a face that isn't one of them. **Is this ...?**: Yes / No / Someone else. **People**: everyone named, with Rename (to an existing name merges the two), Families and their faces (Not them on a wrong one). Each face card can move the whole photo (Move to, done by the next Step 5 run). Choices are saved straight away; they reach the files with the next Step 5 run - see [Step 5](stages/step5.md) |
 | Actions | Everything triage has done, newest first, filterable and searchable (the same as `actions.csv`) |
 | Logs | (Was Reports.) The live log of the running job, 480 px, with **Hide whole-job lines**; **Recent jobs** (the last 25); then every report and log, to read in the page or download, and the JPEG/PNG working copies from `cur8 layered render`. **Delete** next to each removes that file; **Delete all logs** removes every log and report listed (asks first; refused while a job runs). |
@@ -103,7 +103,9 @@ that, not a wrong address.
 ## Conflicts
 
 Phase 2 never writes a date or location that disagrees with another source for
-the same photo. Each disagreement becomes a card in the **Conflicts** tab:
+the same photo. Each photo with disagreements is **one card** in the **Conflicts** tab (0.14.1, #23), with a
+**section** per field - Write failed, Date / time, Location, Place guess - each with its own options and *similar*
+tick box. The card's chip says *decided* when every section has a choice (else *n of m chosen*). Each section shows:
 
 - a thumbnail of the kept copy (and of the other copies, for duplicates)
 - each value with where it came from: the photo's EXIF, another copy, or the
@@ -124,11 +126,12 @@ the same photo. Each disagreement becomes a card in the **Conflicts** tab:
 chooses it (click again to clear). Previous, Next, the Page list, the filters and
 leaving the tab save the page's choices. Filters: kind, **batch** (each with *N/M
 decided*) and **undecided only**; **Go to next undecided** jumps to the next page
-with a card still to choose. **Process batch** refuses - doing nothing - while any
-conflict in the batch (and kind, if filtered) has no choice, listing the pages to
-look at; otherwise it runs as a job: the chosen values are written into the photos
-with the same safe write as stage 2 (a copy is written and checked, then swapped
-in; RAW files get their sidecar), and write failures are acted on. The photo waits
+with a card still to choose. **Process** (0.14.1, #23; was *Process batch*) does only the photos whose card is
+fully decided, in the batch and kind filtered; nothing is refused. The message says how many were started and how
+many wait, with links to their pages. Each photo's chosen date, location and place are written in **one** write,
+with the same safe write as stage 2 (a copy is written and checked, then swapped in; RAW files get their sidecar);
+moves, *Not the same photo* and write failures are done first. Cards made before 0.14.1 (one per field) show
+together on the photo's card, keeping their choices. The photo waits
 as `pending-conflict` until every conflict for it is resolved; the run carries on
 with the other photos meanwhile. One that can't be done keeps its choice and is
 listed in `<reports_dir>/decisions/process-conflicts-<batch>-<time>.csv`.
@@ -147,12 +150,12 @@ added is taken off; each pair is never matched again), and their values leave th
 ticked stay merged. Ticked copies, and their rows, are highlighted. A value from a ticked copy can't
 be chosen. Ticks alone count as a decision: when processed, the card closes if only one value is
 left (the kept photo's own), otherwise it waits, with a note, for a choice from what is left. The
-Process batch report lists each copy brought back. **Keep both** still brings back every copy.
+Process report lists each copy brought back. **Keep both** still brings back every copy.
 
 **Every conflict on the page at once (0.9.7, #105):** the bar's list gives every
 conflict on the page that has no choice yet the **recommended value**, or one source
 or write-failed option, where that conflict has it. Conflicts already chosen are left
-alone; any can still be changed before **Process batch**.
+alone; any can still be changed before **Process**.
 
 **Write failed** cards (filter: *write failed*) are photos whose ID couldn't be
 written. Each shows why and exiftool's message, and the options **Exclude**,

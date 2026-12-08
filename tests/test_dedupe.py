@@ -136,6 +136,7 @@ def test_split_pdf_wins_and_waiting_pages_removed(env, monkeypatch):
     from imagepipe.scansplitter import ScanSplitter
 
     monkeypatch.setattr(ScanSplitter, "delete_scan", lambda self, pid, sid: removed.append((pid, sid)))
+    monkeypatch.setattr(ScanSplitter, "project", lambda self, pid: {"scans": [{"id": "a", "status": "pending"}]})
     res = run_dedupe(c)
     t.db.commit()
     keeper = t.db.execute("SELECT DISTINCT keeper_id FROM duplicates").fetchone()[0]
@@ -159,8 +160,35 @@ def test_waiting_duplicate_pages_removed(env, monkeypatch):
     from imagepipe.scansplitter import ScanSplitter
 
     monkeypatch.setattr(ScanSplitter, "delete_scan", lambda self, pid, sid: removed.append((pid, sid)))
+    monkeypatch.setattr(ScanSplitter, "project", lambda self, pid: {"scans": [{"id": "s-" + pid, "status": "pending"}]})
     res = run_dedupe(c)
     assert removed == [("p2", "s-p2")] and res["stats"]["scansplitter-pages-removed"] == 1
     t.db.commit()
     row = t.db.execute("SELECT verdict, state FROM pdf_checks WHERE path=?", (to_db(str(dpath)),)).fetchone()
     assert tuple(row) == ("duplicate", "done")
+
+
+def test_approved_pages_exported_before_duplicate_leaves(env, monkeypatch):
+    """#19: a duplicate PDF's pages already approved in ScanSplitter are exported first; only the rest are removed."""
+    c, t, add, stack = env
+    k, kpath = add("documents", "Whakapapa/album.pdf")
+    d, dpath = add("documents", "Old/album.pdf")
+    t.db.execute("INSERT INTO pdf_checks (path, verdict, state, final_path) VALUES (?, 'photo-pages', 'done', ?)",
+                 (to_db(str(kpath)), to_db(str(kpath))))
+    t.db.execute("INSERT INTO pdf_checks (path, verdict, state, ss_project, ss_scans, final_path) "
+                 "VALUES (?, 'photo-pages', 'waiting-review', 'p2', ?, ?)",
+                 (to_db(str(dpath)), json.dumps([{"sid": "x", "page": 1, "exported": False},
+                                                 {"sid": "y", "page": 2, "exported": False}]), to_db(str(dpath))))
+    t.db.commit()
+    removed = []
+    from imagepipe.scansplitter import ScanSplitter
+
+    monkeypatch.setattr(ScanSplitter, "delete_scan", lambda self, pid, sid: removed.append((pid, sid)))
+    monkeypatch.setattr(ScanSplitter, "project", lambda self, pid: {"scans": [
+        {"id": "x", "status": "approved", "boxes": [[0, 0, 1, 1]]}, {"id": "y", "status": "pending"}]})
+    monkeypatch.setattr(ScanSplitter, "export_scan", lambda self, pid, sid, tick=None: [("a.jpg", b"jpegdata")])
+    res = run_dedupe(c)
+    assert removed == [("p2", "y")]                     # the approved page wasn't thrown away
+    assert res["stats"]["approved-pages-exported-first"] == 1
+    out = list((c.triage.bucket_dir("images")).rglob("*_p001_1.jpg"))
+    assert len(out) == 1 and out[0].read_bytes() == b"jpegdata"

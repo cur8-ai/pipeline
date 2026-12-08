@@ -21,6 +21,7 @@ class Phase3Config:
     album_score: float = 0.05         # camera photos with this album/collage score (0-100) or more get the album question
     service_wait_minutes: int = 60    # Ollama / cur8-ml down: wait and retry this long before stopping (#115)
     ollama_box_shrink_mm: float = 3.0  # Ollama's photo boxes made this much smaller on every side (#127)
+    dup_quality_margin: float = 15.0  # a smaller duplicate is kept only when its quality is this many points better (#25)
 
 
 def parse_phase3(data) -> Phase3Config:
@@ -47,6 +48,7 @@ def parse_phase3(data) -> Phase3Config:
             album_score=float(data.get("album_score", d.album_score)),
             service_wait_minutes=int(data.get("service_wait_minutes", d.service_wait_minutes)),
             ollama_box_shrink_mm=float(data.get("ollama_box_shrink_mm", d.ollama_box_shrink_mm)),
+            dup_quality_margin=float(data.get("dup_quality_margin", d.dup_quality_margin)),
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"phase3: {exc}") from exc
@@ -56,6 +58,8 @@ def parse_phase3(data) -> Phase3Config:
         raise ConfigError("phase3: need 0 <= classify_review <= classify_auto <= 100")
     if not 0 <= cfg.ollama_box_shrink_mm <= 50:
         raise ConfigError("phase3: ollama_box_shrink_mm must be 0-50")
+    if not 0 <= cfg.dup_quality_margin <= 100:
+        raise ConfigError("phase3: dup_quality_margin must be 0-100")
     if not 0 <= cfg.album_score <= 100:
         raise ConfigError("phase3: album_score must be 0-100")
     if cfg.ml_batch < 1 or cfg.workers < 1 or cfg.min_free_gpu_mb < 0 or cfg.ocr_words < 0:

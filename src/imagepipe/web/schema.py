@@ -250,6 +250,12 @@ PHASE3 = [
      "help": "Ollama's boxes tend to take in the white border around each print. Every box it finds (album pages and "
              "Check PDFs) is made this much smaller on every side before it goes to ScanSplitter - worked out from the "
              "scan's DPI (PDFs: the page size), else assuming an A4-wide page; never below half the box. 0 = as found"},
+    {"key": "dup_quality_margin", "type": "float", "label": "Keep a smaller duplicate only if its quality is better by",
+     "default": 15.0,
+     "help": "Of two copies, Cur8 keeps the one showing the most picture once plain borders (white, black or any flat "
+             "colour) are trimmed; the DPI label is ignored. A smaller copy is kept instead only when cur8-enhance scores "
+             "its quality (0-100) at least this many points higher and it is at least as sharp. Step 3 needs cur8-enhance "
+             "running for this (Settings > External tools > cur8-enhance)"},
     {"key": "album_score", "type": "float", "label": "Album pages: also ask about camera photos scoring at least",
      "default": 0.05,
      "help": "Ollama is asked whether a photo is a page holding several photos when it has no camera in its EXIF "

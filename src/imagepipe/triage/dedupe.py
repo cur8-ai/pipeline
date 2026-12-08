@@ -203,7 +203,9 @@ class Deduper:
         detail = f"identical to {keeper['triage_id']} ({keeper['dest_path']})"
         pc = self.pdf_row(dup)
         if pc is not None and pc["state"] in ("waiting-review", "checking") and pc["ss_project"]:
-            self.forget_scans(pc)
+            if not self.forget_scans(pc):
+                self.record(keeper, dup, "kept-scansplitter-error", None)  # approved pages not saved: left as is
+                return
         # companions: beside the keeper when it has none of that kind, else with the duplicate
         k_exts = {c["ext"] for c in self.companions(keeper)}
         moved = self.move_file(dup, self.dup_dir, "duplicate-excluded", detail)
@@ -225,19 +227,40 @@ class Deduper:
         self.record(keeper, dup, outcome, str(moved))
         self.stats["bytes-excluded"] += dup["size"] or 0
 
-    def forget_scans(self, pc) -> None:
+    def forget_scans(self, pc) -> bool:
+        """A duplicate PDF's waiting pages leave ScanSplitter - but pages you already approved there are exported
+        first (to sorted/images, as Check PDFs would), so no approval work is lost (#19). Returns False when an
+        approved page couldn't be exported: the duplicate then stays where it is, to be tried again."""
+        from imagepipe.progress import Progress
         from imagepipe.scansplitter import ScanSplitter, ScanSplitterError
+        from imagepipe.triage.pdfcheck import PdfChecker
 
         try:
             if self.ss is None:
                 self.ss = ScanSplitter(self.cfg.tools.scansplitter.url if self.cfg.tools else "")
-            for s in json.loads(pc["ss_scans"] or "[]"):
+            scans = json.loads(pc["ss_scans"] or "[]")
+            live = {x["id"]: x for x in self.ss.project(pc["ss_project"]).get("scans", [])}
+            approved = [s for s in scans if not s.get("exported") and (live.get(s["sid"]) or {}).get("status")
+                        in ("approved", "auto_approved") and (live.get(s["sid"]) or {}).get("boxes")]
+            if approved:
+                ck = PdfChecker(self.cfg)
+                ck.db.close()
+                ck.db, ck.run_id, ck.ss = self.t, self.run_id, self.ss  # one database connection for the run
+                with Progress(f"Exporting approved pages of {Path(pc['path']).name}", total=len(approved),
+                              unit="pages") as prog:
+                    for s in approved:
+                        ck.export_page(Path(pc["final_path"] or pc["path"]), pc, pc["ss_project"], s, prog)
+                        prog.update()
+                self.stats["approved-pages-exported-first"] += len(approved)
+            for s in scans:
                 if not s.get("exported"):
                     self.ss.delete_scan(pc["ss_project"], s["sid"])
                     self.stats["scansplitter-pages-removed"] += 1
+            return True
         except ScanSplitterError as exc:
             say(f"  couldn't take {pc['path']}'s pages out of ScanSplitter: {exc}")
             self.stats["scansplitter-errors"] += 1
+            return False
 
     # -- the run ----------------------------------------------------------------------------
     def run(self) -> dict:

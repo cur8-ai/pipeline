@@ -344,6 +344,78 @@ def listing(db, status: str = "pending", field: str = "", limit: int = 50, offse
     return {"rows": out, "total": total, "pending": counts}
 
 
+# -- one card per photo (0.14.1, #23) ------------------------------------------------------------------------------
+FIELD_ORDER = {"write": 0, "date": 1, "gps": 2, "place": 3}
+
+
+def decided(r) -> bool:
+    """A section (one field of a photo's card) has a choice: a value, copies ticked Not the same photo, or moves."""
+    keys = r.keys()
+    return bool(r["choice"] or ("notsame_ids" in keys and r["notsame_ids"]) or ("moves" in keys and r["moves"]))
+
+
+def photo_groups(db, status: str = "pending", field: str = "", batch: str = "", undecided: bool = False) -> list:
+    """[(file_id, [rows])] in the order the tab shows them: one card per photo, its fields as sections (write
+    failed, date/time, location, place guess). field: photos with a section of that kind (the card still shows
+    all of them); undecided: photos with a section still to choose."""
+    where, params = ["c.status=?"], [status]
+    if batch:
+        where.append("f.batch=?")
+        params.append(batch)
+    rows = db.execute(f"SELECT c.*, f.pipeline_id, f.current_path, f.batch AS batch, f.status AS file_status "
+                      f"FROM conflicts c JOIN files f ON f.id = c.file_id WHERE {' AND '.join(where)} "
+                      "ORDER BY c.file_id, c.id", params).fetchall()
+    groups: dict[int, list] = {}
+    for r in rows:
+        groups.setdefault(r["file_id"], []).append(r)
+    out = []
+    for fid, rs in groups.items():
+        rs.sort(key=lambda r: (FIELD_ORDER.get(r["field"], 9), r["id"]))
+        if field and not any(r["field"] == field for r in rs):
+            continue
+        if undecided and status == "pending" and has_choice(db) and all(decided(r) for r in rs):
+            continue
+        out.append((fid, rs))
+    out.sort(key=lambda g: (g[1][0]["signature"] or "", g[0]))
+    return out
+
+
+def photo_listing(db, status: str = "pending", field: str = "", limit: int = 25, offset: int = 0, batch: str = "",
+                  undecided: bool = False) -> dict:
+    """The Conflicts tab a page at a time: one card per photo with its sections (rows as listing() gives them)."""
+    groups = photo_groups(db, status, field, batch, undecided)
+    sigs = {r["signature"]: r["n"] for r in db.execute(
+        "SELECT signature, COUNT(*) AS n FROM conflicts WHERE status='pending' GROUP BY signature")}
+    cards = []
+    for fid, rs in groups[offset:offset + limit]:
+        secs = []
+        for r in rs:
+            d = dict(r)
+            d["candidates"] = json.loads(d["candidates"])
+            d["recommended"] = json.loads(d["recommended"]) if d["recommended"] else None
+            d["chosen"] = json.loads(d["chosen"]) if d["chosen"] else None
+            d.setdefault("choice", None)
+            d["notsame_copies"] = merged_similar(db, r) if d["status"] == "pending" else []
+            d["notsame"] = bool(d["notsame_copies"])
+            d["notsame_ids"] = json.loads(d["notsame_ids"]) if d.get("notsame_ids") else []
+            d["moves"] = json.loads(d["moves"]) if d.get("moves") else {}
+            d["similar"] = sigs.get(d["signature"], 1) - (1 if d["status"] == "pending" else 0)
+            secs.append(d)
+        photos = []
+        for d in secs:
+            for i in [fid] + [x.get("file_id") for x in d["candidates"]]:
+                if i and i not in photos:
+                    photos.append(i)
+        cards.append({"file_id": fid, "pipeline_id": rs[0]["pipeline_id"], "current_path": rs[0]["current_path"],
+                      "batch": rs[0]["batch"], "status": status, "photos": photos, "sections": secs,
+                      "decided": all(decided(r) for r in rs)})
+    counts = {r[0]: r[1] for r in db.execute("SELECT field, COUNT(*) FROM conflicts WHERE status='pending' "
+                                             "GROUP BY field")}
+    photos_waiting = db.execute("SELECT COUNT(DISTINCT file_id) FROM conflicts WHERE status='pending'").fetchone()[0]
+    return {"cards": cards, "rows": [s for c in cards for s in c["sections"]], "total": len(groups),
+            "pending": counts, "photos_waiting": photos_waiting}
+
+
 def merged_similar(db, conflict) -> list[int]:
     """Copies in a date/location conflict that were merged into the photo as similar duplicates (in 08-size-dup):
     the ones 'Not the same photo - keep both' would bring back (#116)."""
@@ -452,6 +524,78 @@ def resolve(m, tools, conflict_id: int, choice: str, apply_similar: bool = False
     if len(todo) == 1 and resolved == 1:
         out["message"] = notes[0] if notes[0].startswith(("already", "nothing", "EXIF rebuilt")) else "done"
     return out
+
+
+def resolve_photo(m, tools, conflict_ids: list[int]) -> dict:
+    """One photo's chosen date/time, location and place guess written in ONE write (#23): every section's tags
+    together, then each section closed. {resolved, failed, message}. Nothing is recorded when the write fails."""
+    cards = [m.db.execute("SELECT * FROM conflicts WHERE id=?", (i,)).fetchone() for i in conflict_ids]
+    cards = [c for c in cards if c is not None and c["status"] == "pending" and c["field"] in ("date", "gps", "place")]
+    if not cards:
+        return {"resolved": 0, "failed": [], "message": "nothing to do"}
+    if len({c["file_id"] for c in cards}) != 1:
+        raise ValueError("resolve_photo takes the sections of one photo")
+    f = m.db.execute("SELECT * FROM files WHERE id=?", (cards[0]["file_id"],)).fetchone()
+    picks = []
+    for c in cards:
+        value = _pick(c, c["choice"] or "")
+        if value is None:
+            return {"resolved": 0, "failed": [{"id": c["id"], "path": f["current_path"],
+                                               "why": f"'{c['choice']}' isn't one of the {c['field']} options"}]}
+        picks.append((c, value))
+    todo = [(c, v) for c, v in picks if not v.get("none") and not already_there(tools, f, c["field"], v)]
+    if len(todo) == 1:
+        ok, msg = write_choice(tools, f, todo[0][0]["field"], todo[0][1])
+    elif todo:
+        path = f["current_path"]
+        if not path:
+            ok, msg = False, "the file has no current path"
+        else:
+            raw, tags, words = meta.is_raw(path), {}, []
+            for c, v in todo:
+                if c["field"] == "date":
+                    tags.update(meta.date_tags(v["date"], v.get("offset"), raw))
+                elif c["field"] == "gps":
+                    tags.update(meta.gps_tags(float(v["lat"]), float(v["lon"]), raw))
+                words += [w for w in (v.get("keywords") or []) if w not in words]
+            if words:
+                tags.update({"XMP-dc:Subject-": words, "XMP-dc:Subject+": words})
+                if not raw:
+                    tags.update({"IPTC:Keywords-": words, "IPTC:Keywords+": words})
+            try:
+                ok, msg = meta.safe_write(tools, path, tags, ident=f["pipeline_id"])
+            except OSError as exc:
+                ok, msg = False, f"{type(exc).__name__}: {exc}"
+    else:
+        ok, msg = True, "already in the file - nothing written"
+    if not ok:
+        return {"resolved": 0, "failed": [{"id": c["id"], "path": f["current_path"], "why": msg} for c, _ in picks]}
+    try:
+        m.db.execute("UPDATE files SET sha256_written=? WHERE id=?", (meta.sha256_file(f["current_path"]), f["id"]))
+    except OSError:
+        pass
+    for c, value in picks:
+        if c["field"] == "place":
+            from imagepipe.phase4.places import record_choice
+
+            record_choice(m, f["id"], value, json.loads(c["candidates"] or "[]"))
+        elif value.get("none"):
+            pass
+        elif c["field"] == "date":
+            m.db.execute("UPDATE files SET date_taken=?, date_source='review', undated=0, updated_at=? WHERE id=?",
+                         (value["date"], m.now(), f["id"]))
+        else:
+            m.db.execute("UPDATE files SET gps_lat=?, gps_lon=?, updated_at=? WHERE id=?",
+                         (value["lat"], value["lon"], m.now(), f["id"]))
+        m.db.execute("UPDATE conflicts SET status='resolved', chosen=?, resolved_at=? WHERE id=?",
+                     (json.dumps(value), m.now(), c["id"]))
+        m.event(None, f["id"], "conflicts", f"resolved-{c['field']}", json.dumps(value))
+    left = m.db.execute("SELECT COUNT(*) FROM conflicts WHERE file_id=? AND status='pending'", (f["id"],)).fetchone()[0]
+    if left == 0 and f["status"] == "pending-conflict":
+        m.db.execute("UPDATE files SET status='processed', updated_at=? WHERE id=?", (m.now(), f["id"]))
+    m.db.commit()
+    return {"resolved": len(picks), "failed": [], "message": msg if len(todo) <= 1 else
+            f"{', '.join(c['field'] for c, _ in todo)} written in one go"}
 
 
 def already_there(tools, f, field: str, value: dict) -> bool:

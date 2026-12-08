@@ -34,6 +34,7 @@ from pathlib import Path
 
 from imagepipe.phase2 import meta
 from imagepipe.phase2.run import Phase2
+from imagepipe.phase3.features import MLDown, MLError
 from imagepipe.progress import Progress
 from imagepipe.step5 import client as cl
 from imagepipe.step5 import faces as fc
@@ -238,7 +239,7 @@ class Step5(Phase2):
         im = ft.load(f["current_path"], 1024)
         buf = io.BytesIO()
         im.save(buf, "JPEG", quality=88)
-        ans = cl.describe(self.ollama, buf.getvalue(), self.s5.max_keywords)
+        ans = cl.describe_retry(self.ollama, buf.getvalue(), self.s5.max_keywords)  # one retry, then an error (#17 #21)
         ops.p5set(self.m.db, f["id"], desc=ans["description"] or None, ai_new=json.dumps(ans["tags"]),
                   doc=int(ans["document"]), accidental=int(ans["accidental"]), described_at=self.m.now())
         self.bump("described")
@@ -307,9 +308,37 @@ class Step5(Phase2):
                 return False, "waiting for names on the People tab"
         return True, ""
 
+    # -- before anything: the services this run needs (#15) -----------------------------------------------------
+    def preflight(self, need_enhance: bool = True) -> str | None:
+        """Why this run can't start, or None. Enhancement or faces on -> cur8-enhance must be set up and answer;
+        AI description on -> Ollama must be set up and answer. Nothing is done when one is missing."""
+        s = self.s5
+        if need_enhance and (s.enhance or s.faces):
+            if self.enh is None:
+                return ("cur8-enhance isn't set up, and Settings > Step 5 has enhancement or faces switched on. Set "
+                        "its address in Settings > External tools > cur8-enhance (e.g. http://127.0.0.1:8040), or "
+                        "switch enhancement and faces off.")
+            try:
+                self.enh.health()
+            except cl.ServiceDown as exc:
+                return f"cur8-enhance isn't answering ({exc}). Check the cur8-enhance container is running."
+        if s.describe:
+            if not self.ollama:
+                return ("Ollama isn't set up, and Settings > Step 5 has AI description switched on. Set it in "
+                        "Settings > External tools > Ollama, or switch AI description off.")
+            try:
+                cl.ollama_health(self.ollama)
+            except cl.ServiceDown as exc:
+                return f"Ollama isn't answering ({exc}). Check the Ollama container is running."
+        return None
+
     # -- the run ------------------------------------------------------------------------------------------------
-    def run(self, batch: str | None = None, count: int | None = 1) -> dict:
-        names = self.todo(batch, count)
+    def run(self, batch: str | None = None, count: int | None = 1, batches: list[str] | None = None) -> dict:
+        why = self.preflight()
+        if why:
+            say(f"Step 5 can't start: {why}")
+            return {"status": "stopped", "batches": [], "stats": {}, "why": why}
+        names = batches if batches is not None else self.todo(batch, count)
         self.people_moves()
         if not names:
             say("No batches waiting for Step 5 (Step 4 has to finish a batch first).")
@@ -317,6 +346,9 @@ class Step5(Phase2):
         work = {b: self.photos(b) for b in names}
         total = sum(len(v) for v in work.values())
         say(f"Step 5: {len(names):,} batch(es), {total:,} photos ({names[0]} to {names[-1]})")
+        from imagepipe.jobeta import JobETA
+
+        eta = JobETA(self.m, "step5", "Step 5", [(b, len(work[b])) for b in names])  # the Whole job line (#22)
         self.run_id = self.m.start_run("step5", names[0])
         out_dir = self.cfg.reports_dir / "step5"
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -338,7 +370,9 @@ class Step5(Phase2):
                         rec(f, label, fn(f) or "done")
                     except cl.ServiceDown:
                         raise
-                    except (OSError, ValueError, KeyError) as exc:  # one bad photo never stops the run
+                    except MLDown as exc:  # the service went away mid-run: a whole-run problem
+                        raise cl.ServiceDown(str(exc)) from exc
+                    except (OSError, ValueError, KeyError, MLError) as exc:  # one bad photo never stops the run (#21)
                         self.m.db.rollback()
                         ops.p5set(self.m.db, f["id"], note=f"{label}: {type(exc).__name__}: {exc}"[:300])
                         self.bump("errors")
@@ -420,6 +454,7 @@ class Step5(Phase2):
                 if waiting:
                     say(f"{b}: {waiting:,} photo(s) waiting for you (Review tab / People tab); the next run finishes them")
                 done.append(b)
+                eta.batch_done(len(work[b]), b)
         except cl.ServiceDown as exc:
             status = "stopped"
             say(f"Stopped: {exc}. Everything done so far is kept; run Step 5 again when it is back.")
@@ -427,6 +462,7 @@ class Step5(Phase2):
             status = "interrupted"
             say("Stopped. Photos done so far stay done; the next run carries on.")
         finally:
+            eta.close()
             with open(report, "w", newline="", encoding="utf-8") as fh:
                 w = csv.writer(fh)
                 w.writerow(["batch", "pipeline_id", "file", "part", "result"])
@@ -445,6 +481,60 @@ def run_step5(cfg, batch: str | None = None, count: int | None = 1) -> dict:
         p.close()
 
 
+# -- Redo Step 5 (Tools tab, #16) ---------------------------------------------------------------------------------
+def batch_summary(cfg) -> list[dict]:
+    """Every batch Step 5 has finished (or left waiting) that still has photos: how many photos, and how many were
+    enhanced, described, looked at for faces and written. missing = enhancement or faces not done for some."""
+    from imagepipe.manifest import Manifest
+
+    m = Manifest(cfg.manifest, cfg.tz)
+    try:
+        ops.schema(m.db)
+        s5 = cfg.step5 or Step5Config()
+        rows = m.db.execute(
+            "SELECT b.name, b.status, COUNT(f.id), "
+            "SUM(q.enh_decision IS NOT NULL AND q.enh_decision != 'off'), SUM(q.described_at IS NOT NULL), "
+            "SUM(q.faces_at IS NOT NULL), SUM(q.final_at IS NOT NULL), SUM(q.note IS NOT NULL AND q.final_at IS NULL) "
+            "FROM p5_batches b JOIN files f ON f.batch = b.name AND f.status IN ('processed', 'pending-conflict') "
+            "LEFT JOIN p5_files q ON q.file_id = f.id GROUP BY b.name ORDER BY b.name").fetchall()
+        out = []
+        for name, st, n, enh, desc, faces, final, failed in rows:
+            enh, desc, faces, final, failed = (int(x or 0) for x in (enh, desc, faces, final, failed))
+            missing = (s5.enhance and enh < n) or (s5.faces and faces < n)
+            out.append({"name": name, "status": st, "photos": n, "enhanced": enh, "described": desc, "faces": faces,
+                        "written": final, "failed": failed, "missing": bool(missing)})
+        return out
+    finally:
+        m.close()
+
+
+def run_redo(cfg, names: list[str]) -> dict:
+    """Step 5 again for these finished batches: each photo gets the parts it missed. A photo already enhanced isn't
+    enhanced again, names already given are kept, and every photo gets its final write again."""
+    p = Step5(cfg)
+    try:
+        why = p.preflight()
+        if why:
+            say(f"Step 5 can't start: {why}")
+            return {"status": "stopped", "batches": [], "stats": {}}
+        known = {r[0] for r in p.m.db.execute("SELECT name FROM p5_batches")}
+        names = [n for n in dict.fromkeys(names) if n in known]
+        if not names:
+            say("None of those batches has been through Step 5.")
+            return {"status": "finished", "batches": [], "stats": {}}
+        for b in names:
+            p.m.db.execute("UPDATE p5_files SET enh_decision=NULL WHERE batch=? AND enh_decision='off'", (b,))
+            p.m.db.execute("UPDATE p5_files SET described_at=NULL WHERE batch=? AND COALESCE(TRIM(desc), '')=''",
+                           (b,))  # an empty answer was saved as described before 0.14.1 (#17)
+            p.m.db.execute("UPDATE p5_files SET final_at=NULL, note=NULL WHERE batch=?", (b,))
+            p.m.db.execute("UPDATE p5_batches SET status='waiting', done_at=NULL WHERE name=?", (b,))
+        p.m.db.commit()
+        say(f"Redo Step 5: {len(names):,} batch(es) - {', '.join(names[:12])}{' ...' if len(names) > 12 else ''}")
+        return p.run(batches=names)
+    finally:
+        p.close()
+
+
 # -- the Enhance test (Tools tab) -------------------------------------------------------------------------------
 def run_enhance_test(cfg, count: int | None = None) -> dict:
     """About `count` random photos through enhance + score + face check with the current settings. Nothing in the
@@ -454,7 +544,12 @@ def run_enhance_test(cfg, count: int | None = None) -> dict:
         count = count or p.s5.test_count
         if p.enh is None:
             say("cur8-enhance isn't set up (Settings > External tools > cur8-enhance).")
-            return {"status": "finished", "results": {}}
+            return {"status": "stopped", "results": {}}
+        try:
+            p.enh.health()
+        except cl.ServiceDown as exc:
+            say(f"cur8-enhance isn't answering ({exc}).")
+            return {"status": "stopped", "results": {}}
         rows = [r for r in p.m.db.execute("SELECT * FROM files WHERE status IN ('processed', 'pending-conflict') AND "
                                           "current_path IS NOT NULL").fetchall()
                 if Path(r["current_path"]).suffix.lstrip(".").lower() in ops.ENHANCE_EXT]

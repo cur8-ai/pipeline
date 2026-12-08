@@ -90,6 +90,7 @@
   .conf .thumbs { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
   .conf .thumbs figure { margin:0; font-size:11px; color:var(--muted); text-align:center; }
   .conf .thumbs img { max-width:180px; max-height:180px; border:1px solid var(--line); border-radius:6px; display:block; }
+  .conf .cfsec { border-top:1px dashed var(--line); padding-top:4px; }
   .conf table td { vertical-align:middle; } .conf tr.recrow td { background:rgba(47,91,211,.08); }
   a { color:var(--accent); }
   button.chosen { background:var(--accent); border-color:var(--accent); color:#fff; }
@@ -112,6 +113,28 @@
               border-radius:8px; margin:8px 0; background:var(--bg); }
   .pagelinks a, [data-goto] { margin-right:6px; cursor:pointer; }
   .conf .thumbs figure { position:relative; }
+  /* Review pair and group cards (0.14.1, #24): equal tiles, Keep | Merge | Move per picture, a result band */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:14px; margin:10px 0; }
+  .tile { border:2px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; background:var(--card); }
+  .tile .pic { height:190px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; }
+  .tile .pic img { max-width:100%; max-height:190px; object-fit:contain; display:block; }
+  .tile .lbl { position:absolute; left:8px; top:8px; font-size:12px; font-weight:700; background:#fff; color:#1f2933; padding:2px 8px; border-radius:4px; }
+  .tile .recb { position:absolute; right:8px; top:8px; font-size:11px; font-weight:600; background:#1d4ed8; color:#fff; padding:2px 8px; border-radius:4px; }
+  .tile .band { position:absolute; left:0; right:0; bottom:0; font-size:12px; font-weight:700; padding:5px 8px; background:rgba(255,255,255,.9); color:#4b5563; }
+  .tile .body { padding:10px 12px; display:flex; flex-direction:column; gap:8px; font-size:12px; }
+  .tile .seg { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); border:1px solid #9ca3af; border-radius:6px; overflow:hidden; }
+  .tile .seg button { height:36px; border:0; border-right:1px solid #9ca3af; background:#fff; color:#1f2933; font:inherit; font-size:13px; cursor:pointer; }
+  .tile .seg button:last-child { border-right:0; }
+  .tile.keep { border-color:#047857; } .tile.keep .band { background:#047857; color:#fff; } .tile .seg button.on-keep { background:#047857; color:#fff; }
+  .tile.merge { border-color:#9ca3af; } .tile.merge .band { background:#4b5563; color:#fff; } .tile .seg button.on-merge { background:#4b5563; color:#fff; }
+  .tile.move, .tile.corrupt { border-color:#b45309; } .tile.move .band, .tile.corrupt .band { background:#b45309; color:#fff; } .tile .seg button.on-move { background:#b45309; color:#fff; }
+  .tile.merge .pic img, .tile.move .pic img, .tile.corrupt .pic img { opacity:.6; }
+  .tile select[data-tdest] { height:34px; }
+  .actrow { display:flex; justify-content:space-between; align-items:center; gap:12px 16px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px; }
+  .actrow .left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .chip { font-size:12px; font-weight:600; padding:3px 8px; border-radius:999px; margin-left:8px; }
+  .chip.wait { background:#fef3c7; color:#92400e; } .chip.done { background:#d1fae5; color:#065f46; } .chip.bad { background:#fee2e2; color:#991b1b; }
+  .facts { font-size:12px; color:var(--muted); margin-top:6px; }
   .conf .thumbs figure .tag { display:inline-block; margin-top:3px; padding:0 6px; border-radius:10px; font-size:11px; font-weight:600; }
   .conf .thumbs figure.keep img { outline:4px solid var(--ok); outline-offset:-1px; }
   .conf .thumbs figure.keep .tag { background:rgba(34,122,75,.15); color:var(--ok); }
@@ -382,6 +405,17 @@
           <div class="when">When: once, before the first Step 5 run.</div></div>
         <div class="do"><button class="b" data-job="step5-aeye-scan">Scan</button></div>
       </div>
+      <div class="tool">
+        <div class="what"><b>Redo Step 5</b>
+          <div class="sub">Runs Step 5 again for batches it has already finished, so their photos get the parts they missed (enhancement, description, faces). A photo already enhanced isn't enhanced again; names already given are kept; every photo gets its final write again.</div>
+          <div class="when">When: a batch ran while cur8-enhance or Ollama wasn't set up or answering.</div></div>
+        <div class="do"><label class="stack">Batches (name or wildcard, comma between)<input type="text" id="redo-filter" placeholder="e.g. 1997-*, pp-2003-*, undated-*" style="width:280px"></label>
+          <label class="inline"><input type="checkbox" id="redo-missing" checked> Only batches missing enhancement or faces</label></div>
+      </div>
+      <div id="redo-list"></div>
+      <div class="row"><button class="b danger" id="redo-go">Redo all shown (0)</button><span class="muted">Untick a batch to leave it out.</span></div>
+      <div class="msg" id="redo-msg"></div>
+
     </div>
   </section>
 
@@ -492,10 +526,10 @@
     <div class="card">
       <h2>Conflicts</h2>
       <p class="sub">Dates and locations that disagree between copies of a photo, or between a photo and its Google
-        Takeout file, and photos whose ID couldn't be written into the file. Clicking an option only <b>chooses</b> it;
-        Previous, Next and the page list save the page's choices. Nothing is written or moved until you press
-        <b>Process batch</b>, which checks every conflict in the batch has a choice first. The photo waits as pending
-        meanwhile. A location recommendation is only ever a suggestion.</p>
+        Takeout file, and photos whose ID couldn't be written into the file. One card per photo, with a section for each
+        field that disagrees. Clicking an option only <b>chooses</b> it; Previous, Next and the page list save the page's
+        choices. Nothing is written or moved until you press <b>Process</b>, which does the photos whose every section
+        has a choice; the others wait. A location recommendation is only ever a suggestion.</p>
       <div class="row">
         <select id="cf-field"><option value="">everything</option><option value="date">dates</option><option value="gps">locations</option><option value="place">place guesses</option><option value="write">write failed</option></select>
         <select id="cf-status"><option value="pending">waiting</option><option value="resolved">resolved</option></select>
@@ -505,10 +539,10 @@
       </div>
       <div class="batchbar" id="cf-bar"><span id="cf-progress"></span>
         <button class="b" id="cf-next-undecided">Go to next undecided</button>
-        <span class="muted">Conflicts without a choice on this page:</span>
+        <span class="muted">Sections without a choice on this page:</span>
         <select id="cf-bulk"><option value="recommended">recommended value</option></select>
-        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every conflict on this page that has no choice yet the option picked here, where that conflict has it: the recommended value, or a source / write-failed option. Conflicts you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process batch.">?</span>
-        <button class="b danger" id="cf-process">Process batch</button><span class="hi" title="Saves this page, then checks every conflict in the chosen batch (or every batch) has a choice. If any hasn't, it lists the pages to look at and does nothing. Otherwise it runs as a job: the chosen dates and locations are written into the photos, and write failures are acted on. One that can't be done keeps its choice and stays waiting.">?</span></div>
+        <button class="b" id="cf-bulk-go">Apply</button><span class="hi" title="Gives every section on this page that has no choice yet the option picked here, where that section has it: the recommended value, or a source / write-failed option. Sections you have already chosen for are left alone. You can still change any of them afterwards. Nothing is written until Process.">?</span>
+        <button class="b danger" id="cf-process">Process</button><span class="hi" title="Saves this page, then runs as a job for the photos whose card is fully decided (every section has a choice), in the chosen type and batch: each photo's chosen date, location and place are written into it in one go, and write failures are acted on. Photos not fully decided stay waiting; the message lists their pages. One that can't be done keeps its choices and stays waiting.">?</span></div>
       <div class="warn-banner" id="cf-outdated" hidden><span id="cf-outdated-text"></span>
         <button class="b" data-recheck="cf" data-dry="1">Re-check (dry run)</button>
         <button class="b" data-recheck="cf">Re-check</button><span class="hi" title="Looks again, with today's rules, at each waiting card that has no choice yet and was made under older rules. A card today's rules wouldn't make is closed (with a note why); a card whose proposal changed gets the new one; the rest stay. Cards you have already chosen for are never touched. Some re-checks ask Ollama, so it can take a while - follow it on the Run tab. The dry run changes nothing and lists what would happen (Reports tab).">?</span></div>
@@ -648,7 +682,7 @@ function gotoTab(name) {
 }
 const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
   conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
-  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0)};
+  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0), tools: () => loadRedo()};
 function showSection(sec) {
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
   $$("#review-sub [data-rsub]").forEach(x => x.classList.toggle("primary", x.dataset.rsub === sec));
@@ -1041,6 +1075,33 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", e => { const s = e.target.closest("[data-ppmove]"); if (!s) return;
   ppAct({action: "move_photo", file: Number(s.dataset.ppmove), dest: s.value}); });
 $("#pp-prev").onclick = () => loadPeople(PPVIEW, PPOFF - PP_PAGE); $("#pp-next").onclick = () => loadPeople(PPVIEW, PPOFF + PP_PAGE);
+
+// ---------- Tools: Redo Step 5 (0.14.1, #16)
+let REDO = [], REDO_OFF = {};
+const redoMatch = (name, f) => { f = (f || "").trim(); if (!f) return true;
+  return f.split(",").map(p => p.trim()).filter(Boolean).some(p => new RegExp("^" + p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$", "i").test(name)); };
+function redoShown() { const f = $("#redo-filter").value, miss = $("#redo-missing").checked;
+  return REDO.filter(b => redoMatch(b.name, f) && (!miss || b.missing)); }
+function redoDraw() {
+  const rows = redoShown(), yn = (n, of) => n >= of ? `<span style="color:#047857">yes</span>` : n ? `<span class="warn">${n} of ${of}</span>` : `<span class="warn">no</span>`;
+  $("#redo-list").innerHTML = rows.length ? `<table><thead><tr><th></th><th>Batch</th><th>Photos</th><th>Enhanced</th><th>Described</th><th>Faces</th><th>Final write</th></tr></thead><tbody>` +
+    rows.map(b => `<tr><td><input type="checkbox" data-redo="${esc(b.name)}"${REDO_OFF[b.name] ? "" : " checked"} aria-label="redo ${esc(b.name)}"></td><td><b>${esc(b.name)}</b></td><td>${b.photos}</td>
+      <td>${yn(b.enhanced, b.photos)}</td><td>${yn(b.described, b.photos)}</td><td>${yn(b.faces, b.photos)}</td>
+      <td>${yn(b.written, b.photos)}${b.failed ? ` <span class="warn">(${b.failed} failed)</span>` : ""}</td></tr>`).join("") + `</tbody></table>`
+    : `<p class="muted">${REDO.length ? "No batches match." : "No batches have been through Step 5 yet."}</p>`;
+  $("#redo-go").textContent = `Redo all shown (${rows.filter(b => !REDO_OFF[b.name]).length})`;
+}
+async function loadRedo() { try { REDO = (await api("/api/step5/batches")).batches; } catch (e) { REDO = []; } redoDraw(); }
+$("#redo-filter").oninput = redoDraw; $("#redo-missing").onchange = redoDraw;
+document.addEventListener("change", e => { const c = e.target.closest("[data-redo]"); if (!c) return; REDO_OFF[c.dataset.redo] = !c.checked; redoDraw(); });
+$("#redo-go").onclick = async () => {
+  const names = redoShown().filter(b => !REDO_OFF[b.name]).map(b => b.name);
+  if (!names.length) return showMsg($("#redo-msg"), "Tick at least one batch.", false);
+  if (!confirm(`Redo Step 5 for ${names.length} batch(es)?\n\n${names.slice(0, 30).join(", ")}${names.length > 30 ? " ..." : ""}\n\nThis writes into the photos: enhanced pictures can replace originals (the original moves to excluded/16-enhance-not-chosen), and faces not named for sure wait on the People tab.`)) return;
+  try { await api("/api/job/start", {kind: "step5-redo", options: {batches: names}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#redo-msg"), "Started - follow it in the job box on the Run tab.", true); }
+  catch (err) { showMsg($("#redo-msg"), err.message, false); }
+};
 // ---------- Tools: files by name (0.14.0, #12 Send to ScanSplitter, #13 Move files)
 const bynameThumb = e => `<img class="zoomable" loading="lazy" src="/api/thumb?${e.kind === "flow" ? "file_id=" + e.id : "triage=" + e.id}" data-${e.kind === "flow" ? "file" : "triage"}="${e.id}" data-label="${esc(e.name)}" alt="" style="max-height:90px"
   onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">`;
@@ -1167,14 +1228,15 @@ async function processBatch(scope, prefix, kind, field) {
   await loadBar(scope, prefix, field);
   const st = STAT[scope], batch = $(`#${prefix}-batch`).value, what = batch ? `batch ${batch}` : "every batch";
   if (!st.total) return showMsg($(`#${prefix}-msg`), `Nothing waiting for ${what}.`, true);
-  if (st.undecided) return showHtml($(`#${prefix}-msg`), `${st.undecided.toLocaleString()} of ${st.total.toLocaleString()} ` +
-    `card(s) in ${esc(what)} have no choice yet - nothing was done. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
+  if (!st.decided) return showHtml($(`#${prefix}-msg`), `No photo in ${esc(what)} is fully decided yet - nothing to process. Pages to look at: ` + pageLinks(prefix, st.undecided_pages), false);
   const clash = st.clashes.length ? `\n\n${st.clashes.length} photo(s) have clashing choices: those cards are put back here to choose again (with a note), and everything else is done.` : "";
-  if (!confirm(`Process ${st.total.toLocaleString()} choice(s) for ${what}?${clash}\n\n` + (scope === "reviews" ?
+  const wait = st.undecided ? `\n\n${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting.` : "";
+  if (!confirm(`Process ${st.decided.toLocaleString()} decided photo(s) for ${what}?${wait}${clash}\n\n` + (scope === "reviews" ?
       "Photos MOVE as chosen, duplicates are merged into the kept copy, and album pages chosen for ScanSplitter are sent there." :
       "Chosen dates and locations are WRITTEN into the photos, and write failures are acted on (files may MOVE)."))) return;
   try { await api("/api/job/start", {kind, options: {batch, field: field || ""}}); lineCount = 0; $("#log").textContent = "";
-    showMsg($(`#${prefix}-msg`), "Started - follow it on the Run tab. Come back here when it has finished.", true); poll(); }
+    showHtml($(`#${prefix}-msg`), `Started: ${st.decided.toLocaleString()} decided photo(s) - follow it on the Run tab.` +
+      (st.undecided ? ` ${st.undecided.toLocaleString()} photo(s) not fully decided stay waiting, on page(s) ` + pageLinks(prefix, st.undecided_pages) : ""), true); poll(); }
   catch (e) { showMsg($(`#${prefix}-msg`), e.message, false); }
 }
 // what each Run tab step has waiting (#139)
@@ -1238,51 +1300,34 @@ async function loadConflicts(off) {
   CF_MOVE = r.move_list || [];
   if (cfOff && cfOff >= r.total) return loadConflicts(Math.max(0, Math.floor((r.total - 1) / CF_PAGE) * CF_PAGE));
   const p = r.pending || {};
-  $("#cf-count").textContent = `${r.total.toLocaleString()} shown - waiting: ${(p.date || 0).toLocaleString()} dates, ${(p.gps || 0).toLocaleString()} locations, ${(p.write || 0).toLocaleString()} write failed`;
+  $("#cf-count").textContent = `${r.total.toLocaleString()} photo(s) shown - waiting: ${(r.photos_waiting || 0).toLocaleString()} photo(s) with ${(p.date || 0).toLocaleString()} date, ${(p.gps || 0).toLocaleString()} location, ${(p.place || 0).toLocaleString()} place guess, ${(p.write || 0).toLocaleString()} write failed`;
   $("#cf-bar").hidden = !pendingView; showOutdated("cf", pendingView ? r.outdated : 0);
-  Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]);
-  $("#cf-list").innerHTML = r.rows.map(c => {
-    CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
-    const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
-    const ids = [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])];
-    const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
-    const pending = c.status === "pending";
-    const canNs = pending ? (c.notsame_copies || []) : [];
-    const cm = cfMoves(c);
-    const thumbs = ids.map(id => `<figure class="${ns.includes(id) ? "ns" : ""}" data-fig="${c.id}:${id}">${thumbImg(id, id === c.file_id ? "kept copy" : "other copy")}
-      ${id === c.file_id ? "kept copy" : "other copy"}${canNs.includes(id) ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${c.id}" data-nsfile="${id}"${ns.includes(id) ? " checked" : ""}> Not the same photo</label>` : ""}
-      ${pending ? pmSel("conflicts", c.id, {id, category: (c.categories || {})[id]}, cm[id]) : ""}</figure>`).join("");
-    const rec = c.recommended;
-    const write = c.field === "write";
-    const help = x => write ? `${x.source}: ${x.note || ""} - done when the batch is processed.` :
-      (x.none ? "Nothing is written: the photo stays without a location." :
-      `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when the batch is processed.`);
-    const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
-    const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
-      <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
-      <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When the batch is processed: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This conflict closes, and the two are never matched again.")}</td></tr>` : "";
-    const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
-      (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
-      rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
-        <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
-        <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
-    const nsDirty = (DIRTY.conflicts[c.id] || {}).notsame !== undefined || (DIRTY.conflicts[c.id] || {}).moves !== undefined;
-    const cls = !pending ? "" : (chosen !== c.choice || nsDirty) ? " unsaved" : (chosen || ns.length || Object.keys(cm).length) ? " decided" : "";
-    return `<div class="conf${cls}"><div class="row" style="justify-content:space-between">
-        <b>${CF_TITLE[c.field] || c.field} - ${esc(c.pipeline_id || "")}</b>
-        <span class="muted">card ${c.id} - batch ${esc(c.batch || "")}</span></div>
-      <div class="path muted">${esc(c.current_path || "")}</div>
-      ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+  Object.keys(CF_ROWS).forEach(k => delete CF_ROWS[k]); Object.keys(CF_CARDS).forEach(k => delete CF_CARDS[k]);
+  // one card per photo (0.14.1, #23): each disagreeing field is a section with its own options
+  $("#cf-list").innerHTML = (r.cards || []).map(card => {
+    CF_CARDS[card.file_id] = card;
+    const pending = card.status === "pending", cm = cardMoves(card);
+    const nsAll = new Set(), canAll = new Set();
+    card.sections.forEach(c => { CF_SAVED[c.id] = c.choice; CF_ROWS[c.id] = c;
+      ((DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || [])).forEach(i => nsAll.add(i));
+      if (pending) (c.notsame_copies || []).forEach(i => canAll.add(i)); });
+    const secOf = id => card.sections.find(c => (c.notsame_copies || []).includes(id));
+    const thumbs = card.photos.map(id => { const sec = secOf(id);
+      return `<figure class="${nsAll.has(id) ? "ns" : ""}" data-fig="${card.file_id}:${id}">${thumbImg(id, id === card.file_id ? "kept copy" : "other copy")}
+      ${id === card.file_id ? "kept copy" : "other copy"}${canAll.has(id) && sec ? `<br><label class="inline nsbox"><input type="checkbox" data-ns="${sec.id}" data-nsfile="${id}"${nsAll.has(id) ? " checked" : ""}> Not the same photo</label>` : ""}
+      ${pending ? pmSel("conflicts", "p" + card.file_id, {id, category: (card.categories || {})[id]}, cm[id]) : ""}</figure>`; }).join("");
+    const secs = card.sections.map(c => cfSection(c, pending)).join("");
+    return `<div class="conf" data-cfcard="${card.file_id}"><div class="row" style="justify-content:space-between">
+        <b>${esc(card.pipeline_id || "")} <span class="pill" data-cfchip="${card.file_id}"></span></b>
+        <span class="muted">${card.sections.length} section(s) - batch ${esc(card.batch || "")}</span></div>
+      <div class="path muted">${esc(card.current_path || "")}</div>
       <div class="thumbs">${thumbs}</div>
-      ${canNs.length > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
-      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", c.id)}</div>` : ""}
-      <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
-      ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
-        give all ${c.similar.toLocaleString()} similar conflict(s) the same choice</label>${HELP("When this page is saved, every similar waiting conflict (same kind, same cause) gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
-        : `<div class="muted" style="margin-top:6px">No similar conflicts.</div>`)
-        : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+      ${canAll.size > 1 ? `<div class="muted" style="font-size:12px">Tick each copy that is a different photo: only those come back as photos of their own. Copies not ticked stay merged.</div>` : ""}
+      ${pending ? `<div class="row" style="margin:4px 0">${mallHtml("conflicts", "p" + card.file_id)}</div>` : ""}
+      ${secs}
     </div>`;
   }).join("") || `<p class="muted">No conflicts ${pendingView ? "waiting" + ($("#cf-undecided").checked ? " without a choice" : "") : "resolved yet"}.</p>`;
+  Object.values(CF_CARDS).forEach(card => cfRefresh(card.file_id));
   $$("[data-ns]").forEach(x => x.onchange = () => {   // per-copy Not the same photo (#135)
     const id = Number(x.dataset.ns), c = CF_ROWS[id], d = DIRTY.conflicts[id] || {};
     const ticked = $$(`[data-ns="${id}"]`).filter(b => b.checked).map(b => Number(b.dataset.nsfile));
@@ -1290,39 +1335,77 @@ async function loadConflicts(off) {
     const val = choice && choice !== "notsame" ? (choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice)) : null;
     if (choice === "notsame" || (val && ticked.includes(val.file_id) && val.file_id !== c.file_id)) choice = "";  // that value leaves with its copy
     DIRTY.conflicts[id] = {...d, choice, notsame: ticked};
-    $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
+    $$(`[data-fig^="${c.file_id}:"]`).forEach(f => f.classList.toggle("ns", ticked.includes(Number(f.dataset.fig.split(":")[1]))));
     $$(`[data-nsrow^="${id}:"]`).forEach(r => { const fid = Number(r.dataset.nsrow.split(":")[1]);
       r.classList.toggle("nsrow", !!fid && fid !== c.file_id && ticked.includes(fid)); });
-    chooseButtons("conflicts", id, choice); markCard(x, "", "x");
+    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
     loadBar("conflicts", "cf", $("#cf-field").value);
   });
   $$("[data-pick]").forEach(b => b.onclick = () => {
     const id = Number(b.dataset.pick), cur = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
     const choice = cur === b.dataset.key ? "" : b.dataset.key, similar = $(`[data-similar="${id}"]`)?.checked;
-    const prev = DIRTY.conflicts[id] || {};
+    const prev = DIRTY.conflicts[id] || {}, c = CF_ROWS[id];
     DIRTY.conflicts[id] = {...prev, choice, similar};
     if (choice === "notsame") { DIRTY.conflicts[id].notsame = []; $$(`[data-ns="${id}"]`).forEach(x => { x.checked = false; });
-      $$(`[data-fig^="${id}:"]`).forEach(f => f.classList.remove("ns")); $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
-    else { const c = CF_ROWS[id], ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
+      $$(`[data-nsrow^="${id}:"]`).forEach(r => r.classList.remove("nsrow")); }
+    else { const ns = DIRTY.conflicts[id].notsame ?? (c.notsame_ids || []);
       const val = choice === "recommended" ? c.recommended : c.candidates.find(v => v.key === choice);
       if (val && ns.includes(val.file_id) && val.file_id !== c.file_id) {
         delete DIRTY.conflicts[id].choice; return showMsg($("#cf-msg"), "That value comes from a copy ticked Not the same photo - untick it first, or choose another value.", false); } }
-    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined) delete DIRTY.conflicts[id];
-    chooseButtons("conflicts", id, choice); markCard(b, CF_SAVED[id] || "", choice);
+    if (choice === (CF_SAVED[id] || "") && !similar && prev.notsame === undefined && prev.moves === undefined) delete DIRTY.conflicts[id];
+    chooseButtons("conflicts", id, choice); cfRefresh(c.file_id);
     loadBar("conflicts", "cf", $("#cf-field").value);
   });
   $$("[data-similar]").forEach(x => x.onchange = () => {
     const id = Number(x.dataset.similar), choice = (DIRTY.conflicts[id] || {}).choice ?? CF_SAVED[id];
-    if (choice) DIRTY.conflicts[id] = {choice, similar: x.checked};
+    if (choice) DIRTY.conflicts[id] = {...(DIRTY.conflicts[id] || {}), choice, similar: x.checked};
   });
   fillPager("cf", r.total, cfOff, CF_PAGE);
-  // the page's bulk choices (#105): the recommendation, or any option the conflicts on this page have
+  // the page's bulk choices (#105): the recommendation, or any option the sections on this page have
   const opts = new Map();
-  r.rows.forEach(c => { CF_ROWS[c.id] = c; c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
+  r.rows.forEach(c => { c.candidates.forEach(x => { if (!opts.has(x.key)) opts.set(x.key, x.source); }); });
   $("#cf-bulk").innerHTML = `<option value="recommended">recommended value</option>` +
     [...opts].map(([k, label]) => `<option value="${esc(k)}">${esc(label)}</option>`).join("");
   if (pendingView) loadBar("conflicts", "cf", $("#cf-field").value);
 }
+function cfSection(c, pending) {   // one field of a photo's card: its options, Not the same photo, similar
+  const chosen = (DIRTY.conflicts[c.id] || {}).choice ?? c.choice;
+  const ns = (DIRTY.conflicts[c.id] || {}).notsame ?? (c.notsame_ids || []);
+  const rec = c.recommended, write = c.field === "write";
+  const help = x => write ? `${x.source}: ${x.note || ""} - done when you process.` :
+    (x.none ? "Nothing is written: the photo stays without a location." :
+    `Writes ${valText(x)} into the kept photo (${c.field === "date" ? "its date taken" : c.field === "place" ? "as a place keyword, not GPS" : "its location"}${x.keywords && x.keywords.length ? ", tagged " + x.keywords.join(", ") : ""}) when you process.`);
+  const btn = (key, x) => pending ? `<button class="b${chosen === key ? " chosen" : ""}" data-pick="${c.id}" data-key="${esc(key)}">${write ? "Do this" : "Use this"}</button>${HELP(help(x))}` : "";
+  const notsame = pending && c.notsame ? `<tr class="recrow"><td><b>Not the same photo</b><div class="muted">these are different photos</div></td>
+    <td>The other photo comes back from 08-size-dup as a photo of its own; what it added to this one is taken off.</td>
+    <td><button class="b${chosen === "notsame" ? " chosen" : ""}" data-pick="${c.id}" data-key="notsame">Keep both</button>${HELP("When you process: the other photo comes back from sorted/excluded/08-size-dup into its batch as a photo of its own, with its own date and place. The keywords, captions, faces and rating it added to this photo when they were merged are taken off again (merges made before 0.9.8 weren't recorded, so for those it stays). This section closes, and the two are never matched again.")}</td></tr>` : "";
+  const rows = c.candidates.map(x => `<tr class="${x.file_id && ns.includes(x.file_id) && x.file_id !== c.file_id ? "nsrow" : ""}" data-nsrow="${c.id}:${x.file_id || ""}"><td>${esc(x.source)}</td><td>${write ? esc(valText(x)) : `<code>${esc(valText(x))}</code>`}${mapLink(x)}</td><td>${btn(x.key, x)}</td></tr>`).join("") +
+    (write ? `<tr class="recrow"><td><b>Why</b></td><td colspan="2">${esc((rec || {}).why || "")}<div class="muted"><code>${esc((rec || {}).message || "")}</code></div></td></tr>` :
+    rec ? `<tr class="recrow"><td><b>Recommended</b><div class="muted">${esc(rec.why || "")}</div></td>
+      <td><code>${esc(valText(rec))}</code>${mapLink(rec)}${rec.confidence !== undefined ? ` <span class="pill">${rec.confidence}% confidence</span>` : ""}</td>
+      <td>${btn("recommended", rec)}</td></tr>` : `<tr><td colspan="3" class="muted">No recommendation${c.field === "gps" ? " (no photos from the same camera within an hour have a location)" : ""}.</td></tr>`);
+  return `<div class="cfsec" data-cfsec="${c.id}"><div class="row" style="justify-content:space-between;margin-top:8px">
+      <b>${CF_TITLE[c.field] || c.field} <span class="pill" data-secchip="${c.id}"></span></b><span class="muted">section ${c.id}</span></div>
+    ${c.note ? `<div class="muted">${esc(c.note)}</div>` : ""}
+    <table><thead><tr><th>${write ? "Option" : "Source"}</th><th>${write ? "What it does" : "Value"}</th><th></th></tr></thead><tbody>${rows}${notsame}</tbody></table>
+    ${pending ? (c.similar ? `<label class="inline" style="margin-top:6px"><input type="checkbox" data-similar="${c.id}"${(DIRTY.conflicts[c.id] || {}).similar ? " checked" : ""}>
+      give all ${c.similar.toLocaleString()} similar ${esc((CF_TITLE[c.field] || c.field).toLowerCase())} section(s) the same choice</label>${HELP("When this page is saved, every similar waiting section (same kind, same cause) on any photo gets the choice made here, where that option exists for it. You can still change any of them before processing.")}`
+      : `<div class="muted" style="margin-top:6px">No similar ones.</div>`)
+      : `<div class="ok" style="margin-top:6px">Resolved ${esc(c.resolved_at || "")}: <code>${esc(valText(c.chosen || {}))}</code></div>`}
+  </div>`;
+}
+const secDecided = c => { const d = DIRTY.conflicts[c.id] || {};
+  return !!((d.choice ?? c.choice) || (d.notsame ?? (c.notsame_ids || [])).length || Object.keys(d.moves ?? (c.moves || {})).length); };
+function cfRefresh(fid) {   // the card's status chip: decided when every section is
+  const card = CF_CARDS[fid], el = $(`[data-cfcard="${fid}"]`); if (!card || !el) return;
+  if (card.status !== "pending") { $(`[data-cfchip="${fid}"]`).textContent = "resolved"; return; }
+  const done = card.sections.filter(secDecided).length, all = done === card.sections.length;
+  const dirty = card.sections.some(c => DIRTY.conflicts[c.id]);
+  card.sections.forEach(c => { const chip = $(`[data-secchip="${c.id}"]`); if (chip) chip.textContent = secDecided(c) ? "chosen" : "to choose"; });
+  $(`[data-cfchip="${fid}"]`).textContent = all ? "decided" : `${done} of ${card.sections.length} chosen`;
+  el.classList.toggle("unsaved", dirty); el.classList.toggle("decided", all && !dirty);
+}
+const CF_CARDS = {};
 const CF_ROWS = {};
 $("#cf-bulk-go").onclick = () => {
   const key = $("#cf-bulk").value; let n = 0;
@@ -1330,11 +1413,11 @@ $("#cf-bulk-go").onclick = () => {
     if (c.status !== "pending" || ((DIRTY.conflicts[c.id] || {}).choice ?? c.choice) || !$(`[data-pick="${c.id}"]`)) return;
     const ok = key === "recommended" ? c.field !== "write" && !!c.recommended : c.candidates.some(x => x.key === key);
     if (!ok) return;
-    DIRTY.conflicts[c.id] = {choice: key, similar: false};
-    chooseButtons("conflicts", c.id, key); markCard($(`[data-pick="${c.id}"]`), c.choice || "", key); n++;
+    DIRTY.conflicts[c.id] = {...(DIRTY.conflicts[c.id] || {}), choice: key, similar: false};
+    chooseButtons("conflicts", c.id, key); cfRefresh(c.file_id); n++;
   });
   loadBar("conflicts", "cf", $("#cf-field").value);
-  showMsg($("#cf-msg"), `${n} conflict(s) on this page given a choice - check them, then Next or Process batch saves them.`, true);
+  showMsg($("#cf-msg"), `${n} section(s) on this page given a choice - check them, then Next or Process saves them.`, true);
 };
 $("#cf-field").onchange = () => goConflicts(0); $("#cf-status").onchange = () => goConflicts(0);
 $("#cf-batch").onchange = () => goConflicts(0); $("#cf-undecided").onchange = () => goConflicts(0);
@@ -1445,6 +1528,7 @@ function mallHtml(scope, key) {
 }
 const rvMoves = it => { const d = DIRTY.reviews[rvKey(it)]; return {...((d && d.moves !== undefined) ? d.moves : (it.moves || {}))}; };
 const cfMoves = c => { const d = DIRTY.conflicts[c.id]; return {...((d && d.moves !== undefined) ? d.moves : (c.moves || {}))}; };
+const cardMoves = card => Object.assign({}, ...card.sections.map(cfMoves));   // a photo card's moves (#23)
 function setRvMoves(it, moves) {
   const k = rvKey(it), prev = DIRTY.reviews[k] || {}, n = Object.keys(moves).length;
   if (it.type === "group") {
@@ -1460,32 +1544,144 @@ function setRvMoves(it, moves) {
   $$(`[data-pm="reviews"][data-pmkey="${k}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
   $(`[data-card="${it.id}"]`).classList.add("unsaved"); loadBar("reviews", "rv");
 }
-function setCfMoves(c, moves) {
-  const prev = DIRTY.conflicts[c.id] || {};
-  const choice = String(c.file_id) in moves ? "" : (prev.choice ?? CF_SAVED[c.id] ?? "");
-  DIRTY.conflicts[c.id] = {...prev, choice, moves};
-  $$(`[data-pm="conflicts"][data-pmkey="${c.id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
-  chooseButtons("conflicts", c.id, choice); markCard($(`[data-pm="conflicts"][data-pmkey="${c.id}"]`) || $(`[data-pick="${c.id}"]`), "", "x");
+function setCfMoves(card, moves) {   // stored on each section, with that section's photos
+  const own = String(card.file_id) in moves;
+  card.sections.forEach(c => {
+    const ids = new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)].map(String));
+    const sm = Object.fromEntries(Object.entries(moves).filter(([k]) => ids.has(k)));
+    const prev = DIRTY.conflicts[c.id] || {};
+    const choice = own ? "" : (prev.choice ?? CF_SAVED[c.id] ?? "");
+    DIRTY.conflicts[c.id] = {...prev, choice, moves: sm};
+    chooseButtons("conflicts", c.id, choice);
+  });
+  $$(`[data-pm="conflicts"][data-pmkey="p${card.file_id}"]`).forEach(sel => { sel.value = moves[sel.dataset.pmfile] || ""; });
+  cfRefresh(card.file_id);
   loadBar("conflicts", "cf", $("#cf-field").value);
 }
 document.addEventListener("change", e => {
   const sel = e.target.closest("[data-pm]"); if (!sel) return;
   const key = sel.dataset.pmkey, fid = sel.dataset.pmfile;
-  if (sel.dataset.pm === "conflicts") { const c = CF_ROWS[key], m = cfMoves(c); if (sel.value) m[fid] = sel.value; else delete m[fid]; return setCfMoves(c, m); }
+  if (sel.dataset.pm === "conflicts") { const card = CF_CARDS[String(key).replace(/^p/, "")], m = cardMoves(card); if (sel.value) m[fid] = sel.value; else delete m[fid]; return setCfMoves(card, m); }
   const it = RV_ITEMS[String(key).replace(/^g/, "")], m = rvMoves(it); if (sel.value) m[fid] = sel.value; else delete m[fid]; setRvMoves(it, m);
 });
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-mallgo]"); if (!b) return;
   const scope = b.dataset.mallgo, key = b.dataset.mallkey, to = $(`[data-mall="${scope}"][data-mallkey="${key}"]`).value;
   if (!to) return showMsg($(scope === "conflicts" ? "#cf-msg" : "#rv-msg"), "Pick a place in the Move all list first.", false);
-  if (scope === "conflicts") { const c = CF_ROWS[key], m = {};
-    [...new Set([c.file_id, ...c.candidates.map(x => x.file_id).filter(Boolean)])].forEach(id => { m[id] = to; }); return setCfMoves(c, m); }
+  if (scope === "conflicts") { const card = CF_CARDS[String(key).replace(/^p/, "")], m = {};
+    card.photos.forEach(id => { m[id] = to; }); return setCfMoves(card, m); }
   const it = RV_ITEMS[String(key).replace(/^g/, "")], m = {};
   (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).forEach(f => { m[f.id] = to; });
   setRvMoves(it, m);
 });
+
+// ---------- Review pair and group cards: tiles (0.14.1, #24)
+const TILE_UI = {};   // states clicked but not storable yet (e.g. merge with nothing kept), by card key
+const rvIds = it => (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).map(f => f.id);
+function tileStates(it) {   // {file id: keep | merge | move | corrupt | ""}
+  const ui = TILE_UI[rvKey(it)]; if (ui) return {...ui};
+  const ids = rvIds(it), mv = rvMoves(it), out = {};
+  if (it.type === "group") { const keep = rvChoice(it) || [];
+    ids.forEach(id => { out[id] = mv[id] ? "move" : keep.length ? (keep.includes(id) ? "keep" : "merge") : ""; }); return out; }
+  const c = rvChoice(it) || "";
+  const st = {swap: ["keep", "merge"], accept: ["merge", "keep"], reject: ["keep", "keep"], corrupt: ["corrupt", "keep"]}[c];
+  ids.forEach((id, i) => { out[id] = c === "moves" ? (mv[id] ? "move" : "keep") : st ? st[i] : ""; });
+  return out;
+}
+const tileDefault = (it, fid) => { const f = (it.type === "group" ? it.photos : [it.file, it.other]).find(x => x && x.id === fid);
+  const e = MOVE_LIST.find(x => x.key !== ownCat(f) && x.key !== DUP_DEFAULT) || MOVE_LIST.find(x => x.key !== ownCat(f)); return e ? e.key : ""; };
+function applyTiles(it, st) {
+  const k = rvKey(it), ids = rvIds(it), mv = rvMoves(it);
+  Object.keys(mv).forEach(x => { if (st[x] !== "move") delete mv[x]; });
+  for (const id of ids) if (st[id] === "move" && !mv[id]) { const d = tileDefault(it, id);
+    if (!d) { showMsg($("#rv-msg"), "No place to move to - tick some in Settings > Endpoints.", false); st[id] = ""; } else mv[id] = d; }
+  const prev = DIRTY.reviews[k] || {};
+  if (it.type === "group") {
+    const keep = ids.filter(id => st[id] === "keep"), merging = ids.some(id => st[id] === "merge");
+    const ok = !(merging && !keep.length) && !(Object.keys(mv).length && !keep.length && Object.keys(mv).length < ids.length);
+    if (ok) delete TILE_UI[k]; else TILE_UI[k] = {...st};
+    DIRTY.reviews[k] = {group: it.cards, keep: ok ? keep : [], date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves: ok ? mv : {}};
+  } else {
+    const [a, b] = ids.map(id => st[id]);
+    const choice = (a === "move" || b === "move") ? "moves" : a === "keep" && b === "keep" ? "reject" : a === "keep" && b === "merge" ? "swap" :
+      a === "merge" && b === "keep" ? "accept" : a === "corrupt" ? "corrupt" : "";
+    delete TILE_UI[k];
+    DIRTY.reviews[k] = {choice, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves: choice === "moves" ? mv : {}};
+  }
+  refreshTiles(it); loadBar("reviews", "rv");
+}
+function tileClick(it, fid, act) {
+  const st = tileStates(it), ids = rvIds(it);
+  st[fid] = st[fid] === act ? "" : act;
+  if (it.type !== "group") { const o = ids.find(x => x !== fid);
+    if (st[fid] === "merge" || st[fid] === "move") { if (st[o] !== "move") st[o] = "keep"; }
+    else if (st[fid] === "keep" && (!st[o] || st[o] === "corrupt")) st[o] = "merge";
+    else if (!st[fid] && st[o] !== "move") st[o] = ""; }
+  applyTiles(it, st);
+}
+function tileDest(it, fid, key) { const st = tileStates(it); st[fid] = "move"; const k = rvKey(it), prev = DIRTY.reviews[k];
+  const mv = rvMoves(it); mv[fid] = key;
+  DIRTY.reviews[k] = prev ? {...prev, moves: mv} : (it.type === "group" ? {group: it.cards, keep: rvChoice(it) || [], moves: mv} : {choice: "moves", moves: mv});
+  applyTiles(it, st); }
+function refreshTiles(it) {
+  if (!it) return; const card = $(`[data-card="${it.id}"]`); if (!card || !$(".tiles", card)) return;
+  const st = tileStates(it), ids = rvIds(it), mv = rvMoves(it), to = dupShort(dupTo(it));
+  const kept = ids.filter(id => st[id] === "keep"), n = id => ids.indexOf(id) + 1;
+  ids.forEach(id => { const t = $(`[data-tile="${rvKey(it)}:${id}"]`, card); if (!t) return; const v = st[id] || "";
+    ["keep", "merge", "move", "corrupt"].forEach(c => t.classList.toggle(c, v === c));
+    $(".band", t).textContent = v === "keep" ? "KEEP" : v === "merge" ? `MERGED into ${kept.length ? "Image " + n(kept[0]) : "the kept picture"} - to ${to}` :
+      v === "move" ? `MOVES on its own to ${dupShort(mv[id] || "")}` : v === "corrupt" ? "MOVES to 10-corrupt" : "no choice yet";
+    $$("[data-tact]", t).forEach(b => { b.className = b.dataset.tact === v ? "on-" + v : ""; b.setAttribute("aria-pressed", String(b.dataset.tact === v)); });
+    const sel = $("[data-tdest]", t); if (sel) { sel.closest("label").hidden = v !== "move"; if (mv[id]) sel.value = mv[id]; } });
+  const merging = ids.some(id => st[id] === "merge"), all = ids.every(id => st[id]);
+  const chip = $("[data-chip]", card), bad = merging && !kept.length;
+  if (chip) { chip.className = "chip " + (bad ? "bad" : all ? "done" : "wait");
+    chip.textContent = bad ? "keep at least one to merge into" : all ? "decided" : "waiting for you"; }
+  const dirty = !!DIRTY.reviews[rvKey(it)] || !!TILE_UI[rvKey(it)];
+  card.classList.toggle("unsaved", dirty); card.classList.toggle("decided", all && !dirty && !bad);
+}
+function tileHtml(it, f, n, rec) {
+  const k = rvKey(it), own = ownCat(f), places = MOVE_LIST.filter(e => e.key !== own);
+  return `<div class="tile" data-tile="${k}:${f.id}"><div class="pic">${thumbImg(f.id, "Image " + n)}
+      <span class="lbl">Image ${n}</span>${rec ? `<span class="recb">recommended keep</span>` : ""}<span class="band">no choice yet</span></div>
+    <div class="body"><div><span style="font-family:var(--mono)">${esc(f.pipeline_id || "")}</span><br>${f.width || "?"}x${f.height || "?"}${f.date ? " - taken " + esc(f.date) : ""}</div>
+      ${whenHtml(it, f.id)}
+      ${it.status === "pending" ? `<div class="seg" role="group" aria-label="what happens to image ${n}">
+        <button type="button" data-tact="keep" data-tkey="${k}" data-tfile="${f.id}">Keep</button>
+        <button type="button" data-tact="merge" data-tkey="${k}" data-tfile="${f.id}">Merge</button>
+        <button type="button" data-tact="move" data-tkey="${k}" data-tfile="${f.id}">Move</button></div>
+      <label class="stack" hidden>Move to <select data-tdest="${k}:${f.id}">${places.map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join("")}</select></label>` : ""}
+    </div></div>`;
+}
+function actRow(it, files) {
+  const k = rvKey(it);
+  return `<div class="actrow"><div class="left">
+      <button class="b" data-tall="rec" data-tkey="${k}">Use recommended</button>
+      <button class="b" data-tall="keep" data-tkey="${k}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again.")}
+      ${mallHtml("reviews", k)}
+      ${it.type === "group" ? "" : `<button class="b" data-tall="corrupt" data-tkey="${k}">Image 1 is corrupt</button>${HELP(CORRUPT_HELP)}`}
+      <button class="linkbtn" data-tall="clear" data-tkey="${k}">Clear</button></div>
+    <div>${dupToSel(it, files).replace('<span class="muted">Moves to</span>', '<span class="muted">Merged pictures go to</span>')}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tact]"); if (b) { const key = b.dataset.tkey, it = RV_ITEMS[String(key).replace(/^g/, "")];
+    return tileClick(it, Number(b.dataset.tfile), b.dataset.tact); }
+  const a = e.target.closest("[data-tall]"); if (!a) return;
+  const it = RV_ITEMS[String(a.dataset.tkey).replace(/^g/, "")], ids = rvIds(it), how = a.dataset.tall, st = {};
+  delete TILE_UI[rvKey(it)];
+  if (how === "clear") ids.forEach(id => { st[id] = ""; });
+  else if (how === "keep") ids.forEach(id => { st[id] = "keep"; });
+  else if (how === "corrupt") { st[ids[0]] = "corrupt"; st[ids[1]] = "keep"; }
+  else if (it.type === "group") { const keep = it.recommend_keep || [it.recommended]; ids.forEach(id => { st[id] = keep.includes(id) ? "keep" : "merge"; }); }
+  else { const r = (it.detail || {}).recommend || "accept";
+    const m = {swap: ["keep", "merge"], accept: ["merge", "keep"], reject: ["keep", "keep"]}[r] || ["merge", "keep"]; ids.forEach((id, i) => { st[id] = m[i]; }); }
+  applyTiles(it, st);
+});
+document.addEventListener("change", e => { const sel = e.target.closest("[data-tdest]"); if (!sel) return;
+  const [key, fid] = sel.dataset.tdest.split(":"); tileDest(RV_ITEMS[key.replace(/^g/, "")], Number(fid), sel.value); });
 // KEEP / MOVES marks on the pictures of a duplicate or crop card (#107)
 function markPair(id, choice, it) {
+  if (it && $(`[data-card="${id}"] .tiles`)) { delete TILE_UI[rvKey(it)]; return refreshTiles(it); }
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT);
   const figs = $$(`[data-card="${id}"] figure[data-img]`); if (figs.length < 2) return;
   if (choice === "moves") { const m = it ? rvMoves(it) : {};   // each moved on its own (#10)
@@ -1496,6 +1692,7 @@ function markPair(id, choice, it) {
     const t = $(".tag", f); t.textContent = st[i] === "keep" ? "KEEP" : st[i] === "moves" ? (choice === "corrupt" ? "MOVES to 10-corrupt" : "MOVES to " + to) : ""; });
 }
 function markGroup(id, keep, it) {
+  if (it && $(`[data-card="${id}"] .tiles`)) { delete TILE_UI[rvKey(it)]; return refreshTiles(it); }
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT), figs = $$(`[data-card="${id}"] figure[data-img]`);
   const ka = $(`[data-keepall="${id}"]`); if (ka) ka.classList.toggle("chosen", !!keep && figs.every(f => keep.includes(Number(f.dataset.img))));
   const own = it ? rvMoves(it) : {};
@@ -1577,25 +1774,15 @@ function ollamaLine(it) {
     (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") + `</div>`;
 }
 function renderGroup(it) {
-  const chosen = rvChoice(it);
-  const figs = it.photos.map((f, i) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, "Image " + (i + 1))}
-      <b>Image ${i + 1}</b>${(it.recommend_keep ? it.recommend_keep.includes(f.id) : f.id === it.recommended) ? ` <span class="rec">recommended</span>` : ""}
-      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${whenHtml(it, f.id)}<span class="tag"></span>
-      <div><button class="b" data-toggle="${f.id}" data-g="${it.id}">Keep this one</button>
-      <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div>${pmSel("reviews", "g" + it.id, f, rvMoves(it)[f.id])}</figure>` : "").join("");
+  const files = it.photos.filter(Boolean), recs = it.recommend_keep || [it.recommended];
   const pairs = it.details.map(d => `card ${d.card}: ${esc(d.kind)} ${d.emb ?? "?"}% / hash ${d.hash ?? "?"}%`).join(" · ");
-  const cls = chosen ? (DIRTY.reviews["g" + it.id] ? " unsaved" : " decided") : "";
-  const all = JSON.stringify([...(chosen || [])].sort()) === JSON.stringify(it.photos.filter(Boolean).map(f => f.id).sort());
-  return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>Group of ${it.photos.length} similar photos - ${esc(dupShort(dupTo(it)))}</b>
-    <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
-    <div class="thumbs">${figs}</div>
-    <div class="row" style="margin:6px 0"><button class="b${all ? " chosen" : ""}" data-keepall="${it.id}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again. Click again to clear.")}
-      ${dupToSel(it, it.photos)} ${mallHtml("reviews", "g" + it.id)}</div>
-    ${ollamaLine(it)}
-    ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
-    <div>Pick the photo(s) to keep: every other one is merged into the recommended kept photo (or the first kept one) and moves to the place picked above (08-size-dup unless you change it).
-      ${HELP("These cards all share photos, so they are decided together: one choice for the whole group, no clashes. Keep this one / Move this one switches one picture; Keep only this one keeps it and moves all the others. At least one picture is always kept. Nothing moves until Process batch.")}</div>
-    <div class="muted">${pairs}</div></div>`;
+  return `<div class="conf" data-card="${it.id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+      <span><b>Group of ${it.photos.length} similar photos</b>${it.status === "pending" ? `<span class="chip wait" data-chip></span>` : ""}</span>
+      <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
+    <div class="tiles">${it.photos.map((f, i) => f ? tileHtml(it, f, i + 1, recs.includes(f.id)) : "").join("")}</div>
+    ${it.status === "pending" ? actRow(it, files) : ""}
+    <div class="facts">${pairs}${HELP("These cards all share photos, so they are decided together. Per picture: Keep stays; Merge puts its details into the first kept picture and moves it to the place on the right (08-size-dup unless you change it); Move sends it on its own to the place picked under it, nothing merged. Nothing moves until you process.")}</div>
+    ${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
 }
 const toTop = id => $(id).scrollIntoView({block: "start"});   // a new page starts at its first card (#120)
 async function goReviews(off) { off = shift("reviews", "#rv-undecided", off, rvOff); if (await saveChoices("reviews")) { await loadReviews(off); toTop("#tab-review"); } }
@@ -1647,12 +1834,22 @@ async function loadReviews(off) {
       : it.kind === "enhance" && it.file ? fig(it.file, "original", 0, false) + `<figure><img class="zoomable" loading="lazy" src="/api/thumb?enh=${it.file.id}" data-enh="${it.file.id}" data-label="enhanced" alt=""
         onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">enhanced</figure>`
       : pair ? fig(it.file, "Image 1", 1, d.recommend === "swap", it) + fig(it.other, "Image 2", 2, !d.recommend || d.recommend === "accept", it) : fig(it.file, "this photo", 0, false);
+    if (pair && it.file && it.other) {   // equal tiles with Keep | Merge | Move (0.14.1, #24)
+      const rec2 = !d.recommend || d.recommend === "accept", rec1 = d.recommend === "swap";
+      return `<div class="conf" data-card="${it.id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+        <span><b>${esc(KIND[it.kind] || it.kind)}</b>${pending ? `<span class="chip wait" data-chip></span>` : ""} ${tag}</span>
+        <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
+        <div class="tiles">${tileHtml(it, it.file, 1, rec1 || d.recommend === "reject")}${tileHtml(it, it.other, 2, rec2 || d.recommend === "reject")}</div>
+        ${pending ? actRow(it, [it.file, it.other]) : ""}
+        <div class="facts">${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+    }
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
       ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
       <div class="thumbs">${pics}</div>
       <div>${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
       <div class="row" style="margin-top:6px">${pending ? rvButtons(it, chosen) : ""}</div></div>`;
   }).join("") || `<p class="muted">Nothing here${pendingView && $("#rv-undecided").checked ? " without a choice" : ""}.</p>`;
+  Object.keys(TILE_UI).forEach(k => delete TILE_UI[k]);
   r.items.forEach(it => { if (it.type === "group") markGroup(it.id, rvChoice(it), it);
     else if ((it.kind === "duplicate" || it.kind === "crop") && it.status === "pending") markPair(it.id, rvChoice(it), it); });
   $$("[data-dupto]").forEach(sel => sel.onchange = () => setDupTo(RV_ITEMS[sel.dataset.dupto], sel.value));
