@@ -12,6 +12,25 @@ It needs **cur8-ml**, a small GPU helper (SigLIP 2) - see [Setting up](#setting-
 **Ollama** (a vision model) is optional and decides the images the image model is
 unsure about.
 
+## Turn upright (0.15.0, #33)
+
+Before classify and the duplicate check, every photo (not RAW) is shown to the image model (cur8-ml) four ways round
+- as it is and turned 90, 180 and 270 degrees clockwise - and scored "upright photograph" against "sideways" and
+"upside down". When another way round scores clearly better:
+
+| Margin | What happens |
+|---|---|
+| at or above **Turn without asking from** (`upright_auto_margin`, 6.0) - or above the ask level with faces found (cur8-enhance) only that way round | turned automatically |
+| at or above **Ask about a turn from** (`upright_review_margin`, 2.5) | a **Turn upright?** card (Review cards): the photo four ways round, **This way up** on each; Step 5 waits for it |
+| below | nothing |
+
+A photo is turned by setting its EXIF orientation (RAW: its .xmp sidecar) through the usual safe write - no pixels are
+re-saved, so a wrong turn is easy to undo - and the turn is recorded (events, report). Each photo is looked at once
+(`p3_upright`). Switch it off with **Turn photos upright at the start of Step 3** (`upright`). **Tools > Turn upright**
+does the same for any folder inside the filestack (sub-folders included) or for files by name: **Look** (read-only,
+a job) lists what it would turn with a preview, sure ones ticked; untick or change any turn, then **Turn**. Command
+line: `cur8 upright scan --folder PATH` / `--name NAME`, then `cur8 upright turn`.
+
 ## Stage 5 - classify
 
 Signals, cheapest first:
@@ -103,7 +122,20 @@ doesn't show, and the DPI label is ignored. A smaller copy is kept instead only 
 (MUSIQ + TOPIQ, 0-100) at least **Keep a smaller duplicate only if its quality is better by** (`dup_quality_margin`,
 15) points higher **and** it is at least as sharp (a sharpness check on the viewable part). Same viewable size: the
 order of stage 4 (format, metadata, file size; on a tie the one with faces). The card's facts line says which rule
-chose it, with the sizes and scores. Step 3 stops at the start if cur8-enhance isn't set up or answering. For a **crop**, the copy that shows **more of the
+chose it, with the sizes and scores. Step 3 stops at the start if cur8-enhance isn't set up or answering.
+
+**Ollama re-check (0.15.0, #30):** Ollama only says whether two pictures are the same photo (or, for a group, which
+pictures are the same photo); which copy of each to keep comes from the rule above, and the card says why. A copy the
+image model thinks is sideways or upside down gets a note (fix it with Tools > Turn upright).
+
+**Stacks (0.15.0, #34):** whenever you keep two or more pictures from one card (Keep all, Keep both, several kept in a
+group, or Not the same photo on the Conflicts tab) they become a **stack**; A+B on one card and B+C on another make
+one stack. Step 5's final write adds the keyword `stack/S000123` to each photo of a stack that still has two or more
+photos in the flow, so you can find it in PhotoPrism, Immich or digiKam (it doesn't set off PhotoPrism's own
+stacking, which is for copies of one photo). **Review > Stacks** lists them in the Groups look: Keep | Merge | Move per
+picture (saved on click; **Process stacks** does them), an album name noted for the library step, and **Done** to take
+a stack off the list. `cur8 stacks backfill` (once, after updating) builds stacks from every decision made before
+0.15.0 and writes the keyword into photos Step 5 has already written. For a **crop**, the copy that shows **more of the
 scene** (the one the other is cut from) is kept, even if it has fewer pixels; the
 review card says why and notes when the kept copy has fewer pixels (#94). A
 photo lying on a **page scan** (#103) is kept over the page: when the crop covers

@@ -842,6 +842,9 @@ class Phase2:
             notes.append(f"merged before 0.9.8 (not recorded): metadata it added to {k['pipeline_id']} left there")
         a, b = sorted((k["id"], lo["id"]))
         self.m.db.execute("INSERT OR IGNORE INTO not_same (a_id, b_id, created_at) VALUES (?, ?, ?)", (a, b, self.m.now()))
+        from imagepipe import stacks
+
+        stacks.link(self.m.db, (a, b), self.m.now())  # different photos kept: one stack (0.15.0, #34)
         self.m.event(self.run_id, k["id"], STAGE, "not-same", f"{lo['pipeline_id']}: " + "; ".join(notes))
         return "; ".join(notes)
 

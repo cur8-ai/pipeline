@@ -89,12 +89,13 @@ CHOICES = {"classify": ("accept", "reject", "corrupt"), "small": ("accept", "rej
            "crop": ("accept", "swap", "reject", "corrupt", "group", "moves"),
            "album": ("scansplitter", "document", "ignore", "corrupt"),
            "pdf": ("scansplitter", "document", "ignore", "corrupt"),  # 0.9.10 (#125): PDF whose project went early
-           "setaside": ("accept", "reject")}  # 0.13.0: camera photo in 06-screenshot - accept = leave it set aside
+           "setaside": ("accept", "reject"),  # 0.13.0: camera photo in 06-screenshot - accept = leave it set aside
+           "upright": ("keep", "turn:90", "turn:180", "turn:270")}  # 0.15.0 (#33): Turn upright?
 DONE_STATUS = {"accept": "accepted", "swap": "swapped", "reject": "rejected", "document": "document",
                "ignore": "ignored", "scansplitter": "splitting", "corrupt": "corrupt", "group": "grouped",
-               "moves": "moved"}
+               "moves": "moved", "keep": "kept", "turn:90": "turned", "turn:180": "turned", "turn:270": "turned"}
 # cards with one picture that take Move to [endpoint] (#119 classify; 0.14.0 #10 every other one; Step 5 kinds)
-MOVE_KINDS = ("classify", "small", "album", "pdf", "setaside", "enhance", "quality")
+MOVE_KINDS = ("classify", "small", "album", "pdf", "setaside", "enhance", "quality", "upright")
 KEEP_ONLY = ("reject", "ignore")  # choices that move nothing
 
 
@@ -298,6 +299,63 @@ class Phase3(Phase2):
             "COALESCE(p.status, '') != 'done' ORDER BY b.name NOT LIKE 'pp-%', b.month IS NULL, b.name")]
 
     # -- features ------------------------------------------------------------------------------
+    def upright(self, rows: list, report_rows: list) -> None:
+        """Turn photos upright (#33): sure calls are turned, unsure ones get a Turn upright? card. Each photo is
+        looked at once (p3_upright)."""
+        from imagepipe.phase3 import upright as up
+
+        if not self.p3.upright:
+            return
+        self.m.db.execute("CREATE TABLE IF NOT EXISTS p3_upright (file_id INTEGER PRIMARY KEY, turn INTEGER, "
+                          "margin REAL, sure TEXT, at TEXT)")
+        todo = [r for r in rows if r["ext"] not in RAW_EXT and not self.m.db.execute(
+            "SELECT 1 FROM p3_upright WHERE file_id=?", (r["id"],)).fetchone()]
+        if not todo:
+            return
+        step = max(1, self.p3.ml_batch // len(up.TURNS))
+        with Progress(f"Step 3 upright {self.batch}", total=len(todo), unit="photos") as prog:
+            for i in range(0, len(todo), step):
+                chunk, ims = [], []
+                for r in todo[i:i + step]:
+                    try:
+                        ims.append(ft.load(r["current_path"], 384))
+                        chunk.append(r)
+                    except Exception:  # noqa: BLE001 - unreadable: Stage 5 records it
+                        pass
+                res = self.with_service("cur8-ml", lambda: up.judge_many(self.ml, ims)) if ims else []
+                for r, im, j in zip(chunk, ims, res):
+                    faces = self.enh is not None and j["turn"] and j["margin"] >= self.p3.upright_review_margin and \
+                        up.faces_only_turned(self.enh, im, j["turn"])
+                    if faces:
+                        self.enh_used = True
+                    sure = up.decide(self.p3, j, faces)
+                    if not self.dry:
+                        self.m.db.execute("INSERT OR REPLACE INTO p3_upright (file_id, turn, margin, sure, at) "
+                                          "VALUES (?, ?, ?, ?, ?)", (r["id"], j["turn"], j["margin"], sure, self.m.now()))
+                    if not sure:
+                        continue
+                    detail = {"turn": j["turn"], "margin": j["margin"], "scores": j["scores"], "faces": bool(faces),
+                              "recommend": f"turn:{j['turn']}"}
+                    if sure == "auto" and not self.dry:
+                        try:
+                            msg = up.turn_photo(self, r, j["turn"], f"Step 3: model margin {j['margin']}"
+                                                + (", faces only found that way" if faces else ""))
+                            self.stats["turned-upright"] += 1
+                        except ValueError as exc:  # one bad photo never stops the run
+                            msg = f"error: {exc}"[:300]
+                            self.stats["error"] += 1
+                        report_rows.append([self.batch, r["pipeline_id"], r["current_path"], "upright",
+                                            f"turn {j['turn']}", "auto", msg])
+                        continue
+                    proposal = f"turn {j['turn']} degrees clockwise"
+                    self.review("upright", r, proposal, detail, sure == "auto")
+                    self.stats[f"{'would-' if self.dry else ''}{'auto' if sure == 'auto' else 'review'}:upright"] += 1
+                    report_rows.append([self.batch, r["pipeline_id"], r["current_path"], "upright",
+                                        f"turn {j['turn']}", sure, json.dumps(detail)])
+                prog.update(len(todo[i:i + step]))
+                if not self.dry:
+                    self.m.db.commit()
+
     def features(self, rows: list) -> None:
         """Fingerprint, hashes and class scores for photos that don't have them yet."""
         todo = [r for r in rows if not self.m.db.execute(
@@ -789,6 +847,8 @@ class Phase3(Phase2):
         # biggest first: a smaller copy then finds its bigger original already checked
         rows = sorted((r for r in rows if extension(r["current_path"]) not in RAW_EXT),
                       key=lambda r: (-(r["width"] or 0) * (r["height"] or 0), r["id"]))
+        self.upright(rows, report_rows)  # 0.15.0 (#33): the right way up before anything compares pictures
+        rows = [self.row(r["id"]) for r in rows]
         self.features(rows)
         self.load_pool(batch, done_batches)
         kept: list[int] = []
@@ -1066,7 +1126,7 @@ def review_where(which: str, batch: str = "", undecided: bool = False) -> tuple[
 REVIEW_TYPES = {"duplicate": "Duplicates", "crop": "Crops", "group": "Groups", "screenshot": "Screenshots",
                 "meme": "Memes/graphics", "document": "Documents", "uncertain": "Uncertain", "album": "Album pages",
                 "small": "Small photos", "setaside": "Set-aside camera photos", "pdf": "PDFs",
-                "enhance": "Enhancement", "quality": "Blurry/accidental", "other": "Other"}
+                "enhance": "Enhancement", "quality": "Blurry/accidental", "upright": "Turn upright?", "other": "Other"}
 CLASSIFY_TYPE = {"06-screenshot": "screenshot", "07-meme-graphic": "meme", "documents": "document",
                  "quarantine/uncertain": "uncertain"}
 
@@ -1267,6 +1327,18 @@ def review_actor(cfg) -> Phase3:
     return p
 
 
+def keeper_actor(cfg) -> Phase3:
+    """A review_actor that can also choose which duplicate to keep (keeper_why, #25): cur8-enhance for quality."""
+    from imagepipe.step5 import client as ecl
+
+    p = review_actor(cfg)
+    t = cfg.tools
+    p.enh = ecl.Enhance(t.enhance.url) if t and t.enhance and t.enhance.url else None
+    p.enh_used = False
+    p._view = {}
+    return p
+
+
 def apply_review(p: Phase3, rv, action: str) -> str:
     """Do what was chosen for one pending review card (not 'scansplitter' - those go out per batch, see albums -
     and not 'group' - see decisions). Raises ValueError when it can't be done and nothing was changed; Stale when it
@@ -1292,6 +1364,21 @@ def apply_review(p: Phase3, rv, action: str) -> str:
             close_review(p, rv, "accept", note=msg[:300])
             return msg
         msg = "left set aside in 06-screenshot" if action == "accept" else bring_back(p, f)
+        close_review(p, rv, action, note=msg[:300])
+        return msg
+    if rv["kind"] == "upright":  # 0.15.0 (#33)
+        from imagepipe.phase3.upright import turn_photo
+
+        f = p.row(rv["file_id"])
+        if f is None or not f["current_path"] or not Path(f["current_path"]).exists():
+            raise Stale("the photo isn't where the manifest says")
+        if action.startswith("move:"):
+            from imagepipe.moving import move_photo
+
+            msg = move_photo(p, f, action[5:], "moved on the Review tab")
+            close_review(p, rv, "keep", note=msg[:300], status="moved")
+            return msg
+        msg = "left as it is" if action == "keep" else turn_photo(p, f, int(action[5:]), "chosen on the Review tab")
         close_review(p, rv, action, note=msg[:300])
         return msg
     if rv["kind"] in ("enhance", "quality"):  # Step 5 cards (#11)
@@ -1441,6 +1528,9 @@ def record_not_same(p, ids: list[int]) -> int:
         for b in ids[i + 1:]:
             n += p.m.db.execute("INSERT OR IGNORE INTO not_same (a_id, b_id, created_at) VALUES (?, ?, ?)",
                                 (a, b, p.m.now())).rowcount
+    from imagepipe import stacks
+
+    stacks.link(p.m.db, ids, p.m.now())  # kept together: one stack (0.15.0, #34)
     return n
 
 

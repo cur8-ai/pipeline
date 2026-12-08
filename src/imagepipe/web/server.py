@@ -81,6 +81,9 @@ JOBS = {
     "step5-enhance-test": "Step 5: Enhance test",
     "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
     "step5-redo": "Step 5: redo chosen batches (writes into the photos)",
+    "upright-scan": "Turn upright: look (read-only)",
+    "stacks-process": "Process stacks (merges and moves photos)",
+    "upright-turn": "Turn upright: turn the photos picked (writes into the photos)",
 }
 
 
@@ -190,6 +193,22 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["step5", "enhance-test"]
     if job == "step5-aeye-scan":
         return ["step5", "aeye-scan"]
+    if job == "upright-scan":
+        folder = str(opts.get("folder") or "").strip()
+        names = [str(n).strip() for n in (opts.get("names") or []) if str(n).strip()]
+        if folder:
+            if "\n" in folder:
+                raise ValueError("One folder")
+            return ["upright", "scan", "--folder", folder]
+        if not names:
+            raise ValueError("Give a folder or some names")
+        if len(names) > 500:
+            raise ValueError("At most 500 names at a time")
+        return ["upright", "scan"] + [x for n in names for x in ("--name", n)]
+    if job == "upright-turn":
+        return ["upright", "turn"]
+    if job == "stacks-process":
+        return ["stacks", "process"]
     if job == "step5-redo":
         names = [str(b).strip() for b in (opts.get("batches") or []) if str(b).strip()]
         if not names:
@@ -664,6 +683,9 @@ class App:
             return None
         with db:
             try:
+                if kind == "upright":  # a photo on the Turn upright list (#33)
+                    r = db.execute("SELECT path FROM upright_scan WHERE id=?", (ident,)).fetchone()
+                    return self._render(r[0] if r else None, size)
                 if kind == "enh":
                     r = db.execute("SELECT enhanced_path FROM p5_files WHERE file_id=?", (ident,)).fetchone()
                     return self._render(r[0] if r else None, size)
@@ -673,9 +695,11 @@ class App:
                 return None
         if r is None:
             return None
+        if kind == "facephoto":  # the whole photo with that face outlined (0.15.0, #29)
+            return self._render(r[0], size, outline=(r[1], r[2], r[3], r[4]))
         return self._render(r[0], size, crop=(r[1], r[2], r[3], r[4]))
 
-    def _render(self, src, size: int, crop=None) -> bytes | None:
+    def _render(self, src, size: int, crop=None, outline=None) -> bytes | None:
         import io
 
         from PIL import Image, ImageOps
@@ -701,6 +725,18 @@ class App:
                     mx, my = w * 0.35, h * 0.35
                     im = im.crop((max(0, int((x - mx) * W)), max(0, int((y - my) * H)),
                                   min(W, int((x + w + mx) * W)), min(H, int((y + h + my) * H))))
+                if outline:  # the whole upright photo, the face's box drawn on it (#29)
+                    from PIL import ImageDraw
+
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    im.thumbnail((size, size))
+                    W, H = im.size
+                    x, y, w, h = outline
+                    lw = max(3, round(max(W, H) / 250))
+                    box = (int(x * W) - lw, int(y * H) - lw, int((x + w) * W) + lw, int((y + h) * H) + lw)
+                    d = ImageDraw.Draw(im)
+                    d.rectangle(box, outline=(0, 0, 0), width=lw + 2)
+                    d.rectangle(box, outline=(250, 204, 21), width=lw)
                 im.thumbnail((size, size))
                 buf = io.BytesIO()
                 im.convert("RGB").save(buf, "JPEG", quality=80)
@@ -1064,6 +1100,25 @@ def make_handler(app: App):
                     res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
                         if cfg.triage is not None else []
                     self._json(res)
+                elif url.path == "/api/stacks":  # Review > Stacks (#34)
+                    from imagepipe import endpoints, stacks
+                    from imagepipe.manifest import Manifest
+
+                    cfg = app.cfg()
+                    m = Manifest(cfg.manifest, cfg.tz)
+                    try:
+                        res = stacks.listing(m.db, q.get("status") or "open", int(q.get("offset") or 0),
+                                             min(int(q.get("limit") or 25), 100))
+                        m.db.commit()
+                    finally:
+                        m.close()
+                    res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
+                        if cfg.triage is not None else []
+                    self._json(res)
+                elif url.path == "/api/upright":  # Tools > Turn upright (#33): the last list
+                    from imagepipe.phase3.upright import scan_list
+
+                    self._json({"rows": scan_list(app.cfg())})
                 elif url.path == "/api/step5/batches":  # Tools > Redo Step 5 (#16)
                     from imagepipe.step5.run import batch_summary
 
@@ -1084,7 +1139,7 @@ def make_handler(app: App):
                                       int(q.get("page_size") or 25), q.get("rtype") or ""))
                 elif url.path == "/api/thumb":
                     size = {"1080": 1080, "2048": 2048}.get(q.get("size") or "", 360)
-                    other = next((k for k in ("triage", "face", "enh") if q.get(k)), None)
+                    other = next((k for k in ("triage", "facephoto", "face", "enh", "upright") if q.get(k)), None)
                     body = app.pdf_thumb(int(q.get("card") or 0), size) if q.get("card") else \
                         app.thumb_of(other, int(q.get(other) or 0), size) if other else \
                         app.thumb(int(q.get("file_id") or 0), size)
@@ -1150,6 +1205,14 @@ def make_handler(app: App):
                     from imagepipe.step5.run import people_act
 
                     self._json(people_act(app.cfg(), body))
+                elif url.path == "/api/stacks/act":  # Review > Stacks (#34): saved on click
+                    from imagepipe import stacks
+
+                    self._json(stacks.act(app.cfg(), body))
+                elif url.path == "/api/upright/picks":  # Tools > Turn upright (#33): turns picked on the list
+                    from imagepipe.phase3.upright import set_picks
+
+                    self._json({"ok": True, "saved": set_picks(app.cfg(), body.get("picks") or {})})
                 elif url.path == "/api/byname/find":  # Tools > Files by name (0.14.0, #12 #13)
                     from imagepipe import byname, endpoints
 

@@ -64,6 +64,15 @@ class FakeServers:
 
             def do_POST(self):
                 data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                if self.path == "/embed" and data.get("labels") and "upright" in data["labels"][0]:  # #33
+                    out = []
+                    for b in data["images"]:   # a red band along the top edge = the right way up
+                        im = Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB")
+                        w, h = im.size
+                        top = [im.getpixel((x, 2)) for x in range(0, w, max(1, w // 20))]
+                        red = sum(1 for r_, g_, b_ in top if r_ > 180 and g_ < 80 and b_ < 80) >= len(top) * 0.8
+                        out.append([10.0 if red else 0.0, 5.0, 5.0])
+                    return self.send({"embeddings": [[0.0]] * len(out), "logits": out})
                 if self.path == "/embed":
                     fake.calls["embed"] += 1
                     embs, logits = [], []
@@ -1601,5 +1610,124 @@ def test_step3_needs_cur8_enhance(tmp_path, monkeypatch):
         cfg.tools.enhance = None
         with pytest.raises(Phase2Error, match="cur8-enhance"):
             run_phase3(cfg)
+    finally:
+        fake.close()
+
+
+
+def banded(seed: int, size=(1200, 900)) -> Image.Image:
+    im = picture(seed, size)
+    im.paste(Image.new("RGB", (size[0], size[1] // 12), (220, 20, 20)), (0, 0))
+    return im
+
+
+@pytest.mark.skipif(shutil.which("exiftool") is None, reason="exiftool not installed")
+def test_step3_turns_photos_upright_and_tool(tmp_path, monkeypatch):
+    """0.15.0 #33: a sideways photo is turned at the start of Step 3 (orientation tag, no pixels re-saved); an unsure
+    one gets a Turn upright? card; Tools > Turn upright looks at a folder and turns what is picked."""
+    from imagepipe.phase2.run import run_phase2
+    from imagepipe.phase3 import decisions
+    from imagepipe.phase3 import upright as up
+    from imagepipe.phase3.run import run_phase3
+
+    assert up.new_orientation(1, 90) == 6 and up.new_orientation(6, 90) == 3 and up.new_orientation(8, 90) == 1
+    assert up.new_orientation(2, 90) == 7
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "u"
+        save(banded(61).rotate(-90, expand=True), img / "sideways.jpg")      # band now on the right side
+        save(banded(62), img / "upright.jpg")
+        run_phase2(cfg)
+        res = run_phase3(cfg)
+        assert res["stats"].get("turned-upright") == 1
+        m = Manifest(cfg.manifest, cfg.tz)
+        rows = {Path(str(r["current_path"])).name: r for r in m.db.execute("SELECT * FROM files")}
+        m.close()
+        turned = [r for r in rows.values() if r["orientation"] == 8]
+        assert len(turned) == 1                                               # 270 clockwise = EXIF 8
+        shown = ft.load(turned[0]["current_path"], 300)
+        assert shown.getpixel((shown.size[0] // 2, 2))[0] > 180               # the band is at the top when shown
+        # unsure -> a card; processing "turn:90" turns it
+        cfg.phase3.upright_auto_margin = 50.0
+        save(banded(63).rotate(-90, expand=True), img / "later" / "side2.jpg", date="2015:07:01 10:00:00")
+        run_phase2(cfg)
+        run_phase3(cfg)
+        from imagepipe.phase3.run import list_reviews
+
+        cards = list_reviews(cfg, "pending", rtype="upright")["items"]
+        assert len(cards) == 1 and cards[0]["proposal"].startswith("turn 270")
+        decisions.save(cfg, "reviews", [{"id": cards[0]["id"], "choice": "turn:270"}])
+        assert decisions.process(cfg, "reviews", rtype="upright")["done"] == 1
+        # the tool: a folder outside the flow
+        cfg.phase3.upright_auto_margin = 6.0
+        loose = stack / "sorted" / "images" / "loose"
+        save(banded(64).rotate(90, expand=True), loose / "x.jpg")
+        with pytest.raises(ValueError, match="filestack"):
+            up.scan(cfg, str(tmp_path))
+        r = up.scan(cfg, str(loose))
+        assert r["turn"] == 1
+        lst = up.scan_list(cfg)
+        assert lst[0]["pick"] == 90
+        assert up.turn_picked(cfg)["turned"] == 1
+        shown = ft.load(str(loose / "x.jpg"), 300)
+        assert shown.getpixel((shown.size[0] // 2, 2))[0] > 180
+    finally:
+        fake.close()
+
+
+def test_ollama_recheck_keeper_decides_which_copy(tmp_path, monkeypatch):
+    """0.15.0 #30: Ollama only says whether they're the same photo (or which pictures in a group are); the copy to
+    keep comes from the duplicate keeper (#25) - the biggest viewable picture - not from Ollama's pick."""
+    from imagepipe.phase2.run import run_phase2
+    from imagepipe.phase3 import ollamacheck as oc
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch, ollama={"category": "photo", "confidence": "high"})
+    try:
+        img = stack / "sorted" / "images" / "k"
+        base = picture(91)
+        save(base, img / "big.jpg")
+        save(base.resize((600, 450)), img / "small.jpg")
+        save(picture(92), img / "other.jpg")
+        run_phase2(cfg)
+        from imagepipe.phase3.run import Phase3
+
+        p = Phase3(cfg)
+        names = {Path(str(p.first_name(r))).stem: r["id"] for r in p.m.db.execute("SELECT * FROM files")}
+        p.close()
+        big, small, other = names["big"], names["small"], names["other"]
+        m = Manifest(cfg.manifest, cfg.tz)
+        m.db.execute("INSERT INTO reviews (kind, file_id, other_id, proposal, detail, auto, dry, status, batch, "
+                     "created_at) VALUES ('duplicate', ?, ?, '08-size-dup', '{}', 0, 0, 'pending', 'b', ?)",
+                     (big, small, m.now()))
+        m.db.commit()
+        m.close()
+        monkeypatch.setattr(oc, "_ask", lambda url, model, prompt, im: {"same": "same photo", "keep": 2,
+                                                                        "confidence": "high", "why": "x"})
+        oc.run_ollama_recheck(cfg, "duplicate")
+        m = Manifest(cfg.manifest, cfg.tz)
+        d = json.loads(m.db.execute("SELECT detail FROM reviews WHERE kind='duplicate'").fetchone()[0])
+        assert d["recommend"] == "swap" and "viewable" in d["ollama_check"]["keeper"]   # image 1, the big one
+        # a group: Ollama says 1+2 are one photo, 3 another; the keeper picks the big copy of the first
+        m.db.execute("UPDATE reviews SET status='done'")
+        for a, b in ((small, big), (big, other), (other, small)):
+            m.db.execute("INSERT INTO reviews (kind, file_id, other_id, proposal, detail, auto, dry, status, batch, "
+                         "created_at) VALUES ('duplicate', ?, ?, '08-size-dup', '{}', 0, 0, 'pending', 'b', ?)",
+                         (a, b, m.now()))
+        m.db.commit()
+        m.close()
+        from imagepipe.phase3.run import group_photos, review_items
+
+        m = Manifest(cfg.manifest, cfg.tz)
+        g = [it for it in review_items(m.db, "pending") if it["type"] == "group"][0]
+        order = group_photos(g["rows"])
+        m.close()
+        n = {f: i + 1 for i, f in enumerate(order)}
+        monkeypatch.setattr(oc, "_ask", lambda url, model, prompt, im: {
+            "groups": [[n[small], n[big]], [n[other]]], "confidence": "high", "why": "x"})
+        oc.run_ollama_recheck(cfg, "group")
+        m = Manifest(cfg.manifest, cfg.tz)
+        d = json.loads(m.db.execute("SELECT detail FROM reviews WHERE status='pending' ORDER BY id LIMIT 1").fetchone()[0])
+        m.close()
+        assert sorted(d["recommend_keep"]) == sorted([big, other])
     finally:
         fake.close()

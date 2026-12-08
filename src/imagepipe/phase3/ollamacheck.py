@@ -54,16 +54,15 @@ CONF = ("high", "medium")   # answers this sure change a recommendation; "low" n
 
 PAIR_PROMPT = (
     "These are two pictures side by side: picture 1 on the left, picture 2 on the right. Answer with JSON only: "
-    '{"same": one of "same photo", "crop", "different", "keep": 1 or 2, "confidence": one of "high", "medium", '
+    '{"same": one of "same photo", "crop", "different", "confidence": one of "high", "medium", '
     '"low", "why": a few words}. "same photo" = the same shot, perhaps resized, recompressed, rotated, edited or '
     'with different colours. "crop" = one shows only part of the other. "different" = different moments, poses or '
-    'scenes, even if they look alike. keep = the better copy to keep: bigger, sharper, less compressed and showing '
-    "more of the scene.")
+    'scenes, even if they look alike.')
 GRID_PROMPT = (
-    "These are {n} pictures in a grid, numbered 1 to {n} in their top-left corners. Most may be copies of the same "
-    "photo. Answer with JSON only: {{\"keep\": [the numbers to keep], \"confidence\": one of \"high\", \"medium\", "
-    "\"low\", \"why\": a few words}}. Keep the single best copy (bigger, sharper, uncropped) of each different photo: "
-    "a picture that is a different moment or scene from the others is kept too.")
+    "These are {n} pictures in a grid, numbered 1 to {n} in their top-left corners. Some may be copies of the same "
+    "photo (perhaps resized, cropped, rotated, edited or recoloured); others may be different moments or scenes. "
+    "Answer with JSON only: {{\"groups\": [[numbers that are the same photo], ...] - every number in exactly one "
+    "group, \"confidence\": one of \"high\", \"medium\", \"low\", \"why\": a few words}}.")
 
 
 class OllamaGone(Exception):
@@ -120,7 +119,10 @@ def summary(ans: dict) -> str:
     if "category" in ans:
         return f"{ans.get('category') or '?'} ({ans.get('confidence') or '?'})"
     if "same" in ans:
-        return f"{ans.get('same') or '?'}, keep picture {ans.get('keep') or '?'} ({_conf(ans)})"
+        return f"{ans.get('same') or '?'} ({_conf(ans)})"
+    if "groups" in ans:
+        n = len(ans.get("groups") or [])
+        return f"{n} different photo(s) - keep picture(s) {', '.join(map(str, ans.get('keep') or []))} ({_conf(ans)})"
     if "keep" in ans:
         return f"keep picture(s) {', '.join(map(str, ans.get('keep') or []))} ({_conf(ans)})"
     if "photos" in ans:
@@ -135,7 +137,7 @@ def _conf(ans: dict) -> str:
 
 class Checker:
     def __init__(self, cfg, rtype: str = ""):
-        from imagepipe.phase3.run import p3_schema
+        from imagepipe.phase3.run import keeper_actor, p3_schema
 
         tools = cfg.tools
         self.ollama = (tools.ollama.url, tools.ollama.model) if tools and tools.ollama.url and tools.ollama.model \
@@ -146,9 +148,50 @@ class Checker:
         self.m = Manifest(cfg.manifest, cfg.tz)
         p3_schema(self.m.db)
         self.m.db.executescript(SCHEMA)
+        # which copy to keep comes from Step 3's duplicate keeper (#25), not from Ollama's eye (0.15.0, #30)
+        self.keeper = keeper_actor(cfg)
+        self.ml = ft.ML(tools.ml.url) if tools and tools.ml and tools.ml.url else None
 
     def close(self):
+        if self.keeper.enh_used and self.keeper.enh is not None:
+            self.keeper.enh.unload()
+        self.keeper.close()
         self.m.close()
+
+    def keep_of(self, fids: list[int]) -> tuple[int, str]:
+        """The copy to keep among these photos (the duplicate keeper, #25) and why."""
+        rows = [self.keeper.row(f) for f in fids]
+        rows = [x for x in rows if x is not None]
+        best, why = rows[0], ""
+        for other in rows[1:]:
+            (k, _kmd), _lose, why = self.keeper.keeper_why(best, other)
+            best = k
+        return best["id"], why
+
+    def sideways(self, fids: list[int], numbers: dict) -> list[str]:
+        """'Image n looks sideways' notes for copies the image model would turn (#30, #33)."""
+        if self.ml is None:
+            return []
+        from imagepipe.phase3 import upright as up
+        from imagepipe.phase3.config import Phase3Config
+
+        p3 = self.cfg.phase3 or Phase3Config()
+        ims, ok = [], []
+        for f in fids:
+            path = (self.m.db.execute("SELECT current_path FROM files WHERE id=?", (f,)).fetchone() or [None])[0]
+            try:
+                ims.append(ft.load(path, 384))
+                ok.append(f)
+            except Exception:  # noqa: BLE001
+                pass
+        try:
+            res = up.judge_many(self.ml, ims)
+        except ft.MLError:
+            return []
+        word = {90: "turned 90° clockwise", 180: "upside down", 270: "turned 90° anticlockwise"}
+        return [f"Image {numbers[f]} looks {'upside down' if j['turn'] == 180 else 'sideways'} (right way up "
+                f"{word[j['turn']].replace('upside down', 'turned 180°')})"
+                for f, j in zip(ok, res) if j["turn"] and j["margin"] >= p3.upright_review_margin]
 
     # -- Cur8's recommendation ------------------------------------------------------------------
     def before(self, it: dict, t: str) -> str:
@@ -188,10 +231,13 @@ class Checker:
             if _conf(ans) not in CONF:
                 return ans, str(ans.get("why", "")), ""
             same = str(ans.get("same") or "").lower()
+            ans["notes"] = self.sideways([r["file_id"], r["other_id"]], {r["file_id"]: 1, r["other_id"]: 2})
             if same == "different":
                 return ans, str(ans.get("why", "")), "reject"
-            if same in ("same photo", "crop"):
-                return ans, str(ans.get("why", "")), "swap" if str(ans.get("keep")) == "1" else "accept"
+            if same in ("same photo", "crop"):  # Ollama says they're one photo; which copy is the keeper's call
+                keep, kwhy = self.keep_of([r["file_id"], r["other_id"]])
+                ans["keeper"] = kwhy
+                return ans, str(ans.get("why", "")), "swap" if keep == r["file_id"] else "accept"
             return ans, str(ans.get("why", "")), ""
         if t == "group":
             photos = group_photos(it["rows"])
@@ -199,13 +245,25 @@ class Checker:
                 return {"skipped": f"{len(photos)} photos - more than {GRID_MAX} can't be compared in one picture"}, \
                     "too many photos", ""
             ans = _ask(url, model, GRID_PROMPT.format(n=len(photos)), grid([path(f) for f in photos]))
-            try:
-                keep = sorted({photos[int(n) - 1] for n in ans.get("keep") or [] if 1 <= int(n) <= len(photos)})
+            ans["notes"] = self.sideways(photos, {f: i + 1 for i, f in enumerate(photos)})
+            try:  # Ollama says which are the same photo; the keeper picks the copy to keep of each (#30)
+                groups = [[photos[int(n) - 1] for n in g if 1 <= int(n) <= len(photos)] for g in ans.get("groups") or []]
             except (TypeError, ValueError):
-                keep = []
-            if _conf(ans) not in CONF or not keep:
+                groups = []
+            groups = [g for g in groups if g]
+            seen = [f for g in groups for f in g]
+            if _conf(ans) not in CONF or not groups or len(seen) != len(set(seen)):
                 return ans, str(ans.get("why", "")), ""
-            return ans, str(ans.get("why", "")), "keep " + ",".join(map(str, keep))
+            groups += [[f] for f in photos if f not in seen]   # any it left out: a photo of its own
+            keep, whys = [], []
+            for g in groups:
+                k, kwhy = self.keep_of(g) if len(g) > 1 else (g[0], "")
+                keep.append(k)
+                if kwhy:
+                    whys.append(f"image {photos.index(k) + 1}: {kwhy}")
+            ans["keep"] = sorted(photos.index(k) + 1 for k in keep)
+            ans["keeper"] = "; ".join(whys)
+            return ans, str(ans.get("why", "")), "keep " + ",".join(map(str, sorted(keep)))
         if t == "album":
             ans = ft.ask_ollama_album(url, model, ft.load(path(r["file_id"]), 1024))
             return ans, ans.get("why", ""), "scansplitter" if ans["photos"] >= 2 else "ignore" if ans["photos"] == 1 else ""
@@ -220,7 +278,8 @@ class Checker:
                 d["recommend_keep"] = [int(x) for x in after[5:].split(",")]
             elif changed:
                 d["recommend"] = after
-            d["ollama_check"] = {"answer": summary(ans), "why": str(why)[:200], "changed": changed, "at": self.m.now()}
+            d["ollama_check"] = {"answer": summary(ans), "why": str(why)[:200], "changed": changed, "at": self.m.now(),
+                                 "keeper": str(ans.get("keeper") or "")[:300], "notes": list(ans.get("notes") or [])}
             self.m.db.execute("UPDATE reviews SET detail=? WHERE id=?", (json.dumps(d), c["id"]))
 
     WAIT_STEP = 60
@@ -317,8 +376,11 @@ class Checker:
 
 
 def run_ollama_recheck(cfg, rtype: str = "") -> dict:
-    c = Checker(cfg, rtype)
-    try:
-        return c.run()
-    finally:
-        c.close()
+    from imagepipe.step5.gpu import gpu_turn
+
+    with gpu_turn(cfg, "Ollama re-check"):  # Ollama, cur8-ml and cur8-enhance: one GPU job at a time
+        c = Checker(cfg, rtype)
+        try:
+            return c.run()
+        finally:
+            c.close()

@@ -15,6 +15,13 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.15.0** - Photos turned upright at the start of Step 3 (sure ones automatically, unsure ones a Turn upright?
+card) and Tools > Turn upright by folder or name (#33). Stacks: photos you kept together are linked, carry
+`stack/S000123`, and have their own Review > Stacks view; `cur8 stacks backfill` builds them from earlier decisions
+(#34). Every Review card and the Conflicts tab in the Groups look (#32). The Ollama re-check only says which pictures
+are the same photo - which copy to keep comes from the duplicate keeper - and notes sideways copies (#30). People tab:
+click a face to see the whole photo with that face outlined (#29).
+
 **0.14.3** - Conflicts tab: Process's message no longer lists the waiting pages (they show when the list is
 refreshed); place sections are titled "Place guess"; Process and Apply keep their **?** beside them.
 
