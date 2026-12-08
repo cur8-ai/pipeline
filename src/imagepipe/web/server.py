@@ -81,6 +81,8 @@ JOBS = {
     "step5-enhance-test": "Step 5: Enhance test",
     "step5-aeye-scan": "Step 5: A-Eye scan (read-only)",
     "step5-redo": "Step 5: redo chosen batches (writes into the photos)",
+    "upright-scan": "Turn upright: look (read-only)",
+    "upright-turn": "Turn upright: turn the photos picked (writes into the photos)",
 }
 
 
@@ -190,6 +192,20 @@ def build_argv(job: str, opts: dict) -> list[str]:
         return ["step5", "enhance-test"]
     if job == "step5-aeye-scan":
         return ["step5", "aeye-scan"]
+    if job == "upright-scan":
+        folder = str(opts.get("folder") or "").strip()
+        names = [str(n).strip() for n in (opts.get("names") or []) if str(n).strip()]
+        if folder:
+            if "\n" in folder:
+                raise ValueError("One folder")
+            return ["upright", "scan", "--folder", folder]
+        if not names:
+            raise ValueError("Give a folder or some names")
+        if len(names) > 500:
+            raise ValueError("At most 500 names at a time")
+        return ["upright", "scan"] + [x for n in names for x in ("--name", n)]
+    if job == "upright-turn":
+        return ["upright", "turn"]
     if job == "step5-redo":
         names = [str(b).strip() for b in (opts.get("batches") or []) if str(b).strip()]
         if not names:
@@ -664,6 +680,9 @@ class App:
             return None
         with db:
             try:
+                if kind == "upright":  # a photo on the Turn upright list (#33)
+                    r = db.execute("SELECT path FROM upright_scan WHERE id=?", (ident,)).fetchone()
+                    return self._render(r[0] if r else None, size)
                 if kind == "enh":
                     r = db.execute("SELECT enhanced_path FROM p5_files WHERE file_id=?", (ident,)).fetchone()
                     return self._render(r[0] if r else None, size)
@@ -1078,6 +1097,10 @@ def make_handler(app: App):
                     res["move_list"] = [{"key": e.key, "label": e.label} for e in endpoints.move_list(cfg)] \
                         if cfg.triage is not None else []
                     self._json(res)
+                elif url.path == "/api/upright":  # Tools > Turn upright (#33): the last list
+                    from imagepipe.phase3.upright import scan_list
+
+                    self._json({"rows": scan_list(app.cfg())})
                 elif url.path == "/api/step5/batches":  # Tools > Redo Step 5 (#16)
                     from imagepipe.step5.run import batch_summary
 
@@ -1098,7 +1121,7 @@ def make_handler(app: App):
                                       int(q.get("page_size") or 25), q.get("rtype") or ""))
                 elif url.path == "/api/thumb":
                     size = {"1080": 1080, "2048": 2048}.get(q.get("size") or "", 360)
-                    other = next((k for k in ("triage", "facephoto", "face", "enh") if q.get(k)), None)
+                    other = next((k for k in ("triage", "facephoto", "face", "enh", "upright") if q.get(k)), None)
                     body = app.pdf_thumb(int(q.get("card") or 0), size) if q.get("card") else \
                         app.thumb_of(other, int(q.get(other) or 0), size) if other else \
                         app.thumb(int(q.get("file_id") or 0), size)
@@ -1164,6 +1187,10 @@ def make_handler(app: App):
                     from imagepipe.step5.run import people_act
 
                     self._json(people_act(app.cfg(), body))
+                elif url.path == "/api/upright/picks":  # Tools > Turn upright (#33): turns picked on the list
+                    from imagepipe.phase3.upright import set_picks
+
+                    self._json({"ok": True, "saved": set_picks(app.cfg(), body.get("picks") or {})})
                 elif url.path == "/api/byname/find":  # Tools > Files by name (0.14.0, #12 #13)
                     from imagepipe import byname, endpoints
 

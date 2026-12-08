@@ -21,6 +21,9 @@ class Phase3Config:
     album_score: float = 0.05         # camera photos with this album/collage score (0-100) or more get the album question
     service_wait_minutes: int = 60    # Ollama / cur8-ml down: wait and retry this long before stopping (#115)
     ollama_box_shrink_mm: float = 3.0  # Ollama's photo boxes made this much smaller on every side (#127)
+    upright: bool = True              # turn photos upright at the start of Step 3 (#33)
+    upright_auto_margin: float = 6.0  # image-model margin from which a turn is made without asking
+    upright_review_margin: float = 2.5  # from here up to the auto margin: a Turn upright? card
     dup_quality_margin: float = 15.0  # a smaller duplicate is kept only when its quality is this many points better (#25)
 
 
@@ -49,6 +52,9 @@ def parse_phase3(data) -> Phase3Config:
             service_wait_minutes=int(data.get("service_wait_minutes", d.service_wait_minutes)),
             ollama_box_shrink_mm=float(data.get("ollama_box_shrink_mm", d.ollama_box_shrink_mm)),
             dup_quality_margin=float(data.get("dup_quality_margin", d.dup_quality_margin)),
+            upright=bool(data.get("upright", d.upright)),
+            upright_auto_margin=float(data.get("upright_auto_margin", d.upright_auto_margin)),
+            upright_review_margin=float(data.get("upright_review_margin", d.upright_review_margin)),
         )
     except (TypeError, ValueError) as exc:
         raise ConfigError(f"phase3: {exc}") from exc
@@ -58,6 +64,8 @@ def parse_phase3(data) -> Phase3Config:
         raise ConfigError("phase3: need 0 <= classify_review <= classify_auto <= 100")
     if not 0 <= cfg.ollama_box_shrink_mm <= 50:
         raise ConfigError("phase3: ollama_box_shrink_mm must be 0-50")
+    if not 0 < cfg.upright_review_margin <= cfg.upright_auto_margin <= 50:
+        raise ConfigError("phase3: need 0 < upright_review_margin <= upright_auto_margin <= 50")
     if not 0 <= cfg.dup_quality_margin <= 100:
         raise ConfigError("phase3: dup_quality_margin must be 0-100")
     if not 0 <= cfg.album_score <= 100:

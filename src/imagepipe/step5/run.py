@@ -295,7 +295,7 @@ class Step5(Phase2):
         r = self.p5(f["id"])
         if r is None:
             return False, "not started"
-        if self.waiting_card(f["id"]):
+        if self.waiting_card(f["id"], ("enhance", "quality", "upright")):
             return False, "waiting for its Review card"
         if self.s5.enhance and self.enh is not None and not r["enh_decision"]:
             return False, "not enhanced yet"

@@ -416,6 +416,17 @@
       <div id="redo-list"></div>
       <div class="row"><button class="b danger" id="redo-go">Redo all shown (0)</button><span class="muted">Untick a batch to leave it out.</span></div>
       <div class="msg" id="redo-msg"></div>
+      <div class="tool">
+        <div class="what"><b>Turn upright</b>
+          <div class="sub">Looks at photos with the image model and lists the ones that aren't the right way up. Nothing changes until you press Turn: each photo picked is turned by setting its orientation tag (no pixels re-saved, easy to undo; RAW files: their .xmp sidecar). Step 3 does the same for every new batch.</div>
+          <div class="when">When: photos that went through Step 3 before 0.15.0, or a folder that was never through Cur8.</div></div>
+        <div class="do"><label class="stack">Folder inside the filestack (sub-folders included)<input type="text" id="up-folder" placeholder="/wolf-pool/vault/filestack/sorted/images/..." style="width:340px"></label>
+          <label class="stack">or names (one per line)<textarea id="up-names" rows="3" style="width:240px" placeholder="IP1M8K100G8VVPQXQH.jpg"></textarea></label>
+          <button class="b" id="up-scan">Look</button></div>
+      </div>
+      <div id="up-list"></div>
+      <div class="row"><button class="b danger" id="up-turn">Turn (0)</button><span class="muted">Ticked = will be turned. Change the turn per photo with its list.</span></div>
+      <div class="msg" id="up-msg"></div>
 
     </div>
   </section>
@@ -683,7 +694,7 @@ function gotoTab(name) {
 }
 const LOADERS = {status: () => loadStatus(), plan: () => loadPlan(0), actions: () => loadActions(0),
   conflicts: () => loadConflicts(0), review: () => loadReviews(0), files: () => loadFileDests(),
-  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0), tools: () => loadRedo()};
+  reports: () => loadReports(), settings: () => loadSettings(), run: () => loadReady(), people: () => loadPeople(PPVIEW, 0), tools: () => { loadRedo(); loadUpright(); }};
 function showSection(sec) {
   $$("section.tab").forEach(s => s.classList.toggle("on", s.id === "tab-" + sec));
   $$("#review-sub [data-rsub]").forEach(x => x.classList.toggle("primary", x.dataset.rsub === sec));
@@ -1102,6 +1113,51 @@ $("#redo-go").onclick = async () => {
   try { await api("/api/job/start", {kind: "step5-redo", options: {batches: names}}); lineCount = 0; LINES = []; poll();
     showMsg($("#redo-msg"), "Started - follow it in the job box on the Run tab.", true); }
   catch (err) { showMsg($("#redo-msg"), err.message, false); }
+};
+
+// ---------- Tools: Turn upright (0.15.0, #33)
+let UP = [], UP_PICK = {};
+const upTurnCss = d => `transform:rotate(${d}deg)`;
+function upDraw() {
+  const rows = UP;
+  $("#up-list").innerHTML = rows.length ? `<table><thead><tr><th></th><th>Photo</th><th>As it is</th><th>Turned</th><th>Model</th><th>Turn</th></tr></thead><tbody>` +
+    rows.map(r => { const pick = UP_PICK[r.id] ?? r.pick ?? 0;
+      return `<tr><td><input type="checkbox" data-uptick="${r.id}"${pick ? " checked" : ""} aria-label="turn ${esc(r.path)}"></td>
+      <td class="path">${esc(r.path)}${r.error ? `<div class="warn">${esc(r.error)}</div>` : ""}</td>
+      <td><img loading="lazy" src="/api/thumb?upright=${r.id}" alt="" style="max-width:110px;max-height:110px"></td>
+      <td><img loading="lazy" src="/api/thumb?upright=${r.id}" alt="" style="max-width:110px;max-height:110px;${upTurnCss(pick)}" data-upimg="${r.id}"></td>
+      <td>${r.sure === "auto" ? `sure: ${r.turn}&deg;` : r.sure ? `unsure: ${r.turn}&deg;?` : "upright"} <span class="muted">(${r.margin})</span></td>
+      <td><select data-upsel="${r.id}">${[0, 90, 180, 270].map(d => `<option value="${d}"${d === pick ? " selected" : ""}>${d ? d + "° clockwise" : "leave it"}</option>`).join("")}</select></td></tr>`; }).join("") + `</tbody></table>`
+    : `<p class="muted">No list yet - give a folder or names and press Look.</p>`;
+  $("#up-turn").textContent = `Turn (${rows.filter(r => (UP_PICK[r.id] ?? r.pick ?? 0) > 0).length})`;
+}
+async function loadUpright() { try { UP = (await api("/api/upright")).rows; } catch (e) { UP = []; } UP_PICK = {}; upDraw(); }
+function upSet(id, d) { UP_PICK[id] = d; const r = UP.find(x => x.id === id);
+  const sel = $(`[data-upsel="${id}"]`); if (sel) sel.value = String(d); const t = $(`[data-uptick="${id}"]`); if (t) t.checked = d > 0;
+  const im = $(`[data-upimg="${id}"]`); if (im) im.style.transform = `rotate(${d}deg)`;
+  $("#up-turn").textContent = `Turn (${UP.filter(x => (UP_PICK[x.id] ?? x.pick ?? 0) > 0).length})`; return r; }
+document.addEventListener("change", e => {
+  const sel = e.target.closest("[data-upsel]"); if (sel) return upSet(Number(sel.dataset.upsel), Number(sel.value));
+  const t = e.target.closest("[data-uptick]"); if (!t) return;
+  const id = Number(t.dataset.uptick), r = UP.find(x => x.id === id);
+  upSet(id, t.checked ? (r.turn || 90) : 0);
+});
+$("#up-scan").onclick = async () => {
+  const folder = $("#up-folder").value.trim(), names = $("#up-names").value.split("\n").map(x => x.trim()).filter(Boolean);
+  if (!folder && !names.length) return showMsg($("#up-msg"), "Give a folder or some names.", false);
+  try { await api("/api/job/start", {kind: "upright-scan", options: folder ? {folder} : {names}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#up-msg"), "Looking - follow it in the job box on the Run tab, then come back here (the list fills in when it has finished).", true); }
+  catch (err) { showMsg($("#up-msg"), err.message, false); }
+};
+$("#up-turn").onclick = async () => {
+  const n = UP.filter(r => (UP_PICK[r.id] ?? r.pick ?? 0) > 0).length;
+  if (!n) return showMsg($("#up-msg"), "Nothing ticked to turn.", false);
+  if (!confirm(`Turn ${n} photo(s)?\n\nEach is turned by setting its orientation tag (no pixels re-saved; RAW files: their .xmp sidecar). Every turn is recorded.`)) return;
+  try { const picks = {}; UP.forEach(r => { picks[r.id] = UP_PICK[r.id] ?? r.pick ?? 0; });
+    await api("/api/upright/picks", {picks});
+    await api("/api/job/start", {kind: "upright-turn", options: {}}); lineCount = 0; LINES = []; poll();
+    showMsg($("#up-msg"), "Turning - follow it in the job box on the Run tab.", true); }
+  catch (err) { showMsg($("#up-msg"), err.message, false); }
 };
 // ---------- Tools: files by name (0.14.0, #12 Send to ScanSplitter, #13 Move files)
 const bynameThumb = e => `<img class="zoomable" loading="lazy" src="/api/thumb?${e.kind === "flow" ? "file_id=" + e.id : "triage=" + e.id}" data-${e.kind === "flow" ? "file" : "triage"}="${e.id}" data-label="${esc(e.name)}" alt="" style="max-height:90px"
@@ -1769,7 +1825,9 @@ function ollamaLine(it) {
   const c = ((it.detail || {}).ollama_check) || it.ollama_check; if (!c) return "";
   const rec = (it.detail || {}).recommend || (it.recommend_keep ? "keep " : "");
   return `<div class="muted">Ollama re-check: ${esc(c.answer || "")}${c.why ? " - " + esc(c.why) : ""}` +
-    (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") + `</div>`;
+    (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") +
+    (c.keeper ? `<br>Copy to keep (biggest viewable picture, quality): ${esc(c.keeper)}` : "") + `</div>` +
+    (c.notes || []).map(n => `<div class="warn">${esc(n)} - Tools > Turn upright</div>`).join("");
 }
 function renderGroup(it) {
   const files = it.photos.filter(Boolean), recs = it.recommend_keep || [it.recommended];

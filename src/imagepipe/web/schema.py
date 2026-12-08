@@ -250,6 +250,15 @@ PHASE3 = [
      "help": "Ollama's boxes tend to take in the white border around each print. Every box it finds (album pages and "
              "Check PDFs) is made this much smaller on every side before it goes to ScanSplitter - worked out from the "
              "scan's DPI (PDFs: the page size), else assuming an A4-wide page; never below half the box. 0 = as found"},
+    {"key": "upright", "type": "bool", "label": "Turn photos upright at the start of Step 3", "default": True,
+     "help": "Every photo is shown to the image model (cur8-ml) four ways round. When another way round is clearly the "
+             "right way up it is turned - by setting its orientation tag (no pixels re-saved, easy to undo); unsure ones "
+             "get a Turn upright? card on the Review tab"},
+    {"key": "upright_auto_margin", "type": "float", "label": "Turn without asking from (model margin)", "default": 6.0,
+     "help": "How much better the turned picture must score as 'upright' before Cur8 turns it without asking. Lower = "
+             "more turned automatically, more risk of a wrong turn. Faces found only that way round also count as sure"},
+    {"key": "upright_review_margin", "type": "float", "label": "Ask about a turn from (model margin)", "default": 2.5,
+     "help": "From here up to the margin above, the photo gets a Turn upright? card instead. Below it nothing happens"},
     {"key": "dup_quality_margin", "type": "float", "label": "Keep a smaller duplicate only if its quality is better by",
      "default": 15.0,
      "help": "Of two copies, Cur8 keeps the one showing the most picture once plain borders (white, black or any flat "

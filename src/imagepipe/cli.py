@@ -578,6 +578,25 @@ def cmd_step5_aeye_scan(cfg, args) -> int:
     return 0 if run_aeye_scan(cfg, args.count)["status"] == "finished" else 130
 
 
+def cmd_upright_scan(cfg, args) -> int:
+    from imagepipe.phase3.upright import scan
+
+    _triage_cfg(cfg)
+    if not args.folder and not args.name:
+        print("Give --folder PATH (inside the filestack) or --name NAME (repeatable).")
+        return 1
+    res = scan(cfg, args.folder or "", args.name or [])
+    return 0 if res["status"] == "finished" else 1
+
+
+def cmd_upright_turn(cfg, args) -> int:
+    from imagepipe.phase3.upright import turn_picked
+
+    _triage_cfg(cfg)
+    res = turn_picked(cfg)
+    return 0 if not res["failed"] else 1
+
+
 def cmd_step5_redo(cfg, args) -> int:
     from imagepipe.step5.run import batch_summary, run_redo
 
@@ -879,6 +898,16 @@ def build_parser() -> argparse.ArgumentParser:
     p4g = p4sub.add_parser("geotest", help="test GeoCLIP on scans with a known place vs camera photos with GPS")
     p4g.add_argument("--count", type=int, default=200, help="photos per group (default 200)")
     p4g.set_defaults(func=cmd_phase4_geotest)
+
+    up = sub.add_parser("upright", help="Tools > Turn upright: look at photos by folder or name, then turn the ones "
+                        "picked (0.15.0, #33)")
+    upsub = up.add_subparsers(dest="upcmd", required=True)
+    ups = upsub.add_parser("scan", help="read-only: which photos the image model would turn (the list on the Tools tab)")
+    ups.add_argument("--folder", help="a folder inside the filestack (sub-folders included)")
+    ups.add_argument("--name", action="append", help="a file name, pipeline ID or original name (repeatable)")
+    ups.set_defaults(func=cmd_upright_scan)
+    upt = upsub.add_parser("turn", help="turn every photo picked on the last Turn upright list")
+    upt.set_defaults(func=cmd_upright_turn)
 
     s5 = sub.add_parser("step5", help="Step 5: enhance, describe, faces (#11)")
     s5sub = s5.add_subparsers(dest="s5cmd", required=True)
