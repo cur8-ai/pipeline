@@ -674,3 +674,10 @@ def test_one_conflict_card_per_photo(tmp_path, monkeypatch):
     md = meta.read_meta(meta.Tools().r, f["current_path"])
     m.close()
     assert md["date"] == "2020:01:06 09:30:00" and abs(md["gps"][0] + 27.47) < 1e-5
+
+
+def test_conflicts_page_wording():
+    """0.14.3: place sections are titled; Process's message lists no pages; Process keeps its ? beside it."""
+    html = (Path(__file__).parent.parent / "src" / "imagepipe" / "web" / "static" / "index.html").read_text()
+    assert 'place: "Place guess"' in html and "pageLinks" not in html
+    assert '<span class="nowrap"><button class="b danger" id="cf-process">' in html
