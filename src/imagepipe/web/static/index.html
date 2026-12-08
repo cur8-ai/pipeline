@@ -363,6 +363,14 @@
           <button class="b" data-job="ollama-recheck">Re-check</button></div>
       </div>
       <div class="tool">
+        <div class="what"><b>Re-check recommendations</b>
+          <div class="sub">Runs today's duplicate keeper again on every waiting Duplicate, Crop and Group card: a crop that shows more of the scene wins; otherwise the biggest viewable picture (plain borders trimmed, DPI ignored), unless a smaller copy's quality (cur8-enhance) is clearly better and it is at least as sharp. Only the recommendation changes - what Use recommended gives a card - and the card says why. Choices you have made are never changed (Clear then Use recommended to take the new one). A pair Ollama said are different photos keeps "keep both"; a group Ollama split into several different photos is left as it is. Needs cur8-enhance; a report goes to the Logs tab.</div>
+          <div class="when">When: once after updating to 0.15.1, for cards made before it.</div></div>
+        <div class="do"><label class="stack">Type<select id="kr-type"><option value="">duplicates, crops and groups</option>
+            <option value="duplicate">Duplicates</option><option value="crop">Crops</option><option value="group">Groups</option></select></label>
+          <button class="b" data-job="keeper-recheck">Re-check</button></div>
+      </div>
+      <div class="tool">
         <div class="what"><b>Review set-aside camera photos</b>
           <div class="sub">Before 0.13.0 the image model alone could set a picture aside in excluded/06-screenshot. This makes a Review card for each picture there that has a camera make or model (scanners don't count), under Review cards, Set-aside camera photos. Nothing moves until you choose: Bring it back returns it to the photos; Leave it set aside keeps it where it is. Running it again makes no second card.</div>
           <div class="when">When: once, after updating to 0.13.0.</div></div>
@@ -775,6 +783,7 @@ async function startJob(kind) {
   if (kind === "phase2-dry") options.count = $("#p2-count").value.trim();
   if (kind === "phase2-ready-check") options.batch = $("#rc-batch").value.trim();
   if (kind === "ollama-recheck") options.rtype = $("#or-type").value;
+  if (kind === "keeper-recheck") options.rtype = $("#kr-type").value;
   if (kind.startsWith("phase3")) { options.batch = $("#p3-batch").value.trim(); options.count = $("#p3-count").value.trim(); }
   if (kind === "step5-run") { options.batch = $("#p5-batch").value.trim(); options.count = $("#p5-count").value.trim();
     if (!confirm("Run Step 5 (writes into the photos)?\n\nDamaged pictures MOVE to excluded/10-corrupt, enhanced pictures replace originals that score clearly worse (the original MOVES to excluded/16-enhance-not-chosen), likely documents MOVE to quarantine/document-possible, and descriptions, tags and face names are WRITTEN into the photos once nothing waits.")) return; }
@@ -2062,7 +2071,7 @@ function ollamaLine(it) {
   const c = ((it.detail || {}).ollama_check) || it.ollama_check; if (!c) return "";
   const rec = (it.detail || {}).recommend || (it.recommend_keep ? "keep " : "");
   return `<div class="muted">Ollama re-check: ${esc(c.answer || "")}${c.why ? " - " + esc(c.why) : ""}` +
-    (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") +
+    (c.changed && rec && !(it.type === "group" ? ((it.details || [])[0] || {}).keeper_check : (it.detail || {}).keeper_check) ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") +
     (c.keeper ? `<br>Copy to keep (biggest viewable picture, quality): ${esc(c.keeper)}` : "") + `</div>` +
     (c.notes || []).map(n => `<div class="warn">${esc(n)} - Tools > Turn upright</div>`).join("");
 }
@@ -2075,7 +2084,11 @@ function renderGroup(it) {
     <div class="tiles">${it.photos.map((f, i) => f ? tileHtml(it, f, i + 1, recs.includes(f.id)) : "").join("")}</div>
     ${it.status === "pending" ? actRow(it, files) : ""}
     <div class="facts">${pairs}${HELP("These cards all share photos, so they are decided together. Per picture: Keep stays; Merge puts its details into the first kept picture and moves it to the place on the right (08-size-dup unless you change it); Move sends it on its own to the place picked under it, nothing merged. Nothing moves until you process.")}</div>
-    ${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+    ${ollamaLine(it)}${keeperLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+}
+function keeperLine(it) {   // Re-check recommendations (0.15.1)
+  const k = it.type === "group" ? ((it.details || [])[0] || {}).keeper_check : (it.detail || {}).keeper_check;
+  return k ? `<div class="muted">Re-checked ${esc(String(k.at || "").slice(0, 16))}: keep Image ${k.keep} - ${esc(k.why || "")}</div>` : "";
 }
 const toTop = id => $(id).scrollIntoView({block: "start"});   // a new page starts at its first card (#120)
 async function goReviews(off) { off = shift("reviews", "#rv-undecided", off, rvOff); if (await saveChoices("reviews")) { await loadReviews(off); toTop("#tab-review"); } }
@@ -2116,7 +2129,7 @@ async function loadReviews(off) {
         `shape check: ${d.shape ?? "?"}${d.decided_by ? ` - decided by ${esc(d.decided_by)}` : ""}` +
         `${d.camera ? ` - taken with ${esc(d.camera)}, album score ${d.album_score}` : ""}</div>`
       : `image model ${d.emb}% / hash ${d.hash}%${d.crop !== undefined ? ` / crop match ${d.crop}%` : ""}` +
-        (d.why_keep ? `<div class="muted">Image 2 is recommended because it ${d.why_keep === "shows more of the scene" ? "shows more of the scene" : "is " + esc(d.why_keep)}` +
+        (d.why_keep ? `<div class="muted">Image ${d.recommend === "swap" ? 1 : 2} is recommended because it ${d.why_keep === "shows more of the scene" ? "shows more of the scene" : "is " + esc(d.why_keep)}` +
           `${d.fewer_pixels ? " - note: it has fewer pixels than image 1" : ""}</div>` : "") +
         (d.held ? `<div class="warn">Not merged automatically: ${esc(d.held)}. If you keep one image, the kept image's own date and place are used unless you pick another.</div>` : "");
     const tag = it.dry ? `<span class="pill">${it.auto ? "would be automatic" : "would go to review"}</span>` :
@@ -2135,7 +2148,7 @@ async function loadReviews(off) {
         <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
         <div class="tiles">${tileHtml(it, it.file, 1, rec1 || d.recommend === "reject")}${tileHtml(it, it.other, 2, rec2 || d.recommend === "reject")}</div>
         ${pending ? actRow(it, [it.file, it.other]) : ""}
-        <div class="facts">${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+        <div class="facts">${facts}</div>${ollamaLine(it)}${keeperLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
     }
     if (pending && ONE_KINDS.includes(it.kind) && (it.file || it.kind === "pdf")) return oneCard(it, facts);   // #32
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>

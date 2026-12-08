@@ -1731,3 +1731,52 @@ def test_ollama_recheck_keeper_decides_which_copy(tmp_path, monkeypatch):
         assert sorted(d["recommend_keep"]) == sorted([big, other])
     finally:
         fake.close()
+
+
+def test_recheck_keepers_updates_old_recommendations(tmp_path, monkeypatch):
+    """0.15.1: cards made under older rules get today's keeper as their recommendation (the biggest viewable picture);
+    choices made are untouched; a pair Ollama called different stays keep-both."""
+    from imagepipe.phase2.run import run_phase2
+    from imagepipe.phase3.keepers import run_keeper_recheck
+    from imagepipe.phase3.run import Phase3
+
+    cfg, stack, fake = setup(tmp_path, monkeypatch)
+    try:
+        img = stack / "sorted" / "images" / "k"
+        base = picture(93)
+        save(base, img / "big.jpg")
+        save(base.resize((600, 450)), img / "small.jpg")
+        save(base.resize((800, 600)), img / "mid.jpg")
+        save(picture(94), img / "x1.jpg")
+        save(picture(94).resize((500, 375)), img / "x2.jpg")
+        run_phase2(cfg)
+        p = Phase3(cfg)
+        n = {Path(str(p.first_name(r))).stem: r["id"] for r in p.m.db.execute("SELECT * FROM files")}
+        p.close()
+        m = Manifest(cfg.manifest, cfg.tz)
+        ins = ("INSERT INTO reviews (kind, file_id, other_id, proposal, detail, auto, dry, status, batch, created_at, "
+               "choice) VALUES (?, ?, ?, '08-size-dup', ?, 0, 0, 'pending', 'b', ?, ?)")
+        # a pair recommending the small one (old Ollama pick); a group recommending the small one; a chosen pair
+        pair = m.db.execute(ins, ("duplicate", n["x1"], n["x2"], json.dumps({"recommend": "accept"}), m.now(),
+                                  None)).lastrowid
+        g1 = m.db.execute(ins, ("duplicate", n["big"], n["small"], json.dumps({"recommend_keep": [n["small"]]}),
+                                m.now(), None)).lastrowid
+        m.db.execute(ins, ("crop", n["mid"], n["small"], json.dumps({"recommend_keep": [n["small"]]}), m.now(), None))
+        m.db.commit()
+        m.close()
+        res = run_keeper_recheck(cfg)
+        assert res["checked"] == 2 and res["results"].get("changed") == 2
+        m = Manifest(cfg.manifest, cfg.tz)
+        d = json.loads(m.db.execute("SELECT detail FROM reviews WHERE id=?", (pair,)).fetchone()[0])
+        assert d["recommend"] == "swap" and "viewable" in d["keeper_check"]["why"]       # x1, the bigger
+        g = json.loads(m.db.execute("SELECT detail FROM reviews WHERE id=?", (g1,)).fetchone()[0])
+        assert g["recommend_keep"] == [n["big"]]
+        assert m.db.execute("SELECT choice FROM reviews WHERE id=?", (pair,)).fetchone()[0] is None
+        m.db.execute("UPDATE reviews SET detail=? WHERE id=?", (json.dumps(
+            {"recommend": "reject", "ollama_check": {"answer": "different (high)"}}), pair))
+        m.db.commit()
+        m.close()
+        res = run_keeper_recheck(cfg, "duplicate")
+        assert res["results"].get("left") == 1
+    finally:
+        fake.close()

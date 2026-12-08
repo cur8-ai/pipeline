@@ -477,6 +477,17 @@ def cmd_phase3_setaside_cards(cfg, args) -> int:
     return 0
 
 
+def cmd_phase3_recheck_keepers(cfg, args) -> int:
+    from imagepipe.phase3.keepers import run_keeper_recheck
+
+    try:
+        res = run_keeper_recheck(cfg, args.type or "")
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    return 0 if res["status"] == "finished" else 1
+
+
 def cmd_phase3_ollama_recheck(cfg, args) -> int:
     from imagepipe.phase3.ollamacheck import run_ollama_recheck
 
@@ -898,6 +909,10 @@ def build_parser() -> argparse.ArgumentParser:
                            "only Cur8's recommendation can change (0.13.0)")
     p3o.add_argument("--type", choices=tuple(REVIEW_TYPES), help="only this type of card (default: every type)")
     p3o.set_defaults(func=cmd_phase3_ollama_recheck)
+    p3k = p3sub.add_parser("recheck-keepers", help="run today's duplicate keeper again on every waiting duplicate, crop "
+                           "and group card - only the recommendation changes (0.15.1)")
+    p3k.add_argument("--type", choices=("duplicate", "crop", "group"), help="only this type (default: all three)")
+    p3k.set_defaults(func=cmd_phase3_recheck_keepers)
     p3s = p3sub.add_parser("status", help="batches done, reviews waiting")
     p3s.set_defaults(func=cmd_phase3_status)
 
