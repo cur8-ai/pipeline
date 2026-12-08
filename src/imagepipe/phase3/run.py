@@ -25,6 +25,7 @@ Review tab (read-only there).
 from __future__ import annotations
 
 import csv
+import io
 import json
 import shutil
 import subprocess
@@ -34,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
+from imagepipe import fspath as fs
 from imagepipe import ids, notify
 from imagepipe.detect import RAW_EXT, extension
 from imagepipe.fspath import to_db
@@ -208,19 +210,39 @@ class Phase3(Phase2):
         self.ml = ft.ML(tools.ml.url if tools else "")
         self.ollama = (tools.ollama.url, tools.ollama.model) if tools and tools.ollama.url and \
             tools.ollama.model and self.p3.use_ollama else None
+        from imagepipe.step5 import client as ecl
+
+        self.enh = ecl.Enhance(tools.enhance.url) if tools and tools.enhance and tools.enhance.url else None
+        self.enh_used = False
+        self._view: dict[int, tuple] = {}  # file id -> (viewable w, h, sharpness, quality or None)
         self.rows_out: list = []
         self.album_ids: set[int] = set()  # album pages found in this run (#93)
         self.pool_ids: list[int] = []
         self.pool = None
 
     # -- checks -------------------------------------------------------------------------------
+    def enhance_check(self) -> None:
+        """The duplicate keeper (#25) compares quality with cur8-enhance's scores: it must be set up and answer."""
+        from imagepipe.step5 import client as ecl
+
+        if self.enh is None:
+            raise Phase2Error("Step 3 needs cur8-enhance to choose which duplicate to keep. Set its address in "
+                              "Settings > External tools > cur8-enhance (e.g. http://127.0.0.1:8040).")
+        try:
+            self.enh.health()
+        except ecl.ServiceDown as exc:
+            raise Phase2Error(f"cur8-enhance isn't answering ({exc}). Check the cur8-enhance container is "
+                              "running.") from exc
+
     def gpu_check(self) -> None:
         h = self.ml.health()
         gpu = h.get("gpu")
         if gpu is None:
             say("cur8-ml has no GPU - it runs on the CPU, which is slow.")
+            self.enhance_check()
             return
         say(f"cur8-ml: {h.get('model')} on {gpu['name']}, {gpu['free_mb']:,} of {gpu['total_mb']:,} MB free")
+        self.enhance_check()
         if gpu["free_mb"] < self.p3.min_free_gpu_mb:
             raise Phase2Error(f"Only {gpu['free_mb']:,} MB of GPU memory is free; phase 3 needs at least "
                               f"{self.p3.min_free_gpu_mb:,} MB (Settings > Phase 3). Check what else is using the "
@@ -660,9 +682,73 @@ class Phase3(Phase2):
             self.flag(r["id"], "review", f"{kind}: {proposal}")
 
     def keeper_of(self, a, b) -> tuple:
+        keep, lose, _why = self.keeper_why(a, b)
+        return keep, lose
+
+    def viewable(self, r) -> tuple:
+        """(viewable width, height, sharpness) of a photo: plain borders (white, black or any flat colour) trimmed
+        off, so a scan with a big margin doesn't win on pixels it doesn't show (#25). Cached per file."""
+        if r["id"] in self._view:
+            return self._view[r["id"]]
+        w, h = int(r["width"] or 0), int(r["height"] or 0)
+        try:
+            from PIL import Image, ImageOps
+
+            with Image.open(fs.to_fs(r["current_path"])) as im:
+                im = ImageOps.exif_transpose(im)
+                w, h = im.size
+                vw, vh, sharp = view_box(im)
+        except Exception:  # noqa: BLE001 - unreadable: judged on its stored size
+            vw, vh, sharp = w, h, 0.0
+        self._view[r["id"]] = (vw, vh, sharp)
+        return self._view[r["id"]]
+
+    def quality(self, r) -> float | None:
+        """cur8-enhance's quality score (MUSIQ + TOPIQ, 0-100) of a photo, or None when it can't say."""
+        from imagepipe.step5 import client as ecl
+
+        key = -r["id"]
+        if key in self._view:
+            return self._view[key][0]
+        q = None
+        try:
+            from PIL import Image, ImageOps
+
+            with Image.open(fs.to_fs(r["current_path"])) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                im.thumbnail((1024, 1024))
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=92)
+            q = self.enh.score([buf.getvalue()])[0] if self.enh is not None else None
+            self.enh_used = True
+        except ecl.ServiceDown as exc:
+            raise ServiceGone(f"Stopped: cur8-enhance went away ({exc}). Run Step 3 again when it is back.") from exc
+        except Exception:  # noqa: BLE001 - one bad file never stops the run
+            q = None
+        self._view[key] = (q,)
+        return q
+
+    def keeper_why(self, a, b) -> tuple:
+        """Which of two copies to keep (#25): the one showing the most picture once plain borders are trimmed. A
+        smaller copy wins only when its quality is clearly better (Settings > Phase 3 > dup_quality_margin points,
+        cur8-enhance's score) and it is at least as sharp. The DPI label is ignored; a tie goes to the usual order
+        (format, metadata, size). Returns ((keep, md), (lose, md), why)."""
         ma = meta.read_meta(self.tools.r, a["current_path"])
         mb = meta.read_meta(self.tools.r, b["current_path"])
-        return ((a, ma), (b, mb)) if self.score(a, ma) >= self.score(b, mb) else ((b, mb), (a, ma))
+        (aw, ah, ash), (bw, bh, bsh) = self.viewable(a), self.viewable(b)
+        pa, pb = aw * ah, bw * bh
+        order = ((a, ma), (b, mb)) if self.score(a, ma) >= self.score(b, mb) else ((b, mb), (a, ma))
+        if not pa or not pb or abs(pa - pb) <= 0.01 * max(pa, pb):
+            return order[0], order[1], "the better copy (same picture size; format, metadata)"
+        big, small = (((a, ma), (aw, ah, ash)), ((b, mb), (bw, bh, bsh))) if pa > pb else \
+            (((b, mb), (bw, bh, bsh)), ((a, ma), (aw, ah, ash)))
+        qb, qs = self.quality(big[0][0]), self.quality(small[0][0])
+        if qb is not None and qs is not None and qs >= qb + self.p3.dup_quality_margin and small[1][2] >= big[1][2]:
+            return small[0], big[0], (f"clearly better quality ({qs:.0f} vs {qb:.0f}) and as sharp, though smaller "
+                                      f"({small[1][0]}x{small[1][1]} vs {big[1][0]}x{big[1][1]} viewable)")
+        q = f"; quality {qb:.0f} vs {qs:.0f}" if qb is not None and qs is not None else ""
+        return big[0], small[0], (f"the bigger viewable picture ({big[1][0]}x{big[1][1]} vs {small[1][0]}x"
+                                  f"{small[1][1]} with plain borders trimmed{q})")
 
     def apply_duplicate(self, keep, kmd, lose, lmd, sim: float, reason: str = "08-size-dup",
                         move_to: str | None = None) -> str:
@@ -772,8 +858,7 @@ class Phase3(Phase2):
         m = self.similar(r, kept)
         if m is not None:
             o = m["other"]
-            (keep, kmd), (lose, lmd) = self.keeper_of(r, o)
-            why = "the better copy (size, format, metadata)"
+            (keep, kmd), (lose, lmd), why = self.keeper_why(r, o)
             if m.get("shows_more") is not None and m["shows_more"] != keep["id"]:
                 (keep, kmd), (lose, lmd) = (lose, lmd), (keep, kmd)
             if m.get("shows_more") is not None:
@@ -894,6 +979,8 @@ class Phase3(Phase2):
         finally:
             if eta is not None:
                 eta.close()
+            if self.enh_used and self.enh is not None:
+                self.enh.unload()  # the GPU back for the next job
             self.m.db.commit()
             with open(report, "w", newline="", encoding="utf-8") as fh:
                 w = csv.writer(fh)
@@ -907,6 +994,44 @@ class Phase3(Phase2):
             self.m.finish_run(self.run_id, status, dict(self.stats))
             say(f"Report: {report}")
         return {"status": status, "batches": done, "stats": dict(self.stats), "report": str(report)}
+
+
+def view_box(im) -> tuple[int, int, float]:
+    """(width, height, sharpness) of the part of a picture that isn't plain border. A border row/column is flat (low
+    spread) and the colour of the picture's edge. Sharpness: variance of the Laplacian of the viewable part at a
+    fixed size, so copies of different sizes compare fairly."""
+    import numpy as np
+    from PIL import Image
+
+    w, h = im.size
+    g = im.convert("L")
+    g.thumbnail((600, 600))
+    a = np.asarray(g, dtype=np.float32)
+    sh, sw = a.shape
+    edge = float(np.median(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]])))
+
+    def plain(v) -> bool:
+        return float(v.std()) < 6.0 and abs(float(v.mean()) - edge) < 14.0
+
+    top, bot, left, right = 0, sh, 0, sw
+    while top < bot - 1 and plain(a[top, left:right]):
+        top += 1
+    while bot - 1 > top and plain(a[bot - 1, left:right]):
+        bot -= 1
+    while left < right - 1 and plain(a[top:bot, left]):
+        left += 1
+    while right - 1 > left and plain(a[top:bot, right - 1]):
+        right -= 1
+    vw = max(1, round((right - left) * w / sw))
+    vh = max(1, round((bot - top) * h / sh))
+    part = im.convert("L").crop((round(left * w / sw), round(top * h / sh), round(right * w / sw),
+                                 round(bot * h / sh)))
+    part.thumbnail((512, 512), Image.Resampling.LANCZOS)
+    p = np.asarray(part, dtype=np.float32)
+    if p.shape[0] < 3 or p.shape[1] < 3:
+        return vw, vh, 0.0
+    lap = p[1:-1, :-2] + p[1:-1, 2:] + p[:-2, 1:-1] + p[2:, 1:-1] - 4 * p[1:-1, 1:-1]
+    return vw, vh, float(lap.var())
 
 
 def run_phase3(cfg, dry_run: bool = False, batch: str | None = None, count: int | None = 1) -> dict:
