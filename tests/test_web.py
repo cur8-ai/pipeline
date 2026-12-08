@@ -576,6 +576,7 @@ def _page_fixture():
                              "decided": False}
     cards = [card([conflict, gps11], "pending"), card([gps], "pending"), card([done], "resolved")]  # one per photo (#23)
     return {"api": {"/api/conflicts": {"total": 3, "pending": {"date": 1, "gps": 2}, "outdated": 0, "photos_waiting": 2,
+                                       "move_list": [{"key": "sorted/documents", "label": "documents"}],
                                        "cards": cards, "rows": [conflict, gps11, gps, done]},
                     "/api/reviews": {"total": 6, "outdated": 0, "items": reviews,
                                      "move_list": [{"key": "sorted/documents", "label": "documents"}]},
@@ -619,7 +620,10 @@ def test_page_script_draws_conflict_and_review_cards(tmp_path):
     assert out["#cf-list"].count('class="cfsec"') == 4 and "2 section(s)" in out["#cf-list"]
     assert 'data-card="31"' in out["#rv-list"] and 'data-card="32"' in out["#rv-list"]
     assert "Keep enhanced" in out["#rv-list"] and "enh=21" in out["#rv-list"] and "Move all" in out["#rv-list"]
-    assert "move on its own" in out["#rv-list"] and "Move all" in out["#cf-list"]
+    assert "move on its own" in out["#cf-list"] and "Move all" in out["#cf-list"]
+    rv = out["#rv-list"]                                 # 0.14.1 #24: tiles with Keep | Merge | Move and a band
+    assert rv.count('class="tile"') == 4 and 'data-tact="merge"' in rv and "Use recommended" in rv
+    assert "Merged pictures go to" in rv and "data-chip" in rv
     assert "face=1" in out["#pp-list"] and "Leave unnamed" in out["#pp-list"] and "Remove" in out["#pp-list"]
 
 

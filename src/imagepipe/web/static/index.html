@@ -113,6 +113,28 @@
               border-radius:8px; margin:8px 0; background:var(--bg); }
   .pagelinks a, [data-goto] { margin-right:6px; cursor:pointer; }
   .conf .thumbs figure { position:relative; }
+  /* Review pair and group cards (0.14.1, #24): equal tiles, Keep | Merge | Move per picture, a result band */
+  .tiles { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:14px; margin:10px 0; }
+  .tile { border:2px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; background:var(--card); }
+  .tile .pic { height:190px; background:var(--bg); display:flex; align-items:center; justify-content:center; position:relative; }
+  .tile .pic img { max-width:100%; max-height:190px; object-fit:contain; display:block; }
+  .tile .lbl { position:absolute; left:8px; top:8px; font-size:12px; font-weight:700; background:#fff; color:#1f2933; padding:2px 8px; border-radius:4px; }
+  .tile .recb { position:absolute; right:8px; top:8px; font-size:11px; font-weight:600; background:#1d4ed8; color:#fff; padding:2px 8px; border-radius:4px; }
+  .tile .band { position:absolute; left:0; right:0; bottom:0; font-size:12px; font-weight:700; padding:5px 8px; background:rgba(255,255,255,.9); color:#4b5563; }
+  .tile .body { padding:10px 12px; display:flex; flex-direction:column; gap:8px; font-size:12px; }
+  .tile .seg { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); border:1px solid #9ca3af; border-radius:6px; overflow:hidden; }
+  .tile .seg button { height:36px; border:0; border-right:1px solid #9ca3af; background:#fff; color:#1f2933; font:inherit; font-size:13px; cursor:pointer; }
+  .tile .seg button:last-child { border-right:0; }
+  .tile.keep { border-color:#047857; } .tile.keep .band { background:#047857; color:#fff; } .tile .seg button.on-keep { background:#047857; color:#fff; }
+  .tile.merge { border-color:#9ca3af; } .tile.merge .band { background:#4b5563; color:#fff; } .tile .seg button.on-merge { background:#4b5563; color:#fff; }
+  .tile.move, .tile.corrupt { border-color:#b45309; } .tile.move .band, .tile.corrupt .band { background:#b45309; color:#fff; } .tile .seg button.on-move { background:#b45309; color:#fff; }
+  .tile.merge .pic img, .tile.move .pic img, .tile.corrupt .pic img { opacity:.6; }
+  .tile select[data-tdest] { height:34px; }
+  .actrow { display:flex; justify-content:space-between; align-items:center; gap:12px 16px; flex-wrap:wrap; border-top:1px solid var(--line); padding-top:10px; }
+  .actrow .left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .chip { font-size:12px; font-weight:600; padding:3px 8px; border-radius:999px; margin-left:8px; }
+  .chip.wait { background:#fef3c7; color:#92400e; } .chip.done { background:#d1fae5; color:#065f46; } .chip.bad { background:#fee2e2; color:#991b1b; }
+  .facts { font-size:12px; color:var(--muted); margin-top:6px; }
   .conf .thumbs figure .tag { display:inline-block; margin-top:3px; padding:0 6px; border-radius:10px; font-size:11px; font-weight:600; }
   .conf .thumbs figure.keep img { outline:4px solid var(--ok); outline-offset:-1px; }
   .conf .thumbs figure.keep .tag { background:rgba(34,122,75,.15); color:var(--ok); }
@@ -1552,8 +1574,114 @@ document.addEventListener("click", e => {
   (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).forEach(f => { m[f.id] = to; });
   setRvMoves(it, m);
 });
+
+// ---------- Review pair and group cards: tiles (0.14.1, #24)
+const TILE_UI = {};   // states clicked but not storable yet (e.g. merge with nothing kept), by card key
+const rvIds = it => (it.type === "group" ? it.photos : [it.file, it.other]).filter(Boolean).map(f => f.id);
+function tileStates(it) {   // {file id: keep | merge | move | corrupt | ""}
+  const ui = TILE_UI[rvKey(it)]; if (ui) return {...ui};
+  const ids = rvIds(it), mv = rvMoves(it), out = {};
+  if (it.type === "group") { const keep = rvChoice(it) || [];
+    ids.forEach(id => { out[id] = mv[id] ? "move" : keep.length ? (keep.includes(id) ? "keep" : "merge") : ""; }); return out; }
+  const c = rvChoice(it) || "";
+  const st = {swap: ["keep", "merge"], accept: ["merge", "keep"], reject: ["keep", "keep"], corrupt: ["corrupt", "keep"]}[c];
+  ids.forEach((id, i) => { out[id] = c === "moves" ? (mv[id] ? "move" : "keep") : st ? st[i] : ""; });
+  return out;
+}
+const tileDefault = (it, fid) => { const f = (it.type === "group" ? it.photos : [it.file, it.other]).find(x => x && x.id === fid);
+  const e = MOVE_LIST.find(x => x.key !== ownCat(f) && x.key !== DUP_DEFAULT) || MOVE_LIST.find(x => x.key !== ownCat(f)); return e ? e.key : ""; };
+function applyTiles(it, st) {
+  const k = rvKey(it), ids = rvIds(it), mv = rvMoves(it);
+  Object.keys(mv).forEach(x => { if (st[x] !== "move") delete mv[x]; });
+  for (const id of ids) if (st[id] === "move" && !mv[id]) { const d = tileDefault(it, id);
+    if (!d) { showMsg($("#rv-msg"), "No place to move to - tick some in Settings > Endpoints.", false); st[id] = ""; } else mv[id] = d; }
+  const prev = DIRTY.reviews[k] || {};
+  if (it.type === "group") {
+    const keep = ids.filter(id => st[id] === "keep"), merging = ids.some(id => st[id] === "merge");
+    const ok = !(merging && !keep.length) && !(Object.keys(mv).length && !keep.length && Object.keys(mv).length < ids.length);
+    if (ok) delete TILE_UI[k]; else TILE_UI[k] = {...st};
+    DIRTY.reviews[k] = {group: it.cards, keep: ok ? keep : [], date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves: ok ? mv : {}};
+  } else {
+    const [a, b] = ids.map(id => st[id]);
+    const choice = (a === "move" || b === "move") ? "moves" : a === "keep" && b === "keep" ? "reject" : a === "keep" && b === "merge" ? "swap" :
+      a === "merge" && b === "keep" ? "accept" : a === "corrupt" ? "corrupt" : "";
+    delete TILE_UI[k];
+    DIRTY.reviews[k] = {choice, date_from: prev.date_from, gps_from: prev.gps_from, move_to: prev.move_to, moves: choice === "moves" ? mv : {}};
+  }
+  refreshTiles(it); loadBar("reviews", "rv");
+}
+function tileClick(it, fid, act) {
+  const st = tileStates(it), ids = rvIds(it);
+  st[fid] = st[fid] === act ? "" : act;
+  if (it.type !== "group") { const o = ids.find(x => x !== fid);
+    if (st[fid] === "merge" || st[fid] === "move") { if (st[o] !== "move") st[o] = "keep"; }
+    else if (st[fid] === "keep" && (!st[o] || st[o] === "corrupt")) st[o] = "merge";
+    else if (!st[fid] && st[o] !== "move") st[o] = ""; }
+  applyTiles(it, st);
+}
+function tileDest(it, fid, key) { const st = tileStates(it); st[fid] = "move"; const k = rvKey(it), prev = DIRTY.reviews[k];
+  const mv = rvMoves(it); mv[fid] = key;
+  DIRTY.reviews[k] = prev ? {...prev, moves: mv} : (it.type === "group" ? {group: it.cards, keep: rvChoice(it) || [], moves: mv} : {choice: "moves", moves: mv});
+  applyTiles(it, st); }
+function refreshTiles(it) {
+  if (!it) return; const card = $(`[data-card="${it.id}"]`); if (!card || !$(".tiles", card)) return;
+  const st = tileStates(it), ids = rvIds(it), mv = rvMoves(it), to = dupShort(dupTo(it));
+  const kept = ids.filter(id => st[id] === "keep"), n = id => ids.indexOf(id) + 1;
+  ids.forEach(id => { const t = $(`[data-tile="${rvKey(it)}:${id}"]`, card); if (!t) return; const v = st[id] || "";
+    ["keep", "merge", "move", "corrupt"].forEach(c => t.classList.toggle(c, v === c));
+    $(".band", t).textContent = v === "keep" ? "KEEP" : v === "merge" ? `MERGED into ${kept.length ? "Image " + n(kept[0]) : "the kept picture"} - to ${to}` :
+      v === "move" ? `MOVES on its own to ${dupShort(mv[id] || "")}` : v === "corrupt" ? "MOVES to 10-corrupt" : "no choice yet";
+    $$("[data-tact]", t).forEach(b => { b.className = b.dataset.tact === v ? "on-" + v : ""; b.setAttribute("aria-pressed", String(b.dataset.tact === v)); });
+    const sel = $("[data-tdest]", t); if (sel) { sel.closest("label").hidden = v !== "move"; if (mv[id]) sel.value = mv[id]; } });
+  const merging = ids.some(id => st[id] === "merge"), all = ids.every(id => st[id]);
+  const chip = $("[data-chip]", card), bad = merging && !kept.length;
+  if (chip) { chip.className = "chip " + (bad ? "bad" : all ? "done" : "wait");
+    chip.textContent = bad ? "keep at least one to merge into" : all ? "decided" : "waiting for you"; }
+  const dirty = !!DIRTY.reviews[rvKey(it)] || !!TILE_UI[rvKey(it)];
+  card.classList.toggle("unsaved", dirty); card.classList.toggle("decided", all && !dirty && !bad);
+}
+function tileHtml(it, f, n, rec) {
+  const k = rvKey(it), own = ownCat(f), places = MOVE_LIST.filter(e => e.key !== own);
+  return `<div class="tile" data-tile="${k}:${f.id}"><div class="pic">${thumbImg(f.id, "Image " + n)}
+      <span class="lbl">Image ${n}</span>${rec ? `<span class="recb">recommended keep</span>` : ""}<span class="band">no choice yet</span></div>
+    <div class="body"><div><span style="font-family:var(--mono)">${esc(f.pipeline_id || "")}</span><br>${f.width || "?"}x${f.height || "?"}${f.date ? " - taken " + esc(f.date) : ""}</div>
+      ${whenHtml(it, f.id)}
+      ${it.status === "pending" ? `<div class="seg" role="group" aria-label="what happens to image ${n}">
+        <button type="button" data-tact="keep" data-tkey="${k}" data-tfile="${f.id}">Keep</button>
+        <button type="button" data-tact="merge" data-tkey="${k}" data-tfile="${f.id}">Merge</button>
+        <button type="button" data-tact="move" data-tkey="${k}" data-tfile="${f.id}">Move</button></div>
+      <label class="stack" hidden>Move to <select data-tdest="${k}:${f.id}">${places.map(e => `<option value="${esc(e.key)}">${esc(e.label)}</option>`).join("")}</select></label>` : ""}
+    </div></div>`;
+}
+function actRow(it, files) {
+  const k = rvKey(it);
+  return `<div class="actrow"><div class="left">
+      <button class="b" data-tall="rec" data-tkey="${k}">Use recommended</button>
+      <button class="b" data-tall="keep" data-tkey="${k}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again.")}
+      ${mallHtml("reviews", k)}
+      ${it.type === "group" ? "" : `<button class="b" data-tall="corrupt" data-tkey="${k}">Image 1 is corrupt</button>${HELP(CORRUPT_HELP)}`}
+      <button class="linkbtn" data-tall="clear" data-tkey="${k}">Clear</button></div>
+    <div>${dupToSel(it, files).replace('<span class="muted">Moves to</span>', '<span class="muted">Merged pictures go to</span>')}</div></div>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-tact]"); if (b) { const key = b.dataset.tkey, it = RV_ITEMS[String(key).replace(/^g/, "")];
+    return tileClick(it, Number(b.dataset.tfile), b.dataset.tact); }
+  const a = e.target.closest("[data-tall]"); if (!a) return;
+  const it = RV_ITEMS[String(a.dataset.tkey).replace(/^g/, "")], ids = rvIds(it), how = a.dataset.tall, st = {};
+  delete TILE_UI[rvKey(it)];
+  if (how === "clear") ids.forEach(id => { st[id] = ""; });
+  else if (how === "keep") ids.forEach(id => { st[id] = "keep"; });
+  else if (how === "corrupt") { st[ids[0]] = "corrupt"; st[ids[1]] = "keep"; }
+  else if (it.type === "group") { const keep = it.recommend_keep || [it.recommended]; ids.forEach(id => { st[id] = keep.includes(id) ? "keep" : "merge"; }); }
+  else { const r = (it.detail || {}).recommend || "accept";
+    const m = {swap: ["keep", "merge"], accept: ["merge", "keep"], reject: ["keep", "keep"]}[r] || ["merge", "keep"]; ids.forEach((id, i) => { st[id] = m[i]; }); }
+  applyTiles(it, st);
+});
+document.addEventListener("change", e => { const sel = e.target.closest("[data-tdest]"); if (!sel) return;
+  const [key, fid] = sel.dataset.tdest.split(":"); tileDest(RV_ITEMS[key.replace(/^g/, "")], Number(fid), sel.value); });
 // KEEP / MOVES marks on the pictures of a duplicate or crop card (#107)
 function markPair(id, choice, it) {
+  if (it && $(`[data-card="${id}"] .tiles`)) { delete TILE_UI[rvKey(it)]; return refreshTiles(it); }
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT);
   const figs = $$(`[data-card="${id}"] figure[data-img]`); if (figs.length < 2) return;
   if (choice === "moves") { const m = it ? rvMoves(it) : {};   // each moved on its own (#10)
@@ -1564,6 +1692,7 @@ function markPair(id, choice, it) {
     const t = $(".tag", f); t.textContent = st[i] === "keep" ? "KEEP" : st[i] === "moves" ? (choice === "corrupt" ? "MOVES to 10-corrupt" : "MOVES to " + to) : ""; });
 }
 function markGroup(id, keep, it) {
+  if (it && $(`[data-card="${id}"] .tiles`)) { delete TILE_UI[rvKey(it)]; return refreshTiles(it); }
   const to = dupShort(it ? dupTo(it) : DUP_DEFAULT), figs = $$(`[data-card="${id}"] figure[data-img]`);
   const ka = $(`[data-keepall="${id}"]`); if (ka) ka.classList.toggle("chosen", !!keep && figs.every(f => keep.includes(Number(f.dataset.img))));
   const own = it ? rvMoves(it) : {};
@@ -1645,25 +1774,15 @@ function ollamaLine(it) {
     (c.changed && rec ? ` - recommendation now: ${esc(recWord(it, rec))}` : "") + `</div>`;
 }
 function renderGroup(it) {
-  const chosen = rvChoice(it);
-  const figs = it.photos.map((f, i) => f ? `<figure data-img="${f.id}">${thumbImg(f.id, "Image " + (i + 1))}
-      <b>Image ${i + 1}</b>${(it.recommend_keep ? it.recommend_keep.includes(f.id) : f.id === it.recommended) ? ` <span class="rec">recommended</span>` : ""}
-      <div class="muted">${esc(f.pipeline_id || "")} ${f.width || "?"}x${f.height || "?"}</div>${whenHtml(it, f.id)}<span class="tag"></span>
-      <div><button class="b" data-toggle="${f.id}" data-g="${it.id}">Keep this one</button>
-      <button class="b" data-only="${f.id}" data-g="${it.id}">Keep only this one</button></div>${pmSel("reviews", "g" + it.id, f, rvMoves(it)[f.id])}</figure>` : "").join("");
+  const files = it.photos.filter(Boolean), recs = it.recommend_keep || [it.recommended];
   const pairs = it.details.map(d => `card ${d.card}: ${esc(d.kind)} ${d.emb ?? "?"}% / hash ${d.hash ?? "?"}%`).join(" · ");
-  const cls = chosen ? (DIRTY.reviews["g" + it.id] ? " unsaved" : " decided") : "";
-  const all = JSON.stringify([...(chosen || [])].sort()) === JSON.stringify(it.photos.filter(Boolean).map(f => f.id).sort());
-  return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>Group of ${it.photos.length} similar photos - ${esc(dupShort(dupTo(it)))}</b>
-    <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
-    <div class="thumbs">${figs}</div>
-    <div class="row" style="margin:6px 0"><button class="b${all ? " chosen" : ""}" data-keepall="${it.id}">Keep all</button>${HELP("They are all different photos (for example a burst): every picture stays and carries on to the library, nothing is merged, and they are recorded as different photos - never matched as duplicates again. Click again to clear.")}
-      ${dupToSel(it, it.photos)} ${mallHtml("reviews", "g" + it.id)}</div>
-    ${ollamaLine(it)}
-    ${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
-    <div>Pick the photo(s) to keep: every other one is merged into the recommended kept photo (or the first kept one) and moves to the place picked above (08-size-dup unless you change it).
-      ${HELP("These cards all share photos, so they are decided together: one choice for the whole group, no clashes. Keep this one / Move this one switches one picture; Keep only this one keeps it and moves all the others. At least one picture is always kept. Nothing moves until Process batch.")}</div>
-    <div class="muted">${pairs}</div></div>`;
+  return `<div class="conf" data-card="${it.id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+      <span><b>Group of ${it.photos.length} similar photos</b>${it.status === "pending" ? `<span class="chip wait" data-chip></span>` : ""}</span>
+      <span class="muted">cards ${it.cards.join(", ")} - batch ${esc(it.batch || "")}</span></div>
+    <div class="tiles">${it.photos.map((f, i) => f ? tileHtml(it, f, i + 1, recs.includes(f.id)) : "").join("")}</div>
+    ${it.status === "pending" ? actRow(it, files) : ""}
+    <div class="facts">${pairs}${HELP("These cards all share photos, so they are decided together. Per picture: Keep stays; Merge puts its details into the first kept picture and moves it to the place on the right (08-size-dup unless you change it); Move sends it on its own to the place picked under it, nothing merged. Nothing moves until you process.")}</div>
+    ${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
 }
 const toTop = id => $(id).scrollIntoView({block: "start"});   // a new page starts at its first card (#120)
 async function goReviews(off) { off = shift("reviews", "#rv-undecided", off, rvOff); if (await saveChoices("reviews")) { await loadReviews(off); toTop("#tab-review"); } }
@@ -1715,12 +1834,22 @@ async function loadReviews(off) {
       : it.kind === "enhance" && it.file ? fig(it.file, "original", 0, false) + `<figure><img class="zoomable" loading="lazy" src="/api/thumb?enh=${it.file.id}" data-enh="${it.file.id}" data-label="enhanced" alt=""
         onerror="this.replaceWith(Object.assign(document.createElement('div'),{textContent:'(no preview)'}))">enhanced</figure>`
       : pair ? fig(it.file, "Image 1", 1, d.recommend === "swap", it) + fig(it.other, "Image 2", 2, !d.recommend || d.recommend === "accept", it) : fig(it.file, "this photo", 0, false);
+    if (pair && it.file && it.other) {   // equal tiles with Keep | Merge | Move (0.14.1, #24)
+      const rec2 = !d.recommend || d.recommend === "accept", rec1 = d.recommend === "swap";
+      return `<div class="conf" data-card="${it.id}"><div class="row" style="justify-content:space-between;align-items:baseline">
+        <span><b>${esc(KIND[it.kind] || it.kind)}</b>${pending ? `<span class="chip wait" data-chip></span>` : ""} ${tag}</span>
+        <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
+        <div class="tiles">${tileHtml(it, it.file, 1, rec1 || d.recommend === "reject")}${tileHtml(it, it.other, 2, rec2 || d.recommend === "reject")}</div>
+        ${pending ? actRow(it, [it.file, it.other]) : ""}
+        <div class="facts">${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}</div>`;
+    }
     return `<div class="conf${cls}" data-card="${it.id}"><div class="row" style="justify-content:space-between"><b>${esc(KIND[it.kind] || it.kind)} - ${esc(it.proposal)}</b>
       ${tag} <span class="muted">card ${it.id} - batch ${esc(it.batch || "")}</span></div>
       <div class="thumbs">${pics}</div>
       <div>${facts}</div>${ollamaLine(it)}${it.note ? `<div class="muted">${esc(it.note)}</div>` : ""}
       <div class="row" style="margin-top:6px">${pending ? rvButtons(it, chosen) : ""}</div></div>`;
   }).join("") || `<p class="muted">Nothing here${pendingView && $("#rv-undecided").checked ? " without a choice" : ""}.</p>`;
+  Object.keys(TILE_UI).forEach(k => delete TILE_UI[k]);
   r.items.forEach(it => { if (it.type === "group") markGroup(it.id, rvChoice(it), it);
     else if ((it.kind === "duplicate" || it.kind === "crop") && it.status === "pending") markPair(it.id, rvChoice(it), it); });
   $$("[data-dupto]").forEach(sel => sel.onchange = () => setDupTo(RV_ITEMS[sel.dataset.dupto], sel.value));
