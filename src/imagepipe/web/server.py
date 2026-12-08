@@ -64,6 +64,7 @@ JOBS = {
     "album-fetch": "Fetch split photos (album pages)",
     "setaside-cards": "Review set-aside camera photos (makes Review cards)",
     "ollama-recheck": "Re-check waiting Review cards with Ollama",
+    "keeper-recheck": "Re-check recommendations (duplicates, crops, groups)",
     "recheck-reviews-dry": "Review tab: re-check cards made under older rules (dry run)",
     "recheck-reviews": "Review tab: re-check cards made under older rules",
     "recheck-conflicts-dry": "Conflicts tab: re-check cards made under older rules (dry run)",
@@ -185,6 +186,11 @@ def build_argv(job: str, opts: dict) -> list[str]:
                 raise ValueError("Unknown Review type")
             return ["phase3", "ollama-recheck", "--type", rtype]
         return ["phase3", "ollama-recheck"]
+    if job == "keeper-recheck":
+        rtype = str(opts.get("rtype") or "").strip()
+        if rtype and rtype not in ("duplicate", "crop", "group"):
+            raise ValueError("Type is duplicate, crop or group")
+        return ["phase3", "recheck-keepers"] + (["--type", rtype] if rtype else [])
     if job in ("recheck-reviews-dry", "recheck-reviews", "recheck-conflicts-dry", "recheck-conflicts"):
         return ["phase3", "recheck", "--scope", job.split("-")[1]] + (["--dry-run"] if job.endswith("-dry") else [])
     if job in ("ss-fix-boxes-dry", "ss-fix-boxes"):

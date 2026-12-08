@@ -128,6 +128,14 @@ chose it, with the sizes and scores. Step 3 stops at the start if cur8-enhance i
 pictures are the same photo); which copy of each to keep comes from the rule above, and the card says why. A copy the
 image model thinks is sideways or upside down gets a note (fix it with Tools > Turn upright).
 
+**Re-check recommendations (0.15.1):** cards made before these rules keep their old recommendation (Step 3's
+then-rule, or an old Ollama pick). **Tools > Re-check recommendations** (`cur8 phase3 recheck-keepers [--type
+duplicate|crop|group]`) runs today's keeper again on every waiting Duplicate, Crop and Group card and updates only the
+recommendation - what Use recommended gives it - with a line on the card ("Re-checked ...: keep Image n - why").
+Choices already made are never changed (Clear, then Use recommended, to take the new one). A pair Ollama said are
+different photos keeps "keep both"; a group Ollama split into several different photos is left as it is. Needs
+cur8-enhance; runs in the GPU turn; report under `reports/recheck/`.
+
 **Stacks (0.15.0, #34):** whenever you keep two or more pictures from one card (Keep all, Keep both, several kept in a
 group, or Not the same photo on the Conflicts tab) they become a **stack**; A+B on one card and B+C on another make
 one stack. Step 5's final write adds the keyword `stack/S000123` to each photo of a stack that still has two or more

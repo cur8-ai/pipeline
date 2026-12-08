@@ -15,6 +15,10 @@ then on a small real drop, before the next begins.
 | 6 | Stages 11-12 (snapshot, PhotoPrism + Immich), better-copy swap, PhotoPrism export and restore | Planned |
 | 7 | Re-processing the existing library end to end | Planned |
 
+**0.15.1** - Tools > Re-check recommendations: today's duplicate keeper run again on every waiting Duplicate, Crop
+and Group card, so cards made before 0.14.1 / 0.15.0 recommend the copy today's rule keeps, with the reason on the
+card (`cur8 phase3 recheck-keepers`). Choices already made are never changed.
+
 **0.15.0** - Photos turned upright at the start of Step 3 (sure ones automatically, unsure ones a Turn upright?
 card) and Tools > Turn upright by folder or name (#33). Stacks: photos you kept together are linked, carry
 `stack/S000123`, and have their own Review > Stacks view; `cur8 stacks backfill` builds them from earlier decisions
