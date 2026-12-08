@@ -508,3 +508,28 @@ def test_face_tie_and_unexpected_error_never_stop_the_run(tmp_path, monkeypatch)
         assert any("TypeError" in n for n in notes)
     finally:
         fake.close()
+
+
+@needs_exiftool
+def test_face_click_shows_whole_photo_outlined(tmp_path, monkeypatch):
+    """0.15.0 #29: facephoto=<id> is the whole upright photo with that face's box drawn (yellow), not the crop."""
+    from imagepipe.step5.run import people_listing, run_step5
+    from imagepipe.web.server import App
+
+    cfg, stack, fake = setup5(tmp_path, monkeypatch, describe=False)
+    try:
+        save(picture(540, mark=(30, 30, 250)), stack / "sorted" / "images" / "p" / "a.jpg", date="2012:05:06 10:00:00")
+        run_phase2(cfg)
+        finish_steps_3_4(cfg)
+        run_step5(cfg, count=None)
+        face = people_listing(cfg, "groups")["items"][0]["faces"][0]["id"]
+        app = App(cfg.path)
+        whole = Image.open(io.BytesIO(app.thumb_of("facephoto", face, 1080)))
+        crop = Image.open(io.BytesIO(app.thumb_of("face", face, 1080)))
+        w, h = whole.size
+        assert w > crop.size[0] and abs(w / h - 4 / 3) < 0.05            # the whole photo, its own shape
+        row, x = int((FACE[1] + FACE[3] / 2) * h), int(FACE[0] * w)
+        px = [whole.getpixel((i, row)) for i in range(x - 12, x + 4)]
+        assert any(r > 200 and g > 160 and b < 90 for r, g, b in px)    # the yellow outline at the face's left edge
+    finally:
+        fake.close()

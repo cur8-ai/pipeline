@@ -673,9 +673,11 @@ class App:
                 return None
         if r is None:
             return None
+        if kind == "facephoto":  # the whole photo with that face outlined (0.15.0, #29)
+            return self._render(r[0], size, outline=(r[1], r[2], r[3], r[4]))
         return self._render(r[0], size, crop=(r[1], r[2], r[3], r[4]))
 
-    def _render(self, src, size: int, crop=None) -> bytes | None:
+    def _render(self, src, size: int, crop=None, outline=None) -> bytes | None:
         import io
 
         from PIL import Image, ImageOps
@@ -701,6 +703,18 @@ class App:
                     mx, my = w * 0.35, h * 0.35
                     im = im.crop((max(0, int((x - mx) * W)), max(0, int((y - my) * H)),
                                   min(W, int((x + w + mx) * W)), min(H, int((y + h + my) * H))))
+                if outline:  # the whole upright photo, the face's box drawn on it (#29)
+                    from PIL import ImageDraw
+
+                    im = ImageOps.exif_transpose(im).convert("RGB")
+                    im.thumbnail((size, size))
+                    W, H = im.size
+                    x, y, w, h = outline
+                    lw = max(3, round(max(W, H) / 250))
+                    box = (int(x * W) - lw, int(y * H) - lw, int((x + w) * W) + lw, int((y + h) * H) + lw)
+                    d = ImageDraw.Draw(im)
+                    d.rectangle(box, outline=(0, 0, 0), width=lw + 2)
+                    d.rectangle(box, outline=(250, 204, 21), width=lw)
                 im.thumbnail((size, size))
                 buf = io.BytesIO()
                 im.convert("RGB").save(buf, "JPEG", quality=80)
@@ -1084,7 +1098,7 @@ def make_handler(app: App):
                                       int(q.get("page_size") or 25), q.get("rtype") or ""))
                 elif url.path == "/api/thumb":
                     size = {"1080": 1080, "2048": 2048}.get(q.get("size") or "", 360)
-                    other = next((k for k in ("triage", "face", "enh") if q.get(k)), None)
+                    other = next((k for k in ("triage", "facephoto", "face", "enh") if q.get(k)), None)
                     body = app.pdf_thumb(int(q.get("card") or 0), size) if q.get("card") else \
                         app.thumb_of(other, int(q.get(other) or 0), size) if other else \
                         app.thumb(int(q.get("file_id") or 0), size)
